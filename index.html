@@ -58,6 +58,11 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .prof span+span{border-left:1px solid var(--line);padding-left:10px}
 .dock{position:absolute;right:16px;bottom:16px;display:flex;gap:10px;z-index:4;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 300px)}
 .voice{display:flex;align-items:center;gap:12px;height:62px;padding:0 22px 0 9px;border-radius:31px;background:var(--ink);color:var(--panel);font:700 19px Figtree,sans-serif;border:0;cursor:pointer}
+.voice.on .mic{background:var(--red);animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.12)}}
+.voice.wake{outline:3px solid var(--route);outline-offset:3px}
+.listen{position:absolute;right:16px;bottom:94px;width:min(420px,calc(100% - 32px));padding:14px 16px;z-index:6;display:none;font-size:17px}
+.listen b{display:block;font-size:13px;color:var(--mute);font-weight:600;margin-bottom:4px}
+@media(prefers-reduced-motion:reduce){.voice.on .mic{animation:none}}
 .voice .mic{width:44px;height:44px;border-radius:50%;background:var(--route);display:grid;place-items:center}
 .rb{min-width:62px;height:62px;border-radius:31px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--panel);color:var(--ink);font:800 16px Figtree;padding:0 18px;box-shadow:0 10px 24px -12px #0006}
 .rb.go{background:var(--route);color:#fff}.rb.park{background:var(--org);color:#fff;font-size:26px}
@@ -119,7 +124,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div id="map"></div>
   <form class="card search" id="search">
    <div><label for="from">Partida</label><div class="inrow"><input id="from" value="Carregado, Portugal" autocomplete="off"><button type="button" class="btn ghost sm" id="gps">Usar GPS</button></div></div>
-   <div><label for="to">Destino</label><input id="to" value="Maia, Portugal" autocomplete="off"></div>
+   <div><label for="to">Destino</label><input id="to" value="Maia, Portugal" autocomplete="off" list="recent"><datalist id="recent"></datalist></div>
    <div class="row"><button class="btn" id="go">Calcular rota de camião</button><button type="button" class="btn ghost" id="night">Noite</button></div>
    <div class="msg" id="msg"></div>
   </form>
@@ -140,6 +145,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <button class="rb" id="menuBtn" title="Menu"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   </div>
   <div class="card toast" id="toast"></div>
+  <div class="card listen" id="listen" aria-live="polite"><b id="listenH">A ouvir…</b><span id="listenT"></span></div>
  </div>
  <aside class="side">
   <div class="stat"><span class="n" id="clock"></span><span>EuroRoute</span><span id="prof2"></span></div>
@@ -165,6 +171,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <button class="btn ghost" value="prof">Perfil do camião</button>
   <button class="btn ghost" value="voice" id="mVoice">Voz: sim</button>
   <button class="btn ghost" value="night" id="mNight">Modo noite</button>
+  <button class="btn ghost" value="wake" id="mWake">Escuta “Ei GPS”: não</button>
   <button class="btn ghost" value="key">Mudar chave HERE</button>
  </div>
  <div class="row"><button class="btn" value="">Fechar</button></div>
@@ -523,12 +530,94 @@ const go=async()=>{
   const [o,b]=await Promise.all([f==='A minha localização'?here().then(p=>({position:p,address:{label:'A minha localização'}})):geocode(f),geocode($('to').value)]);
   origin={position:o.position,label:o.address.label};dest=b;rt=null;via=null;
   await plan(null,'novo');
- }catch(e){$('msg').textContent=e.message}finally{$('go').disabled=false}
+  if(rt){recent=[{q:$('to').value.trim(),label:b.address.label},...recent.filter(r=>r.label!==b.address.label)].slice(0,8);store.set('recent',recent);showRecent()}
+  return !!rt;
+ }catch(e){$('msg').textContent=e.message;return false}finally{$('go').disabled=false}
 };
+let recent=store.get('recent',[]);
+const showRecent=()=>$('recent').innerHTML=recent.map(r=>`<option value="${esc(r.label)}"></option>`).join('');showRecent();
 const newSearch=()=>{if(nav.on)stopNav();$('search').style.display='grid';$('man').style.display='none';$('then').style.display='none';$('alerts').innerHTML='';$('start').hidden=$('sim').hidden=true;$('to').focus()};
 $('gps').onclick=()=>{$('from').value='A minha localização'};
 $('search').onsubmit=e=>{e.preventDefault();go()};
-$('voice').onclick=()=>toast('“Ei GPS” chega numa próxima versão.');
+
+/* "Ei GPS": assistente por voz (reconhecimento de fala do navegador, regras simples em português) */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false,wakeOn=store.get('wake',false),awaiting=false,lastHeard=0;
+const norm=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[-.,!?¿¡]/g,' ').replace(/\s+/g,' ').trim();
+const WAKE=/\b(ei|hei|hey|e|oi|ola)\s*(g\s*p\s*s|gps|jipiesse|gepeesse|g p s)\b/;
+const showListen=(h,t)=>{$('listen').style.display=h?'block':'none';$('listenH').textContent=h||'';$('listenT').textContent=t||''};
+const answer=(t,show)=>{say(t);showListen('EuroRoute',show||t);clearTimeout(answer.h);answer.h=setTimeout(()=>showListen(),7000)};
+const nextOf=f=>rt?.fuel.find(x=>f(x)&&x.along>nav.along+100);
+const command=async raw=>{
+ const t=norm(raw);if(!t)return;
+ let m;
+ if(/\b(ultima|mesma|anterior) (rota|viagem)|repet\w* (a )?(rota|viagem)|outra vez (a )?(rota|viagem)/.test(t)){
+  const r=recent[0];if(!r)return answer('Ainda não tenho nenhuma rota guardada.');
+  return toDest(r.label,true)}
+ if((m=t.match(/\b(?:leva me|levar me|leve me|vamos|ir|vai|navega\w*|rota|caminho|quero ir|segue)\s+(?:ate|para|pra|a|ao|a)\s+(.+)/))){
+  return toDest(m[1].replace(/^(o|a|os|as)\s+/,''),true)}
+ if(/parque|estacionar|onde (posso )?(parar|dormir|descansar)|pausa|descanso/.test(t)){
+  const b=bestParks()[0];if(!rt)return answer('Primeiro diga para onde quer ir.');
+  openParks();return answer(b?`O melhor parque é ${b.nm}, a ${Math.round(b.dist/1000)} quilómetros. Chega lá às ${clock(new Date(Date.now()+b.drive*1000))}.`:'Não encontrei parques de camiões ao alcance nesta rota.')}
+ if(/posto|gasoleo|combustivel|abastecer|gasolina|adblue/.test(t)){
+  const f=nextOf(x=>x.fuel);return answer(f?`O próximo posto é ${f.nm}, a ${km(f.along-nav.along)}.`:'Não encontrei postos à frente nesta rota.')}
+ if(/(a que horas|quando) cheg|quanto falta|falta muito|chegada|hora de chegada/.test(t)){
+  if(!rt)return answer('Ainda não há rota.');const rem=remTime(nav.along);
+  return answer(`Faltam ${km(rt.dist-nav.along)}. Chega às ${clock(new Date(Date.now()+rem*1000))}, daqui a ${hm(rem).replace(' h ',' horas e ')} minutos.`)}
+ if(/conducao|conduzir|tacografo|tempo de condu/.test(t)){
+  const tl=Math.max(0,4.5*3600-driven);return answer(`Tem ${hm(tl).replace(' h ',' horas e ')} minutos de condução até à pausa obrigatória.`)}
+ if(/transito|fila|engarrafamento|acidente|perigo/.test(t)){
+  if(!rt)return answer('Ainda não há rota.');const d=alerts.delay||0,hz=rt.inc.find(x=>x.along>nav.along);
+  return answer((d>60?`O trânsito acrescenta ${Math.round(d/60)} minutos.`:'O trânsito está normal.')+(hz?` Próximo aviso: ${hz.nm} a ${km(hz.along-nav.along)}.`:' Sem avisos à frente.'))}
+ if(/\b(para|parar|termina|terminar|cancela|cancelar)\b.*(navegacao|rota|viagem)|^(parar|cancelar)$/.test(t)){if(nav.on){stopNav();return answer('Navegação terminada.')}return answer('Não há navegação a decorrer.')}
+ if(/\b(inicia|iniciar|comeca|comecar|arranca|arrancar)\b/.test(t)){if(!rt)return answer('Primeiro diga para onde quer ir.');startNav(false);return}
+ if(/simula/.test(t)){if(!rt)return answer('Primeiro diga para onde quer ir.');startNav(true);return}
+ if(/modo noite|modo dia|escuro|claro/.test(t)){if(/noite|escuro/.test(t)!==night)setNight();return answer(night?'Modo noite.':'Modo dia.')}
+ if(/(desliga|cala|silencio|sem som)/.test(t)){answer('Voz desligada.');voiceOn=false;store.set('voice',false);showVoice();return}
+ if(/(liga|ativa).*(voz|som)/.test(t)){voiceOn=true;store.set('voice',true);showVoice();return answer('Voz ligada.')}
+ if(/(onde estou|que estrada)/.test(t)){const r=spanAt(nav.i)?.road;return answer(r?`Está na ${r}.`:'Não sei o nome desta estrada.')}
+ if(/perfil|camiao/.test(t)){const p=P();return answer(`Perfil ${p.name}: ${p.w} toneladas, ${p.h} metros de altura, ${p.l} metros de comprimento.`)}
+ answer('Não percebi. Pode dizer, por exemplo: leva-me para Madrid, procura um parque, a que horas chego, ou repete a última rota.',`Não percebi “${raw}”.`);
+};
+const toDest=async(q,startIt)=>{
+ answer(`A calcular a rota para ${q}.`);
+ try{$('to').value=q;let gpsOk=true;
+  try{await here()}catch{gpsOk=false}
+  $('from').value=gpsOk?'A minha localização':($('from').value||'Carregado, Portugal');
+  if(nav.on)stopNav();const ok=await go();
+  if(!ok)return answer('Não consegui calcular essa rota. '+($('msg').textContent||''));
+  const rem=remTime(0);answer(`Rota para ${dest.address.label}: ${km(rt.dist)}, chegada às ${clock(new Date(Date.now()+rem*1000))}.`+(startIt&&gpsOk?' A iniciar a navegação.':''));
+  if(startIt&&gpsOk)setTimeout(()=>startNav(false),2500);
+ }catch(e){answer('Não consegui: '+e.message)}
+};
+const makeRec=(cont)=>{const r=new SR();r.lang='pt-PT';r.continuous=cont;r.interimResults=true;r.maxAlternatives=1;return r};
+const listenOnce=()=>{
+ if(!SR)return answer('Este navegador não reconhece voz. Use o Chrome.');
+ if(wakeOn){awaiting=true;showListen('A ouvir…','Diga o que precisa');$('voice').classList.add('on');return}
+ if(listening){rec?.stop();return}
+ try{speechSynthesis.cancel()}catch{}
+ rec=makeRec(false);listening=true;$('voice').classList.add('on');showListen('A ouvir…','Diga o que precisa');
+ let final='';
+ rec.onresult=e=>{let txt='';for(const r of e.results){txt+=r[0].transcript;if(r.isFinal)final=txt}$('listenT').textContent=txt};
+ rec.onerror=e=>{if(e.error==='not-allowed')answer('Preciso de autorização para usar o microfone.');else if(e.error==='no-speech')showListen()};
+ rec.onend=()=>{listening=false;$('voice').classList.remove('on');if(final)command(final.replace(WAKE,''));else if($('listenH').textContent==='A ouvir…')showListen()};
+ rec.start();
+};
+/* escuta contínua: ouve sempre e só reage quando ouve "Ei GPS" */
+const wakeLoop=()=>{
+ if(!wakeOn||!SR)return;rec=makeRec(true);
+ rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(!r.isFinal)continue;
+   if(window.speechSynthesis?.speaking)continue;const t=r[0].transcript,n=norm(t);
+   if(awaiting){awaiting=false;$('voice').classList.remove('on');command(t);continue}
+   const m=n.match(WAKE);if(m){const rest=n.slice(m.index+m[0].length).trim();
+    if(rest.length>2)command(rest);else{awaiting=true;$('voice').classList.add('on');showListen('A ouvir…','Diga o que precisa');try{const u=new SpeechSynthesisUtterance('Diga.');u.lang='pt-PT';speechSynthesis.speak(u)}catch{}}}}};
+ rec.onerror=e=>{if(e.error==='not-allowed'){setWake(false);answer('Preciso de autorização para usar o microfone.')}};
+ rec.onend=()=>{if(wakeOn)setTimeout(wakeLoop,300)};
+ try{rec.start()}catch{}
+};
+const setWake=on=>{wakeOn=on&&!!SR;store.set('wake',wakeOn);$('mWake').textContent='Escuta “Ei GPS”: '+(wakeOn?'sim':'não');$('voice').classList.toggle('wake',wakeOn);
+ if(wakeOn){try{rec?.abort()}catch{}wakeLoop();toast('Diga “Ei GPS” e o pedido')}else{try{rec?.abort()}catch{}awaiting=false;$('voice').classList.remove('on')}};
+$('voice').onclick=listenOnce;
 
 /* menu */
 const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showVoice();
@@ -536,11 +625,12 @@ $('menuBtn').onclick=()=>$('menuDlg').showModal();
 $('menuDlg').addEventListener('close',()=>{const v=$('menuDlg').returnValue;
  if(v==='info')openInfo();else if(v==='search')newSearch();else if(v==='prof')openProf();else if(v==='night')setNight();
  else if(v==='voice'){voiceOn=!voiceOn;store.set('voice',voiceOn);showVoice();if(voiceOn)say('Voz ligada')}
+ else if(v==='wake')setWake(!wakeOn);
  else if(v==='key')askKey().then(()=>location.reload());
 });
-window.__er={nav,get rt(){return rt},onPos};
+window.__er={nav,get rt(){return rt},onPos,command};
 
-(async()=>{if(!key)await askKey();start();const h=new Date().getHours();if(h>=19||h<7)setNight()})();
+(async()=>{if(!key)await askKey();start();if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 }
 </script>
 </body>
