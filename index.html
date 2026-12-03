@@ -28,6 +28,10 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .app{display:flex;height:100vh;height:100dvh}
 .mapw{position:relative;flex:1}
 #map{position:absolute;inset:0}
+#omap{position:absolute;inset:0;display:none;z-index:1;background:#e8e6e1}#omap.on{display:block}body.night #omap{background:#1c2129}
+.omtag{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;background:#11151c;color:#fff;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;display:none}#omap.on~.omtag{display:block}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.mrow b{font-size:15px}.mrow span{font-size:13px;color:var(--mute)}
+.bar2{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}.bar2 i{display:block;height:100%;width:0;background:var(--route)}
 .card{background:var(--panel);color:var(--ink);border-radius:18px;box-shadow:0 10px 24px -12px #0006}
 .search{position:absolute;left:16px;top:16px;width:min(400px,calc(100% - 32px));padding:14px;z-index:5;display:grid;gap:8px}
 .search label{font-size:13px;font-weight:600;color:var(--mute)}
@@ -140,6 +144,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
 <div class="app">
  <div class="mapw">
   <div id="map"></div>
+  <div id="omap"></div><div class="omtag">Mapa sem rede · © OpenStreetMap</div>
   <form class="card search" id="search">
    <div><label for="from">Partida</label><div class="inrow"><input id="from" value="Carregado, Portugal" autocomplete="off"><button type="button" class="btn ghost sm" id="gps">Usar GPS</button></div></div>
    <div><label for="to">Destino</label><input id="to" value="Maia, Portugal" autocomplete="off" list="recent"><datalist id="recent"></datalist></div>
@@ -210,6 +215,12 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <label class="chk"><input type="checkbox" id="sPoisShow"><span><b>Mostrar no mapa</b></span></label>
  <div class="row"><button class="btn sm" type="button" id="poiImpBtn">Importar lista (PDF, CSV, GPX, KML)</button><input class="file" type="file" id="poiFile" accept=".pdf,.csv,.txt,.gpx,.kml,application/pdf,text/csv,application/gpx+xml"><button class="btn ghost sm" type="button" id="poiClear">Apagar todos</button></div>
  <div class="msg" id="poiMsg"></div>
+ <h3 class="sh">Mapas sem rede</h3>
+ <p id="omSum">Mapas de países guardados no tablet. Quando não há rede, o GPS mostra estes mapas.</p>
+ <div id="omList"></div>
+ <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="omImpBtn">Importar mapa (.pmtiles)</button><input class="file" type="file" id="omFile" accept=".pmtiles,application/octet-stream"></div>
+ <div class="bar2" id="omBar" hidden><i id="omBarI"></i></div><div class="msg" id="omMsg"></div>
+ <label class="chk"><input type="checkbox" id="sOmForce"><span><b>Usar sempre o mapa sem rede</b><br>Para experimentar com rede.</span></label>
  <h3 class="sh">Aplicação</h3>
  <div class="menu">
   <button class="btn ghost" type="button" data-v="voice" id="mVoice">Voz: sim</button>
@@ -381,7 +392,7 @@ const start=()=>{
 };
 /* mapa de noite: estilo "logistics.night" da HERE (Raster Tile API v3) */
 let nightL=null;const nightLayer=()=>nightL||(nightL=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:2,max:20,tileSize:256,getURL:(x,y,z)=>`https://maps.hereapi.com/v3/base/mc/${z}/${x}/${y}/png8?style=logistics.night&size=256&lang=pt&apiKey=${encodeURIComponent(key)}`})));
-const setNight=()=>{night=!night;document.body.classList.toggle('night',night);$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';if(map)map.setBaseLayer(night?nightLayer():layers.vector.normal.map)};
+const setNight=()=>{night=!night;document.body.classList.toggle('night',night);$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';if(map)map.setBaseLayer(night?nightLayer():layers.vector.normal.map);if(omap)omap.setStyle(omStyle())};
 $('night').onclick=setNight;
 
 /* HERE */
@@ -463,7 +474,7 @@ const drawRoute=()=>{
  if(!nav.on)routeGrp.addObject(new H.map.Marker(rt.pts[0],{icon:dot('A','#2563ff')}));
  wps.forEach((w,k)=>routeGrp.addObject(new H.map.Marker(w.pos,{icon:dot(k+1,'#0891b2',32)})));
  routeGrp.addObject(new H.map.Marker(dest.position,{icon:dot('B','#11151c')}));
- map.addObject(routeGrp);
+ map.addObject(routeGrp);omRoute();
  if(!nav.on)map.getViewModel().setLookAtData({bounds:routeGrp.getBoundingBox(),tilt:0,heading:0});
 };
 /* radares (OpenStreetMap) e a lei de cada país sobre avisos de radar
@@ -522,6 +533,55 @@ const restoreTrip=()=>{const tr=store.get('trip',null);if(!tr)return;if(Date.now
 const netShow=()=>{$('net').hidden=navigator.onLine};
 addEventListener('offline',()=>{netShow();toast('Sem rede. A navegação continua com a rota guardada.')});
 addEventListener('online',()=>{netShow();toast('Rede de volta');if(nav.on&&nav.needRe){nav.needRe=0;nav.warned.offline=0;say('Rede de volta. A recalcular.');plan(nav.pos,'desvio')}else if(rt&&dest)plan(nav.on?nav.pos:null,'trafego')});
+
+/* mapas sem rede: ficheiros PMTiles (OpenStreetMap, esquema Protomaps) guardados no tablet (OPFS) e desenhados com MapLibre */
+let omap=null,omOn=false,omForce=store.get('omForce',false),omArch=[],omTruck=null,omReady=null;
+const omDir=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle('maps',{create:true});
+const omFiles=async()=>{const out=[];try{for await(const [n,h] of (await omDir()).entries())if(h.kind==='file'&&n.endsWith('.pmtiles')){const f=await h.getFile();out.push({n,size:f.size,file:f})}}catch{}return out};
+const loadJs2=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`))return res();const e=document.createElement('script');e.src=src;e.onload=res;e.onerror=()=>rej(new Error('Falta '+src));document.head.appendChild(e)});
+const VEND=['vendor/maplibre-gl.js','vendor/pmtiles.js','vendor/basemaps.js'];
+const omWarm=()=>{['vendor/maplibre-gl.css',...VEND,...['light','dark'].flatMap(t=>[t+'.json',t+'.png',t+'@2x.json',t+'@2x.png'].map(x=>'vendor/sprites/'+x)),...['Noto Sans Regular','Noto Sans Medium','Noto Sans Italic'].flatMap(f=>['0-255','256-511','512-767','768-1023','1024-1279','7680-7935','8192-8447'].map(r=>`vendor/fonts/${f}/${r}.pbf`))].forEach(u=>fetch(u).catch(()=>{}))};
+const omArchives=async()=>{const fs=await omFiles();omArch=[];for(const f of fs){try{const p=new pmtiles.PMTiles(new pmtiles.FileSource(f.file));const h=await p.getHeader();omArch.push({p,h,n:f.n})}catch{}}return omArch};
+const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':'light');const base=new URL('vendor/',location.href).href;
+ return{version:8,glyphs:base+'fonts/{fontstack}/{range}.pbf',sprite:base+'sprites/'+(night?'dark':'light'),
+  sources:{protomaps:{type:'vector',tiles:['offline://{z}/{x}/{y}'],maxzoom:Math.max(14,...omArch.map(a=>a.h.maxZoom)),attribution:'© OpenStreetMap'},
+   route:{type:'geojson',data:{type:'FeatureCollection',features:[]}}},
+  layers:[...basemaps.layers('protomaps',fl,{lang:'pt'}),
+   {id:'route-casing',type:'line',source:'route',paint:{'line-color':'#ffffff','line-width':13},layout:{'line-cap':'round','line-join':'round'}},
+   {id:'route',type:'line',source:'route',paint:{'line-color':'#2563ff','line-width':8},layout:{'line-cap':'round','line-join':'round'}}]}};
+const omInit=()=>omReady||(omReady=(async()=>{
+ for(const v of VEND)await loadJs2(v);if(!document.querySelector('link[href="vendor/maplibre-gl.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/maplibre-gl.css';document.head.appendChild(l)}
+ await omArchives();
+ maplibregl.addProtocol('offline',async(params)=>{const m=params.url.match(/offline:\/\/(\d+)\/(\d+)\/(\d+)/);const z=+m[1],x=+m[2],y=+m[3];
+  for(const a of omArch){if(z<a.h.minZoom||z>a.h.maxZoom)continue;const t=await a.p.getZxy(z,x,y).catch(()=>null);if(t&&t.data)return{data:new Uint8Array(t.data)}}return{data:new Uint8Array()}});
+ const c=map?map.getCenter():{lat:39.6,lng:-8.4};
+ omap=new maplibregl.Map({container:'omap',style:omStyle(),center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
+ omap.on('dragstart',()=>{if(nav.on){follow=false;$('center').hidden=false}});
+ const el=document.createElement('div');el.innerHTML='<svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff"/><circle cx="32" cy="32" r="25" fill="#2563ff"/><path d="M32 13 46 47 32 39 18 47z" fill="#fff"/></svg>';
+ omTruck=new maplibregl.Marker({element:el,rotationAlignment:'map'});
+ await new Promise(r=>omap.loaded()?r():omap.once('load',r));omRoute();return omap})());
+const omRoute=()=>{if(!omap||!omap.getSource('route'))return;omap.getSource('route').setData(rt?{type:'Feature',geometry:{type:'LineString',coordinates:rt.pts.map(p=>[p.lng,p.lat])}}:{type:'FeatureCollection',features:[]})};
+const omUpdate=async()=>{const fs=await omFiles();const want=fs.length&&(omForce||!navigator.onLine);
+ if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){toast('Mapa sem rede: '+e.message)}}
+ else if(!want&&omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove()}};
+const omFollow=(at,head,A)=>{if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(0).addTo(omap);if(follow)omap.jumpTo({center:[at.lng,at.lat],zoom:16,bearing:head,pitch:55})};
+const omRender=async()=>{const fs=await omFiles();let est='';try{const e=await navigator.storage.estimate();est=` Espaço livre no tablet: ${(Math.max(0,e.quota-e.usage)/1e9).toFixed(1)} GB.`}catch{}
+ $('omSum').textContent=(fs.length?`${fs.length} mapa${fs.length>1?'s':''} guardado${fs.length>1?'s':''}.`:'Ainda não há mapas sem rede.')+est;
+ $('omList').innerHTML=fs.map((f,i)=>`<div class="mrow"><div><b>${esc(f.n.replace(/\.pmtiles$/,''))}</b><br><span>${(f.size/1e6).toFixed(0)} MB</span></div><button class="btn ghost sm" type="button" data-omdel="${esc(f.n)}">Apagar</button></div>`).join('');
+ $('sOmForce').checked=omForce};
+const omImport=async file=>{if(!navigator.storage?.getDirectory){$('omMsg').textContent='Este navegador não deixa guardar mapas. Use o Chrome.';return}
+ $('omBar').hidden=false;$('omMsg').textContent='A guardar '+file.name+'…';
+ try{await navigator.storage.persist?.();const name=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/(\.pmtiles)?$/,'.pmtiles');
+  const head=new Uint8Array(await file.slice(0,7).arrayBuffer());if(String.fromCharCode(...head)!=='PMTiles')throw new Error('Este ficheiro não é um mapa PMTiles.');
+  const fh=await (await omDir()).getFileHandle(name,{create:true}),w=await fh.createWritable();const rd=file.stream().getReader();let done=0;
+  for(;;){const {value,done:end}=await rd.read();if(end)break;await w.write(value);done+=value.length;$('omBarI').style.width=(done/file.size*100).toFixed(1)+'%'}
+  await w.close();$('omMsg').textContent=`Mapa guardado: ${name.replace(/\.pmtiles$/,'')} (${(file.size/1e6).toFixed(0)} MB).`;omWarm();omReady=null;if(omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}omRender();omUpdate()}
+ catch(e){$('omMsg').textContent='Não consegui guardar o mapa: '+e.message}finally{setTimeout(()=>$('omBar').hidden=true,1500)}};
+$('omImpBtn').onclick=()=>$('omFile').click();$('omFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)omImport(f)};
+$('omList').onclick=async e=>{const n=e.target.dataset.omdel;if(!n)return;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tocar outra vez';return}
+ try{await (await omDir()).removeEntry(n)}catch{}omReady=null;if(omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}omRender();omUpdate()};
+$('sOmForce').onchange=e=>{omForce=e.target.checked;store.set('omForce',omForce);omUpdate()};
+addEventListener('offline',omUpdate);addEventListener('online',omUpdate);
 
 /* setas da manobra */
 const arrow=a=>{const d=a?.direction,ac=a?.action;let p='M32 58V10M18 24l14-14 14 14';
@@ -665,6 +725,7 @@ const onPos=p=>{
  const A=pts[best.i],B=pts[Math.min(pts.length-1,best.i+1)];
  const at=best.d<40?{lat:A.lat+(B.lat-A.lat)*best.t,lng:A.lng+(B.lng-A.lng)*best.t}:p;truckM.setGeometry(at);if(!nav.sim)publish(false,p);truckM.setVisibility(true);
  if(follow)map.getViewModel().setLookAtData({position:at,zoom:17,tilt:55,heading:bearing(A,B)},false);
+ omFollow(at,bearing(A,B));
  panel(nav.along);
 };
 /* camada azul: rede principal usada pelos pesados (autoestradas e vias principais, classes 1 e 2 da HERE)
@@ -1051,7 +1112,7 @@ $('voice').onclick=listenOnce;
 /* menu */
 const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showVoice();
 $('menuBtn').onclick=()=>$('menuDlg').showModal();
-const openSet=()=>{showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
+const openSet=()=>{omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
 $('setBtn').onclick=openSet;
 $('sToll').onchange=e=>setToll(e.target.checked);
 const setAv=(k,v)=>{avoidX[k]=v;store.set('avoidX',avoidX);toast((v?'A evitar ':'A permitir ')+(k==='ferry'?'ferries':'túneis'));replan()};
@@ -1066,9 +1127,9 @@ const menuAct=v=>{
  else if(v==='key')askKey().then(()=>location.reload());
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();$('menuDlg').close();menuAct(v)});
-window.__er={saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
+window.__er={omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
-(async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
+(async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 }
 </script>
 </body>
