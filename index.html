@@ -320,7 +320,7 @@ const loadFuel=async r=>{
 const loadInc=async r=>{
  try{const parts=await batch(rings(30000),c=>api(`https://data.traffic.hereapi.com/v7/incidents?in=circle:${c.lat},${c.lng};r=17000&locationReferencing=shape&lang=pt-PT`));
   if(r!==rt)return;const out=[],seen=new Set();
-  parts.flatMap(d=>d.results||[]).forEach(x=>{if(seen.has(x.incidentDetails?.id))return;seen.add(x.incidentDetails?.id);const det=x.incidentDetails||{},p=x.location?.shape?.links?.[0]?.points?.[0];if(!p)return;const L=locate(p);if(L.d>120)return;
+  parts.flatMap(d=>d.results||[]).forEach(x=>{if(seen.has(x.incidentDetails?.id))return;seen.add(x.incidentDetails?.id);const det=x.incidentDetails||{},ps=(x.location?.shape?.links||[]).flatMap(l=>[l.points[0],l.points[l.points.length-1]]).filter(Boolean);if(!ps.length)return;let L={d:1e9},p=ps[0];ps.forEach(q=>{const M=locate(q);if(M.d<L.d){L=M;p=q}});if(L.d>150)return;
    const t=INC[det.type]||INC.other;if(det.criticality==='lowImpact'&&det.type==='other')return;
    out.push({along:L.along,nm:det.roadClosed?'Estrada cortada':t[0],sub:det.description?.value||det.summary?.value||'',c:t[1],i:t[2],pos:p,crit:det.criticality,id:det.id})});
   r.inc=out.sort((a,b)=>a.along-b.along);drawPois();panel(nav.along,true);
