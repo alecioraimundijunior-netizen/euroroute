@@ -410,12 +410,19 @@ const loadFuel=async r=>{
  try{const parts=await batch(rings(24000),c=>api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&in=circle:${c.lat},${c.lng};r=14000&categories=700-7600-0116,700-7900-0131,700-7900-0132,400-4300-0199&limit=100&lang=pt-PT`));
   if(r!==rt)return;const out=[];
   parts.flatMap(d=>d.items||[]).forEach(it=>{const L=locate(it.position);const ids=(it.categories||[]).map(c=>c.id);
-   const park=ids.some(c=>c==='700-7900-0131'||c==='700-7900-0132'),fuel=ids.some(c=>c==='700-7600-0116'||c==='400-4300-0199');if(L.d>(park?2000:500))return;const svc=ids.includes('700-7900-0132'),sa=ids.includes('400-4300-0199');
-   const o=out.find(o=>Math.abs(o.along-L.along)<1500&&Math.abs(o.away-L.d)<700);if(o){o.park=o.park||park;o.fuel=o.fuel||fuel;o.svc=o.svc||svc;o.sa=o.sa||sa;if(park&&!o.parkPos){o.parkPos=it.position;o.nm=it.title;o.id=it.id}return}
-   out.push({along:L.along,away:L.d,nm:it.title,id:it.id,city:it.address?.city||'',pos:it.position,parkPos:park?it.position:null,park,fuel,svc,sa})});
+   const park=ids.some(c=>c==='700-7900-0131'||c==='700-7900-0132'),fuel=ids.some(c=>c==='700-7600-0116'||c==='400-4300-0199');if(L.d>(park?2000:500))return;const svc=ids.includes('700-7900-0132'),sa=ids.includes('400-4300-0199'),ch=(it.chains||[]).map(c=>c.name).join(' '),h24=(it.openingHours||[]).some(o=>(o.text||[]).some(t=>/00:00\s*-\s*24:00/.test(t)));
+   const o=out.find(o=>Math.abs(o.along-L.along)<1500&&Math.abs(o.away-L.d)<700);if(o){o.park=o.park||park;o.fuel=o.fuel||fuel;o.svc=o.svc||svc;o.sa=o.sa||sa;o.ch=o.ch||ch;o.h24=o.h24||h24;if(park&&!o.parkPos){o.parkPos=it.position;o.nm=it.title;o.id=it.id}return}
+   out.push({along:L.along,away:L.d,nm:it.title,id:it.id,city:it.address?.city||'',pos:it.position,parkPos:park?it.position:null,park,fuel,svc,sa,ch,h24})});
   favs.forEach(f=>{if(out.some(o=>o.id===f.id))return;const L=locate(f.pos);if(L.d<2000)out.push({along:L.along,away:L.d,nm:f.nm,id:f.id,city:f.city||'',pos:f.pos,parkPos:f.pos,park:true})});
   out.forEach(o=>{o.c=o.park?'d-park':'d-fuel';o.i=o.park?'P':'G';o.sub=[o.park&&'Parque camiões',o.fuel&&'gasóleo',o.city].filter(Boolean).join(' · ')});
-  r.fuel=out.sort((a,b)=>a.along-b.along);drawPois();panel(nav.along,true);
+  out.sort((a,b)=>a.along-b.along);
+  /* só os bons ou grandes: guardados, áreas de serviço, paragens de camiões com serviços, parques com gasóleo,
+     marcas para pesados, ou postos de marca abertos 24 h; destes últimos, no máximo um a cada 20 km */
+  const TRUCK=/\b(AS ?24|IDS|DKV|Shell|BP|Repsol|Galp|Cepsa|Moeve|Total|TotalEnergies|Esso|Q8|Eni|OMV|Aral|Avia|Agip|Prio|Petronor|Circle K|Texaco|Lukoil|MOL|Orlen|Tamoil|Tankpool|Road ?King|Truck ?Stop)\b/i;
+  let lastF=-1e9;out.forEach(o=>{o.fav=isFav(o);const big=o.fav||o.sa||o.svc||(o.park&&o.fuel);
+   if(big){o.good=1;return}
+   if(o.fuel&&!o.park&&o.away<300&&(/AS ?24|IDS|DKV/i.test(o.ch+' '+o.nm)||(TRUCK.test(o.ch+' '+o.nm)&&o.h24))&&o.along-lastF>=20000){o.good=1;lastF=o.along}});
+  r.fuel=out;r.fuelAll=out.length;drawPois();panel(nav.along,true);
  }catch{}
 };
 /* perigos e avisos de trânsito (HERE Traffic) */
@@ -473,7 +480,7 @@ const camItems=()=>{
 };
 const drawPois=()=>{
  if(poiGrp)map.removeObject(poiGrp);poiGrp=new H.map.Group();
- rt.fuel.forEach(f=>poiGrp.addObject(new H.map.Marker(f.pos,{icon:dot(f.i,f.park?'#ff6a1a':'#2f8f5b',28)})));
+ rt.fuel.filter(f=>f.good).forEach(f=>poiGrp.addObject(new H.map.Marker(f.pos,{icon:dot(f.i,f.park?'#ff6a1a':'#2f8f5b',28)})));
  camItems().forEach(f=>{if(!f.zone)poiGrp.addObject(new H.map.Marker(f.pos,{icon:dot(f.lim||'R','#11151c',30)}))});
  rt.inc.forEach(f=>poiGrp.addObject(new H.map.Marker(f.pos,{icon:dot(f.i,f.c==='d-work'?'#d97706':'#e5322d',30)})));
  map.addObject(poiGrp);
@@ -501,7 +508,7 @@ const panel=(along,force)=>{
  if(via&&rt.viaAlong>along){const tv=remTime(along)-remTime(rt.viaAlong)-2700;$('tachoP').textContent=tv<=tl?`Pausa planeada em ${via.nm}, daqui a ${km(rt.viaAlong-along)}. Chega lá com ${hm(tl-tv)} de condução de sobra.`:`Atenção: não chega a ${via.nm} dentro do tempo de condução.`}
  else if(rem>tl){pauseAt=along+left*(tl/rem);$('tachoP').textContent=`A viagem passa o limite: pausa de 45 min daqui a ${km(pauseAt-along)}. Toque em P para escolher o parque.`}
  else $('tachoP').textContent=`${hm(driven)} de 4 h 30 conduzidas. Chega sem pausa obrigatória.`;
- const items=[...wps.filter(w=>w.along!=null).map((w,k)=>({along:w.along,nm:w.nm,sub:'Ponto de passagem',c:'d-wp',i:String(k+1),hl:1})),...rt.inc.map(x=>({...x})),...rt.fuel.map(x=>({...x})),...camItems()].filter(x=>x.along>along-50);
+ const items=[...wps.filter(w=>w.along!=null).map((w,k)=>({along:w.along,nm:w.nm,sub:'Ponto de passagem',c:'d-wp',i:String(k+1),hl:1})),...rt.inc.map(x=>({...x})),...rt.fuel.filter(x=>x.good).map(x=>({...x})),...camItems()].filter(x=>x.along>along-50);
  const vp=via&&items.find(x=>x.park&&x.nm===via.nm);if(vp){vp.hl=1;vp.sub='Paragem escolhida · pausa de 45 min';pauseAt=null}
  if(pauseAt){const pk=items.filter(x=>x.park&&x.along<=pauseAt).pop();if(pk){pk.hl=1;pk.nm+=' · pausa';pk.sub='Pausa de 45 min sugerida aqui'}else items.push({along:pauseAt,nm:'Pausa obrigatória 45 min',sub:'Sem parque de camiões antes deste ponto',c:'d-park',i:'P',hl:1})}
  items.sort((a,b)=>a.along-b.along);
@@ -515,7 +522,7 @@ const panel=(along,force)=>{
 const openInfo=()=>{
  if(!rt){toast('Calcule primeiro uma rota');return}
  const along=nav.along||0,rem=remTime(along);
- $('infoSum').textContent=`${km(rt.dist-along)} · ${hm(rem)} · ${rt.inc.length} avisos · ${rt.fuel.length} postos`;
+ $('infoSum').textContent=`${km(rt.dist-along)} · ${hm(rem)} · ${rt.inc.length} avisos · ${rt.fuel.filter(x=>x.good).length} postos e parques`;
  $('infoList').innerHTML=rt.acts.filter(a=>a.instruction&&a.off+5>=along).map(a=>`<div class="ins"><svg viewBox="0 0 64 64">${arrow(a)}</svg><div>${esc(short(a.instruction))}${a.length>1000?`<span>Depois siga ${esc(km(a.length))}</span>`:''}</div><span class="k">${esc(km(Math.max(0,a.off-along)))}</span></div>`).join('');
  $('infoDlg').showModal();
 };
@@ -814,7 +821,7 @@ const bestParks=()=>{
  if(!rt)return[];const tl=driveLeft(),now=remTime(nav.along);
  return rt.fuel.filter(x=>x.park&&x.along>nav.along+200).map(x=>({...x,drive:now-remTime(x.along)+(x.away||0)/14,dist:x.along-nav.along}))
   .map(x=>({...x,ok:x.drive<=tl,left:tl-x.drive,score:(isFav(x)?100:0)+(x.svc?3:0)+(x.sa?2:0)+(x.fuel?1:0)+(x.away<300?3:0)+3*Math.min(1,x.drive/Math.max(1,tl))}))
-  .filter(x=>x.ok).sort((a,b)=>b.score-a.score);
+  .filter(x=>x.ok).map(x=>({...x,score:x.score+(x.good?10:0)})).sort((a,b)=>b.score-a.score);
 };
 const openParks=()=>{
  if(!rt){toast('Calcule primeiro uma rota');return}
@@ -902,7 +909,7 @@ const command=async raw=>{
   const b=bestParks()[0];if(!rt)return answer('Primeiro diga para onde quer ir.');
   openParks();return answer(b?`O melhor parque é ${b.nm}, a ${Math.round(b.dist/1000)} quilómetros. Chega lá às ${clock(new Date(Date.now()+b.drive*1000))}.`:'Não encontrei parques de camiões ao alcance nesta rota.')}
  if(/posto|gasoleo|combustivel|abastecer|gasolina|adblue/.test(t)){
-  const f=nextOf(x=>x.fuel);return answer(f?`O próximo posto é ${f.nm}, a ${km(f.along-nav.along)}.`:'Não encontrei postos à frente nesta rota.')}
+  const f=nextOf(x=>x.fuel&&x.good)||nextOf(x=>x.fuel);return answer(f?`O próximo posto é ${f.nm}, a ${km(f.along-nav.along)}.`:'Não encontrei postos à frente nesta rota.')}
  if(/(a que horas|quando) cheg|quanto falta|falta muito|chegada|hora de chegada/.test(t)){
   if(!rt)return answer('Ainda não há rota.');const rem=remTime(nav.along);
   return answer(`Faltam ${km(rt.dist-nav.along)}. Chega às ${clock(new Date(Date.now()+rem*1000))}, daqui a ${hm(rem).replace(' h ',' horas e ')} minutos.`)}
