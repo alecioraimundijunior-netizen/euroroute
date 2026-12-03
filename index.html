@@ -662,7 +662,7 @@ $('menuDlg').addEventListener('close',()=>{const v=$('menuDlg').returnValue;
  else if(v==='wake')setWake(!wakeOn);
  else if(v==='key')askKey().then(()=>location.reload());
 });
-window.__er={nav,get rt(){return rt},onPos,command};
+window.__er={nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 (async()=>{if(!key)await askKey();start();if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 }
