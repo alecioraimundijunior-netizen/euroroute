@@ -618,7 +618,7 @@ $('tFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 
 /* colegas no mapa (Firebase): login Google, código de amigo, pedidos de amizade, posição só para amigos aceites
    a configuração do Firebase não é secreta; a segurança está nas regras (firestore.rules) */
-const FIREBASE=null; // preenchido com o firebaseConfig do projeto euroroute
+const FIREBASE={apiKey:"AIzaSyBNhBfaODtN9ULmaseTcTEjlvsd4cXmxF8",authDomain:"euroroute-f1e48.firebaseapp.com",projectId:"euroroute-f1e48",storageBucket:"euroroute-f1e48.firebasestorage.app",messagingSenderId:"28761628384",appId:"1:28761628384:web:5eefb3ab5264ec94993a85"};
 let fb=null,me=null,friends=[],frUnsub=[],shareOn=store.get('share',false),shareWatch=null,lastPub=0,frGrp=null;
 const loadJs=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('Sem ligação ao Firebase'));document.head.appendChild(e)});
 const FBV='https://www.gstatic.com/firebasejs/10.14.1/';
