@@ -1,0 +1,2 @@
+{"name":"EuroRoute Truck Navigation","short_name":"EuroRoute","start_url":"./","scope":"./","display":"fullscreen","orientation":"landscape","background_color":"#11151c","theme_color":"#2563ff","lang":"pt-PT",
+ "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}

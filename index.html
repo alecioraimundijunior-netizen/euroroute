@@ -7,6 +7,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>EuroRoute</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://js.api.here.com/v3/3.1/mapsjs-ui.css">
 <style>
@@ -89,6 +94,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .eta{padding:8px 20px 14px;border-bottom:1px solid var(--line)}
 .eta .big{font-size:52px;line-height:1;font-weight:800;letter-spacing:-.02em}
 .eta .big small{font-size:16px;font-weight:600;color:var(--mute);margin-left:8px;letter-spacing:0}
+.net{background:var(--red);color:#fff;border-radius:8px;padding:2px 8px;font-weight:700}
 .eta .toll{font-size:15px;color:var(--mute);margin-top:4px;cursor:pointer}.eta .toll b{color:var(--ink)}
 .eta .sub{display:flex;gap:16px;font-size:20px;margin-top:6px}
 .eta .to{font-size:14px;color:var(--mute);margin-top:2px}
@@ -161,7 +167,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="card listen" id="listen" aria-live="polite"><b id="listenH">A ouvir…</b><span id="listenT"></span></div>
  </div>
  <aside class="side">
-  <div class="stat"><span class="n" id="clock"></span><span>EuroRoute</span><span id="prof2" hidden></span></div>
+  <div class="stat"><span class="n" id="clock"></span><span>EuroRoute</span><span id="prof2" hidden></span><span id="net" class="net" hidden>Sem rede</span></div>
   <div class="eta">
    <div class="big n" id="eta">--:--<small>chegada</small></div>
    <div class="sub"><span id="dur">–</span><span id="dist">–</span></div>
@@ -379,7 +385,7 @@ const setNight=()=>{night=!night;document.body.classList.toggle('night',night);$
 $('night').onclick=setNight;
 
 /* HERE */
-const api=async url=>{const r=await fetch(url+'&apiKey='+encodeURIComponent(key));const d=await r.json().catch(()=>({}));
+const api=async url=>{let r;try{r=await fetch(url+'&apiKey='+encodeURIComponent(key))}catch{throw new Error('Sem ligação à internet. Tente quando houver rede.')}const d=await r.json().catch(()=>({}));
  if(r.status===401||r.status===403)throw new Error('A chave HERE foi recusada. Mude-a no menu.');
  if(!r.ok)throw new Error(d.title||'Erro da HERE');return d};
 const geocode=async q=>{const d=await api(`https://geocode.search.hereapi.com/v1/geocode?q=${encodeURIComponent(q)}&lang=pt-PT&limit=1`);if(!d.items?.length)throw new Error('Não encontrei: '+q);return d.items[0]};
@@ -493,8 +499,29 @@ const drawPois=()=>{
  rt.fuel.filter(f=>f.good).forEach(f=>poiGrp.addObject(new H.map.Marker(f.pos,{icon:dot(f.i,f.park?'#ff6a1a':'#2f8f5b',28)})));
  camItems().forEach(f=>{if(!f.zone)poiGrp.addObject(new H.map.Marker(f.pos,{icon:dot(f.lim||'R','#11151c',30)}))});
  rt.inc.forEach(f=>poiGrp.addObject(new H.map.Marker(f.pos,{icon:dot(f.i,f.c==='d-work'?'#d97706':'#e5322d',30)})));
- map.addObject(poiGrp);
+ map.addObject(poiGrp);saveTrip();
 };
+
+/* viagem guardada no aparelho (rota, instruções, postos, avisos, radares) para continuar sem rede ou depois de a app reiniciar.
+   Guarda-se no máximo 12 h e apaga-se ao chegar: as regras da HERE só deixam guardar resultados até 30 dias. */
+const TRIP_MAX=12*3600e3;
+const saveTrip=()=>{if(!rt||!dest)return;clearTimeout(saveTrip.t);saveTrip.t=setTimeout(()=>{
+ const flat=[];rt.pts.forEach(p=>flat.push(+p.lat.toFixed(5),+p.lng.toFixed(5)));
+ const r={...rt,pts:flat,cum:undefined,stops:(rt.stops||[]).map(x=>({pos:x.pos,nm:x.nm,kind:x.kind,wi:wps.indexOf(x.ref)}))};
+ try{localStorage.setItem('er.trip',JSON.stringify({t:Date.now(),dest,origin,wps,via,rt:r}))}catch{try{localStorage.removeItem('er.trip')}catch{}}},800)};
+const clearTrip=()=>{try{localStorage.removeItem('er.trip')}catch{}};
+const restoreTrip=()=>{const tr=store.get('trip',null);if(!tr)return;if(Date.now()-tr.t>TRIP_MAX||!tr.rt?.pts?.length){clearTrip();return}
+ try{dest=tr.dest;origin=tr.origin;wps=tr.wps||[];via=tr.via;const r=tr.rt,pts=[];for(let i=0;i<r.pts.length;i+=2)pts.push({lat:r.pts[i],lng:r.pts[i+1]});
+  const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
+  rt={...r,pts,cum,stops:(r.stops||[]).map(x=>({...x,ref:wps[x.wi]})).filter(x=>x.kind==='park'||x.ref)};
+  $('to').value=dest.address.label;drawRoute();drawPois();alerts(rt.dur-rt.base);panel(0,true);renderWps();
+  $('search').style.display='none';$('start').hidden=$('sim').hidden=false;showMan(rt.acts.find(x=>x.action!=='depart'),rt.acts[0]?.length||0);layout();
+  clearInterval(timer);timer=setInterval(()=>{if(navigator.onLine)plan(nav.on?nav.pos:null,'trafego')},120000);
+  toast('Viagem recuperada: '+dest.address.label)}catch{clearTrip();rt=null}};
+/* rede: aviso quando cai, recalcula quando volta */
+const netShow=()=>{$('net').hidden=navigator.onLine};
+addEventListener('offline',()=>{netShow();toast('Sem rede. A navegação continua com a rota guardada.')});
+addEventListener('online',()=>{netShow();toast('Rede de volta');if(nav.on&&nav.needRe){nav.needRe=0;nav.warned.offline=0;say('Rede de volta. A recalcular.');plan(nav.pos,'desvio')}else if(rt&&dest)plan(nav.on?nav.pos:null,'trafego')});
 
 /* setas da manobra */
 const arrow=a=>{const d=a?.direction,ac=a?.action;let p='M32 58V10M18 24l14-14 14 14';
@@ -560,7 +587,7 @@ const plan=async(from,why)=>{
   if(nav.on){if(nav.sim)nav.simAlong=0;onPos(nav.pos)}
   else{panel(0,true);$('search').style.display='none';$('start').hidden=$('sim').hidden=false;
    showMan(rt.acts.find(x=>x.action!=='depart'),rt.acts[0]?.length||0);layout()}
-  clearInterval(timer);timer=setInterval(()=>plan(nav.on?nav.pos:null,'trafego'),120000);
+  clearInterval(timer);timer=setInterval(()=>{if(navigator.onLine)plan(nav.on?nav.pos:null,'trafego')},120000);saveTrip();
  }catch(e){if(nav.on)toast(e.message);else{$('msg').textContent=e.message;$('search').style.display='grid';$('man').style.display='none'}}
  finally{nav.busy=false;$('go').disabled=false}
 };
@@ -609,13 +636,14 @@ const onPos=p=>{
  for(let i=lo;i<hi;i++){const r=proj(p,pts[i],pts[i+1]);if(r.d<best.d)best={d:r.d,i,t:r.t}}
  const now=Date.now(),dt=nav.last?(now-nav.last)/1000:0;nav.last=now;
  if(nav.sim){if(p.speed>1.5&&dt<10)driven+=dt*nav.mult}else logMotion(p.speed,now);
- if(!nav.sim&&best.d>60){nav.off++;if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');plan(p,'desvio')}}else nav.off=0;
+ if(!nav.sim&&best.d>60){nav.off++;if(nav.off>=3&&!nav.busy&&!navigator.onLine){nav.off=0;nav.needRe=1;if(!nav.warned.offline){nav.warned.offline=1;say('Sem rede. Volte à rota. Recalculo assim que houver rede.');toast('Sem rede: volte à rota. Recalculo quando a rede voltar.')}}
+ if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');plan(p,'desvio')}}else nav.off=0;
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);
   const nx=rt.acts[k+1];if(nx&&nx.off-a.off<1500){$('then').style.display='block';$('then').innerHTML=`<span>Depois</span> <b>${esc(km(nx.off-a.off))}</b> ${esc(short(nx.instruction))}`}else $('then').style.display='none';
   const s=nav.said[k]||(nav.said[k]={});const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
-  if(a.action==='arrive'&&dist<30&&!wps.length){if(!s.end){s.end=1;wps=[];say('Chegou ao destino.');toast('Chegou ao destino');stopNav()}}
+  if(a.action==='arrive'&&dist<30&&!wps.length){if(!s.end){s.end=1;wps=[];say('Chegou ao destino.');toast('Chegou ao destino');clearTrip();stopNav()}}
   else if(dist<60&&!s.now){s.now=s.n300=s.n1k=1;say(cut)}
   else if(dist<350&&dist>=60&&!s.n300){s.n300=s.n1k=1;say('Daqui a '+(Math.round(dist/50)*50)+' metros, '+cut)}
   else if(dist<1200&&dist>=800&&!s.n1k){s.n1k=1;say('Daqui a 1 quilómetro, '+txt)}
@@ -930,7 +958,7 @@ showPois();
 
 let recent=store.get('recent',[]);
 const showRecent=()=>$('recent').innerHTML=recent.map(r=>`<option value="${esc(r.label)}"></option>`).join('')+myPois.map(m=>`<option value="${esc(m.nm)}">★ Os meus pontos</option>`).join('');showRecent();
-const newSearch=()=>{if(nav.on)stopNav();$('search').style.display='grid';$('man').style.display='none';$('then').style.display='none';$('alerts').innerHTML='';$('start').hidden=$('sim').hidden=true;$('to').focus()};
+const newSearch=()=>{if(nav.on)stopNav();clearTrip();$('search').style.display='grid';$('man').style.display='none';$('then').style.display='none';$('alerts').innerHTML='';$('start').hidden=$('sim').hidden=true;$('to').focus()};
 $('gps').onclick=()=>{$('from').value='A minha localização'};
 $('search').onsubmit=e=>{e.preventDefault();go()};
 
@@ -1038,9 +1066,9 @@ const menuAct=v=>{
  else if(v==='key')askKey().then(()=>location.reload());
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();$('menuDlg').close();menuAct(v)});
-window.__er={get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
+window.__er={saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
-(async()=>{if(!key)await askKey();start();if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
+(async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 }
 </script>
 </body>
