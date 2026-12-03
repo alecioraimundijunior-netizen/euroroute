@@ -300,8 +300,7 @@ const fetchRoute=async(from,head)=>{
   return:'polyline,summary,actions,instructions',spans:'speedLimit,maxSpeed,routeNumbers',lang:'pt-PT',
   'vehicle[grossWeight]':Math.round(p.w*1000),'vehicle[height]':Math.round(p.h*100),'vehicle[width]':Math.round(p.wi*100),'vehicle[length]':Math.round(p.l*100),
   'vehicle[axleCount]':p.a,'vehicle[trailerCount]':p.t});
- if(via)q.append('via',`${via.pos.lat},${via.pos.lng}!stopDuration=2700`);
- const d=await api('https://router.hereapi.com/v8/routes?'+q);
+ const d=await api('https://router.hereapi.com/v8/routes?'+q+(via?`&via=${via.pos.lat.toFixed(6)},${via.pos.lng.toFixed(6)}!stopDuration=2700`:''));
  if(!d.routes?.length)throw new Error('Não há rota possível para este camião entre estes pontos.');
  return build(d.routes[0]);
 };
@@ -382,7 +381,8 @@ const panel=(along,force)=>{
  const lim=4.5*3600,tl=Math.max(0,lim-driven);
  $('left').textContent=hm(tl);$('barI').style.width=Math.min(100,driven/lim*100)+'%';
  let pauseAt=null;
- if(rem>tl){pauseAt=along+left*(tl/rem);$('tachoP').textContent=`A viagem passa o limite: pausa de 45 min daqui a ${km(pauseAt-along)}.`}
+ if(via&&rt.viaAlong>along){const tv=remTime(along)-remTime(rt.viaAlong)-2700;$('tachoP').textContent=tv<=tl?`Pausa planeada em ${via.nm}, daqui a ${km(rt.viaAlong-along)}. Chega lá com ${hm(tl-tv)} de condução de sobra.`:`Atenção: não chega a ${via.nm} dentro do tempo de condução.`}
+ else if(rem>tl){pauseAt=along+left*(tl/rem);$('tachoP').textContent=`A viagem passa o limite: pausa de 45 min daqui a ${km(pauseAt-along)}. Toque em P para escolher o parque.`}
  else $('tachoP').textContent=`${hm(driven)} de 4 h 30 conduzidas. Chega sem pausa obrigatória.`;
  const items=[...rt.inc.map(x=>({...x})),...rt.fuel.map(x=>({...x}))].filter(x=>x.along>along-50);
  const vp=via&&items.find(x=>x.park&&x.nm===via.nm);if(vp){vp.hl=1;vp.sub='Paragem escolhida · pausa de 45 min';pauseAt=null}
@@ -470,7 +470,7 @@ const isFav=x=>favs.some(f=>f.id===x.id);
 const bestParks=()=>{
  if(!rt)return[];const tl=Math.max(0,4.5*3600-driven),now=remTime(nav.along);
  return rt.fuel.filter(x=>x.park&&x.along>nav.along+200).map(x=>({...x,drive:now-remTime(x.along)+(x.away||0)/14,dist:x.along-nav.along}))
-  .map(x=>({...x,ok:x.drive<=tl,left:tl-x.drive,score:(isFav(x)?100:0)+(x.svc?3:0)+(x.sa?2:0)+(x.fuel?1:0)+(x.away<300?1:0)+3*Math.min(1,x.drive/Math.max(1,tl))}))
+  .map(x=>({...x,ok:x.drive<=tl,left:tl-x.drive,score:(isFav(x)?100:0)+(x.svc?3:0)+(x.sa?2:0)+(x.fuel?1:0)+(x.away<300?3:0)+3*Math.min(1,x.drive/Math.max(1,tl))}))
   .filter(x=>x.ok).sort((a,b)=>b.score-a.score);
 };
 const openParks=()=>{
