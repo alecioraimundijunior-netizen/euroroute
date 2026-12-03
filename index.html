@@ -77,6 +77,8 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .a-drive{background:var(--route)}.a-work{background:var(--org)}.a-avail{background:#8b95a5}.a-rest{background:var(--green)}
 .leg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.leg b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
 #tachoDlg{width:min(560px,94vw)}.file{display:none}
+#frDlg{width:min(520px,94vw)}.fr{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}.fr span{display:block;font-size:13px;color:var(--mute)}
+.code{font:800 28px Figtree;letter-spacing:.12em;color:var(--org)}.chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:15px}.chk input{width:24px;height:24px;flex:none}
 #parkDlg{width:min(560px,94vw)}#parkList{max-height:60vh;overflow-y:auto;margin-bottom:14px}.rb.stop{background:var(--red);color:#fff}
 .rb[hidden]{display:none}
 .side{width:350px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
@@ -174,6 +176,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="menu">
   <button class="btn ghost" value="info">Ver informação da rota</button>
   <button class="btn ghost" value="tacho">Tacógrafo</button>
+  <button class="btn ghost" value="friends">Colegas</button>
   <button class="btn ghost" value="search">Nova pesquisa</button>
   <button class="btn ghost" value="prof">Perfil do camião</button>
   <button class="btn ghost" value="voice" id="mVoice">Voz: sim</button>
@@ -206,6 +209,12 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <button class="btn ghost sm" type="button" id="tBt">Tacógrafo Bluetooth</button>
  </div>
  <div class="row"><button class="btn ghost sm" type="button" id="tClear">Apagar registo</button><button class="btn" value="">Fechar</button></div>
+</form></dialog>
+
+<dialog id="frDlg"><form method="dialog" id="frForm">
+ <h2>Colegas no mapa</h2>
+ <div id="frBody"></div>
+ <div class="row" style="margin-top:12px"><button class="btn" value="">Fechar</button></div>
 </form></dialog>
 
 <dialog id="infoDlg"><form method="dialog">
@@ -529,7 +538,7 @@ const onPos=p=>{
  const sa=spanAt(nav.i),lim=Math.min(truckCap(),sa?.lim?Math.round(sa.lim*3.6/10)*10:truckCap());$('lim').textContent=lim;
  $('spdC').classList.toggle('over',sp!=null&&sp>lim+3);
  const A=pts[best.i],B=pts[Math.min(pts.length-1,best.i+1)];
- const at=best.d<40?{lat:A.lat+(B.lat-A.lat)*best.t,lng:A.lng+(B.lng-A.lng)*best.t}:p;truckM.setGeometry(at);truckM.setVisibility(true);
+ const at=best.d<40?{lat:A.lat+(B.lat-A.lat)*best.t,lng:A.lng+(B.lng-A.lng)*best.t}:p;truckM.setGeometry(at);if(!nav.sim)publish(false,p);truckM.setVisibility(true);
  if(follow)map.getViewModel().setLookAtData({position:at,zoom:17,tilt:55,heading:bearing(A,B)},false);
  panel(nav.along);
 };
@@ -606,6 +615,66 @@ $('tFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
  try{const acts=parseDDD(await f.arrayBuffer());const last=acts[acts.length-1].t;tlog=[...acts,...tlog.filter(x=>x.t>last)];saveLog();
   tsrc=`cartão ${f.name}, ${new Date(acts[0].t).toLocaleDateString('pt-PT')} a ${new Date(last).toLocaleDateString('pt-PT')}`;store.set('tachoSrc',tsrc);syncDriven();openTacho();if(rt)panel(nav.along,true);toast('Cartão carregado')}
  catch(err){toast(err.message)}e.target.value=''};
+
+/* colegas no mapa (Firebase): login Google, código de amigo, pedidos de amizade, posição só para amigos aceites
+   a configuração do Firebase não é secreta; a segurança está nas regras (firestore.rules) */
+const FIREBASE=null; // preenchido com o firebaseConfig do projeto euroroute
+let fb=null,me=null,friends=[],frUnsub=[],shareOn=store.get('share',false),shareWatch=null,lastPub=0,frGrp=null;
+const loadJs=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('Sem ligação ao Firebase'));document.head.appendChild(e)});
+const FBV='https://www.gstatic.com/firebasejs/10.14.1/';
+const fbInit=async()=>{if(fb)return fb;if(!FIREBASE)throw new Error('Os colegas ainda não estão ligados ao Firebase.');
+ for(const m of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'])await loadJs(FBV+m);
+ firebase.initializeApp(FIREBASE);fb={auth:firebase.auth(),db:firebase.firestore()};
+ fb.auth.onAuthStateChanged(async u=>{me=u;frUnsub.forEach(f=>f());frUnsub=[];friends=[];if(u){await ensureProfile();watchFriends()}drawFriends();if($('frDlg').open)renderFriends()});
+ return fb};
+const pairId=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+const newCode=()=>Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
+const ensureProfile=async()=>{const ref=fb.db.collection('users').doc(me.uid),d=await ref.get();let code=d.exists&&d.data().code;
+ if(!code){code=newCode();await fb.db.collection('codes').doc(code).set({uid:me.uid,name:me.displayName||'Camionista'})}
+ await ref.set({name:me.displayName||'Camionista',code},{merge:true});me.code=code};
+const watchFriends=()=>{
+ frUnsub.push(fb.db.collection('friendships').where('members','array-contains',me.uid).onSnapshot(async q=>{
+  friends=await Promise.all(q.docs.map(async d=>{const x=d.data(),o=x.members.find(m=>m!==me.uid);const u=await fb.db.collection('users').doc(o).get();return{id:d.id,uid:o,name:u.data()?.name||'Camionista',status:x.status,incoming:x.by!==me.uid}}));
+  if(shareOn)publish(true);if($('frDlg').open)renderFriends()}));
+ frUnsub.push(fb.db.collection('positions').where('friends','array-contains',me.uid).onSnapshot(q=>{posOf=new Map(q.docs.map(d=>[d.id,d.data()]));drawFriends()}));
+};
+let posOf=new Map();
+const drawFriends=()=>{if(!map)return;if(frGrp)map.removeObject(frGrp);frGrp=new H.map.Group({zIndex:5});
+ const now=Date.now();posOf.forEach((p,uid)=>{if(!p.lat||now-p.t>15*60000)return;const ini=(p.name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const m=new H.map.Marker({lat:p.lat,lng:p.lng},{icon:new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#fff"/><circle cx="20" cy="20" r="15" fill="#ff6a1a"/><text x="20" y="25" text-anchor="middle" font-family="Arial" font-weight="700" font-size="13" fill="#fff">${esc(ini)}</text></svg>`,{anchor:{x:20,y:20}})});
+  m.setData(p.name);frGrp.addObject(m)});map.addObject(frGrp)};
+/* posição: publicada no máximo a cada 30 s, com a lista de amigos aceites que a podem ler */
+const publish=async(force,p)=>{if(!fb||!me||!shareOn)return;const now=Date.now();if(!force&&now-lastPub<30000)return;
+ const pos=p||nav.pos;if(!pos)return;lastPub=now;
+ const ok=friends.filter(f=>f.status==='accepted').map(f=>f.uid);
+ try{await fb.db.collection('positions').doc(me.uid).set({lat:+pos.lat.toFixed(4),lng:+pos.lng.toFixed(4),t:now,name:me.displayName||'Camionista',friends:ok})}catch{}};
+const setShare=async on=>{shareOn=on;store.set('share',on);
+ if(on){if(navigator.geolocation&&shareWatch==null)shareWatch=navigator.geolocation.watchPosition(g=>{const p={lat:g.coords.latitude,lng:g.coords.longitude};if(!nav.on||nav.sim)publish(false,p)},()=>{},{enableHighAccuracy:false,maximumAge:30000});publish(true)}
+ else{if(shareWatch!=null)navigator.geolocation.clearWatch(shareWatch);shareWatch=null;if(fb&&me)try{await fb.db.collection('positions').doc(me.uid).delete()}catch{}}
+ renderFriends()};
+const renderFriends=()=>{
+ const B=$('frBody');
+ if(!FIREBASE){B.innerHTML='<p>Esta parte fica ativa quando ligarmos a app ao projeto Firebase. Depois entra com a conta Google, partilha o seu código com os colegas e cada um decide se mostra a posição.</p>';return}
+ if(!me){B.innerHTML='<p>Entre com a sua conta Google para ver os colegas que aceitar como amigos.</p><button class="btn" type="button" id="frIn">Entrar com Google</button>';$('frIn').onclick=()=>fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>toast(e.message));return}
+ const acc=friends.filter(f=>f.status==='accepted'),inc=friends.filter(f=>f.status==='pending'&&f.incoming),out=friends.filter(f=>f.status==='pending'&&!f.incoming);
+ B.innerHTML=`<p>Olá, ${esc(me.displayName||'')}. O seu código de amigo:</p><div class="code">${esc(me.code||'…')}</div>
+ <label class="chk"><input type="checkbox" id="frShare" ${shareOn?'checked':''}><span>Mostrar a minha posição aos amigos aceites. Só eles a veem, arredondada a cerca de 10 m, e é apagada quando desliga. Pode desligar quando quiser.</span></label>
+ <div class="row"><input id="frCode" placeholder="Código do colega" maxlength="6" style="flex:1;text-transform:uppercase"><button class="btn sm" type="button" id="frAdd">Pedir amizade</button></div>
+ ${inc.map(f=>`<div class="fr"><div><b>${esc(f.name)}</b><span>Quer ser seu amigo</span></div><div class="row"><button class="btn sm" type="button" data-ok="${esc(f.id)}">Aceitar</button><button class="btn ghost sm" type="button" data-del="${esc(f.id)}">Recusar</button></div></div>`).join('')}
+ ${acc.map(f=>{const p=posOf.get(f.uid),age=p?Math.round((Date.now()-p.t)/60000):null;return`<div class="fr"><div><b>${esc(f.name)}</b><span>${p&&age<15?`Visto há ${age} min`:'Sem posição partilhada'}</span></div><button class="btn ghost sm" type="button" data-del="${esc(f.id)}">Remover</button></div>`}).join('')}
+ ${out.map(f=>`<div class="fr"><div><b>${esc(f.name)}</b><span>Pedido enviado</span></div><button class="btn ghost sm" type="button" data-del="${esc(f.id)}">Cancelar</button></div>`).join('')}
+ ${!friends.length?'<p>Ainda sem amigos. Peça o código a um colega.</p>':''}
+ <div class="row" style="margin-top:10px"><button class="btn ghost sm" type="button" id="frOut">Sair da conta</button></div>`;
+ $('frShare').onchange=e=>setShare(e.target.checked);
+ $('frOut').onclick=async()=>{await setShare(false);fb.auth.signOut()};
+ $('frAdd').onclick=async()=>{const c=$('frCode').value.trim().toUpperCase();if(c.length!==6)return toast('O código tem 6 letras');
+  try{const d=await fb.db.collection('codes').doc(c).get();if(!d.exists)return toast('Código não encontrado');const o=d.data().uid;if(o===me.uid)return toast('Esse é o seu código');
+   await fb.db.collection('friendships').doc(pairId(me.uid,o)).set({members:[me.uid,o].sort(),status:'pending',by:me.uid,t:Date.now()});toast('Pedido enviado a '+d.data().name)}catch(e){toast('Não consegui: '+e.message)}};
+ B.onclick=async e=>{const ok=e.target.dataset.ok,del=e.target.dataset.del;
+  try{if(ok)await fb.db.collection('friendships').doc(ok).update({status:'accepted'});if(del)await fb.db.collection('friendships').doc(del).delete()}catch(er){toast(er.message)}};
+};
+const openFriends=async()=>{try{if(FIREBASE)await fbInit()}catch(e){toast(e.message)}renderFriends();if(!$('frDlg').open)$('frDlg').showModal()};
+setInterval(drawFriends,60000);
 
 /* parques ao alcance do tempo de condução restante */
 let via=null,favs=store.get('favParks',[]);
@@ -759,7 +828,7 @@ $('voice').onclick=listenOnce;
 const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showVoice();
 $('menuBtn').onclick=()=>$('menuDlg').showModal();
 $('menuDlg').addEventListener('close',()=>{const v=$('menuDlg').returnValue;
- if(v==='info')openInfo();else if(v==='tacho')openTacho();else if(v==='search')newSearch();else if(v==='prof')openProf();else if(v==='night')setNight();
+ if(v==='info')openInfo();else if(v==='tacho')openTacho();else if(v==='friends')openFriends();else if(v==='search')newSearch();else if(v==='prof')openProf();else if(v==='night')setNight();
  else if(v==='voice'){voiceOn=!voiceOn;store.set('voice',voiceOn);showVoice();if(voiceOn)say('Voz ligada')}
  else if(v==='wake')setWake(!wakeOn);
  else if(v==='blue')setBlue(!blueOn);
@@ -767,7 +836,7 @@ $('menuDlg').addEventListener('close',()=>{const v=$('menuDlg').returnValue;
 });
 window.__er={nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
-(async()=>{if(!key)await askKey();start();$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
+(async()=>{if(!key)await askKey();start();if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 }
 </script>
 </body>

@@ -1,0 +1,39 @@
+rules_version = '2';
+// EuroRoute: colegas no mapa. Só amigos aceites veem a posição; cada pessoa só escreve os seus dados.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() { return request.auth != null ? request.auth.uid : null; }
+
+    // perfil público mínimo (nome) e código de amigo
+    match /users/{uid} {
+      allow read: if me() != null;
+      allow write: if me() == uid;
+    }
+    match /codes/{code} {
+      allow read: if me() != null;
+      allow create: if me() != null && request.resource.data.uid == me();
+      allow update, delete: if me() != null && resource.data.uid == me();
+    }
+
+    // amizade entre duas pessoas: id = uidMenor_uidMaior
+    match /friendships/{id} {
+      allow read: if me() in resource.data.members;
+      allow create: if me() in request.resource.data.members
+                    && request.resource.data.members.size() == 2
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.by == me();
+      // só quem recebeu o pedido pode aceitar; qualquer um dos dois pode apagar
+      allow update: if me() in resource.data.members && me() != resource.data.by
+                    && request.resource.data.status == 'accepted'
+                    && request.resource.data.members == resource.data.members
+                    && request.resource.data.by == resource.data.by;
+      allow delete: if me() in resource.data.members;
+    }
+
+    // posição ao vivo: só o próprio escreve; só quem está na lista "friends" lê
+    match /positions/{uid} {
+      allow read: if me() == uid || me() in resource.data.friends;
+      allow write: if me() == uid;
+    }
+  }
+}
