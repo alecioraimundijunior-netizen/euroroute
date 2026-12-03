@@ -250,6 +250,9 @@ const locate=p=>{let b={d:1e9,i:0,t:0};for(let i=0;i<rt.pts.length-1;i++){const 
 /* codificador "flexible polyline" da HERE, para pesquisar ao longo da rota */
 const flex=pts=>{const T='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';const u=v=>{let s='';while(v>31){s+=T[(v&31)|32];v=Math.floor(v/32)}return s+T[v]};const sv=v=>u(v<0?-2*v-1:2*v);let o=u(1)+u(5),pl=0,pn=0;for(const p of pts){const a=Math.round(p.lat*1e5),b=Math.round(p.lng*1e5);o+=sv(a-pl)+sv(b-pn);pl=a;pn=b}return o};
 const chunks=(step,size)=>{const out=[];let cur=[rt.pts[0]],last=0,start=0;for(let i=1;i<rt.pts.length;i++){if(rt.cum[i]-last>=step||i===rt.pts.length-1){cur.push(rt.pts[i]);last=rt.cum[i];if(rt.cum[i]-start>=size){out.push(cur);cur=[rt.pts[i]];start=rt.cum[i]}}}if(cur.length>1)out.push(cur);return out};
+const rings=step=>{const out=[];let next=step/2;for(let i=0;i<rt.pts.length;i++)if(rt.cum[i]>=next){out.push(rt.pts[i]);next+=step}if(!out.length)out.push(rt.pts[Math.floor(rt.pts.length/2)]);return out};
+/* pedidos em grupos de 3, para não passar o limite do plano grátis */
+const batch=async(list,fn)=>{const out=[];for(let i=0;i<list.length;i+=3)out.push(...await Promise.all(list.slice(i,i+3).map(x=>fn(x).catch(()=>({})))));return out};
 const thin=(step)=>{const out=[rt.pts[0]];let last=0;for(let i=1;i<rt.pts.length;i++)if(rt.cum[i]-last>=step||i===rt.pts.length-1){out.push(rt.pts[i]);last=rt.cum[i]}return out};
 
 /* mapa */
@@ -303,8 +306,7 @@ const build=route=>{
 /* postos ao longo da rota (HERE Browse) */
 const INC={accident:['Acidente','d-jam','!'],disabledVehicle:['Veículo parado na berma','d-jam','!'],roadHazard:['Perigo na estrada','d-jam','!'],construction:['Obras','d-work','O'],laneRestriction:['Via condicionada','d-work','O'],roadClosure:['Estrada cortada','d-jam','X'],congestion:['Trânsito parado','d-jam','!'],weather:['Mau tempo','d-jam','!'],massTransit:['Aviso','d-work','!'],plannedEvent:['Evento','d-work','!'],other:['Aviso','d-work','!']};
 const loadFuel=async r=>{
- try{const parts=await Promise.all(chunks(500,40000).map(c=>{const mid=c[Math.floor(c.length/2)];
-   return api(`https://browse.search.hereapi.com/v1/browse?at=${mid.lat},${mid.lng}&route=${flex(c)};w=400&categories=700-7600-0116,700-7900-0131,700-7900-0132,400-4300-0199&limit=100&lang=pt-PT`).catch(()=>({items:[]}))}));
+ try{const parts=await batch(rings(24000),c=>api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&in=circle:${c.lat},${c.lng};r=14000&categories=700-7600-0116,700-7900-0131,700-7900-0132,400-4300-0199&limit=100&lang=pt-PT`));
   if(r!==rt)return;const out=[];
   parts.flatMap(d=>d.items||[]).forEach(it=>{const L=locate(it.position);if(L.d>500)return;const ids=(it.categories||[]).map(c=>c.id);
    const park=ids.some(c=>c==='700-7900-0131'||c==='700-7900-0132'),fuel=ids.some(c=>c==='700-7600-0116'||c==='400-4300-0199');
@@ -316,7 +318,7 @@ const loadFuel=async r=>{
 };
 /* perigos e avisos de trânsito (HERE Traffic) */
 const loadInc=async r=>{
- try{const parts=await Promise.all(chunks(300,40000).map(c=>api(`https://data.traffic.hereapi.com/v7/incidents?in=corridor:${flex(c)};r=200&locationReferencing=shape&lang=pt-PT`).catch(()=>({results:[]}))));
+ try{const parts=await batch(rings(30000),c=>api(`https://data.traffic.hereapi.com/v7/incidents?in=circle:${c.lat},${c.lng};r=17000&locationReferencing=shape&lang=pt-PT`));
   if(r!==rt)return;const out=[],seen=new Set();
   parts.flatMap(d=>d.results||[]).forEach(x=>{if(seen.has(x.incidentDetails?.id))return;seen.add(x.incidentDetails?.id);const det=x.incidentDetails||{},p=x.location?.shape?.links?.[0]?.points?.[0];if(!p)return;const L=locate(p);if(L.d>120)return;
    const t=INC[det.type]||INC.other;if(det.criticality==='lowImpact'&&det.type==='other')return;
