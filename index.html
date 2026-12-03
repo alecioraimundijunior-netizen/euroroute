@@ -451,8 +451,8 @@ const startNav=async sim=>{
  map.getViewPort().setPadding(260,40,40,40);
  try{nav.lock=await navigator.wakeLock?.request('screen')}catch{}
  say(sim?'Simulação iniciada. Siga as instruções.':'Navegação iniciada.');
- if(sim){nav.simAlong=nav.along||0;const v=88/3.6;
-  nav.simT=setInterval(()=>{nav.simAlong+=v*nav.mult;const c=rt.cum;let i=c.findIndex(x=>x>nav.simAlong);if(i<0){onPos({...rt.pts[rt.pts.length-1],speed:0});return}i=Math.max(1,i);
+ if(sim){nav.simAlong=nav.along||0;
+  nav.simT=setInterval(()=>{const sl=spanAt(nav.i)?.lim,v=Math.min(88/3.6,sl?sl*0.97:88/3.6);nav.simAlong+=v*nav.mult;const c=rt.cum;let i=c.findIndex(x=>x>nav.simAlong);if(i<0){onPos({...rt.pts[rt.pts.length-1],speed:0});return}i=Math.max(1,i);
    const t=(nav.simAlong-c[i-1])/Math.max(1,c[i]-c[i-1]),a=rt.pts[i-1],b=rt.pts[i];onPos({lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t,speed:v})},1000)}
  else{
   if(!navigator.geolocation){toast('Sem GPS neste aparelho');return}
