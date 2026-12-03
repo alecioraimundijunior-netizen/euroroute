@@ -199,6 +199,11 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <h3 class="sh">Camião</h3>
  <p id="sProf"></p>
  <div class="row"><button class="btn sm" type="button" data-v="prof">Editar camião</button></div>
+ <h3 class="sh">Os meus pontos</h3>
+ <p id="sPois"></p>
+ <label class="chk"><input type="checkbox" id="sPoisShow"><span><b>Mostrar no mapa</b></span></label>
+ <div class="row"><button class="btn sm" type="button" id="poiImpBtn">Importar lista (PDF, CSV, GPX, KML)</button><input class="file" type="file" id="poiFile" accept=".pdf,.csv,.txt,.gpx,.kml,application/pdf,text/csv,application/gpx+xml"><button class="btn ghost sm" type="button" id="poiClear">Apagar todos</button></div>
+ <div class="msg" id="poiMsg"></div>
  <h3 class="sh">Aplicação</h3>
  <div class="menu">
   <button class="btn ghost" type="button" data-v="voice" id="mVoice">Voz: sim</button>
@@ -359,7 +364,8 @@ const start=()=>{
  if(layers.vector.normal.truck)map.addLayer(layers.vector.normal.truck);
  map.addLayer(layers.vector.traffic.map);
  blueGrp=new H.map.Group({zIndex:1});map.addObject(blueGrp);
- map.addEventListener('mapviewchangeend',()=>{clearTimeout(blueT);blueT=setTimeout(loadBlue,700)});
+ map.addEventListener('mapviewchangeend',()=>{clearTimeout(blueT);blueT=setTimeout(loadBlue,700);mineVis()});
+ setTimeout(drawMine,0);
  map.addEventListener('longpress',e=>{const c=e.currentPointer;if(!c)return;const g=map.screenToGeo(c.viewportX,c.viewportY);if(g)openPin({lat:g.lat,lng:g.lng})});
  map.addEventListener('contextmenu',e=>{e.originalEvent?.preventDefault?.();const g=map.screenToGeo(e.viewportX,e.viewportY);if(g)openPin({lat:g.lat,lng:g.lng})});
  map.addEventListener('dragstart',()=>{if(nav.on){follow=false;$('center').hidden=false}});
@@ -413,13 +419,17 @@ const loadFuel=async r=>{
    const park=ids.some(c=>c==='700-7900-0131'||c==='700-7900-0132'),fuel=ids.some(c=>c==='700-7600-0116'||c==='400-4300-0199');if(L.d>(park?2000:500))return;const svc=ids.includes('700-7900-0132'),sa=ids.includes('400-4300-0199'),ch=(it.chains||[]).map(c=>c.name).join(' '),h24=(it.openingHours||[]).some(o=>(o.text||[]).some(t=>/00:00\s*-\s*24:00/.test(t)));
    const o=out.find(o=>Math.abs(o.along-L.along)<1500&&Math.abs(o.away-L.d)<700);if(o){o.park=o.park||park;o.fuel=o.fuel||fuel;o.svc=o.svc||svc;o.sa=o.sa||sa;o.ch=o.ch||ch;o.h24=o.h24||h24;if(park&&!o.parkPos){o.parkPos=it.position;o.nm=it.title;o.id=it.id}return}
    out.push({along:L.along,away:L.d,nm:it.title,id:it.id,city:it.address?.city||'',pos:it.position,parkPos:park?it.position:null,park,fuel,svc,sa,ch,h24})});
+  const bb=rt.pts.reduce((b,q)=>[Math.min(b[0],q.lat),Math.max(b[1],q.lat),Math.min(b[2],q.lng),Math.max(b[3],q.lng)],[90,-90,180,-180]);
+  myPois.filter(m=>(m.cat==='park'||m.cat==='fuel')&&m.lat>bb[0]-.03&&m.lat<bb[1]+.03&&m.lng>bb[2]-.04&&m.lng<bb[3]+.04).forEach(m=>{const pos={lat:m.lat,lng:m.lng},L=locate(pos);if(L.d>2000)return;
+   const o=out.find(o=>hav(o.parkPos||o.pos,pos)<300);if(o){o.mine=m.nm;if(m.cat==='park'){o.park=true;o.parkPos=o.parkPos||pos}return}
+   out.push({along:L.along,away:L.d,nm:m.nm,id:'mine'+m.id,city:'',pos,parkPos:m.cat==='park'?pos:null,park:m.cat==='park',fuel:m.cat==='fuel',mine:m.nm})});
   favs.forEach(f=>{if(out.some(o=>o.id===f.id))return;const L=locate(f.pos);if(L.d<2000)out.push({along:L.along,away:L.d,nm:f.nm,id:f.id,city:f.city||'',pos:f.pos,parkPos:f.pos,park:true})});
-  out.forEach(o=>{o.c=o.park?'d-park':'d-fuel';o.i=o.park?'P':'G';o.sub=[o.park&&'Parque camiões',o.fuel&&'gasóleo',o.city].filter(Boolean).join(' · ')});
+  out.forEach(o=>{o.c=o.park?'d-park':'d-fuel';o.i=o.park?'P':'G';o.sub=[o.mine&&o.mine!==o.nm&&'★ '+o.mine,o.mine===o.nm&&'★ Os meus pontos',o.park&&'Parque camiões',o.fuel&&'gasóleo',o.city].filter(Boolean).join(' · ')});
   out.sort((a,b)=>a.along-b.along);
   /* só os bons ou grandes: guardados, áreas de serviço, paragens de camiões com serviços, parques com gasóleo,
      marcas para pesados, ou postos de marca abertos 24 h; destes últimos, no máximo um a cada 20 km */
   const TRUCK=/\b(AS ?24|IDS|DKV|Shell|BP|Repsol|Galp|Cepsa|Moeve|Total|TotalEnergies|Esso|Q8|Eni|OMV|Aral|Avia|Agip|Prio|Petronor|Circle K|Texaco|Lukoil|MOL|Orlen|Tamoil|Tankpool|Road ?King|Truck ?Stop)\b/i;
-  let lastF=-1e9;out.forEach(o=>{o.fav=isFav(o);const big=o.fav||o.sa||o.svc||(o.park&&o.fuel);
+  let lastF=-1e9;out.forEach(o=>{o.fav=isFav(o);const big=o.fav||o.mine||o.sa||o.svc||(o.park&&o.fuel);
    if(big){o.good=1;return}
    if(o.fuel&&!o.park&&o.away<300&&(/AS ?24|IDS|DKV/i.test(o.ch+' '+o.nm)||(TRUCK.test(o.ch+' '+o.nm)&&o.h24))&&o.along-lastF>=20000){o.good=1;lastF=o.along}});
   r.fuel=out;r.fuelAll=out.length;drawPois();panel(nav.along,true);
@@ -797,16 +807,16 @@ $('wpList').onclick=e=>{const d=e.target.dataset;let i;
  else if(d.del!=null){wps.splice(+d.del,1)}else return;
  wps.forEach(w=>w.along=null);renderWps();replan()};
 const wpAdd=async()=>{const q=$('wpIn').value.trim();if(!q)return;$('wpMsg').textContent='A procurar…';
- try{const g=await geocode(q);$('wpIn').value='';$('wpMsg').textContent='';addWp({pos:g.position,nm:g.address.label})}catch(e){$('wpMsg').textContent=e.message}};
+ try{const g=poiPlace(q)||await geocode(q);$('wpIn').value='';$('wpMsg').textContent='';addWp({pos:g.position,nm:g.address.label})}catch(e){$('wpMsg').textContent=e.message}};
 $('wpAdd').onclick=wpAdd;$('wpIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();wpAdd()}});
 $('wpClear').onclick=()=>{wps=[];renderWps();replan()};
 /* toque longo no mapa: passar por aqui ou ir para aqui */
 const revgeo=async p=>{try{const d=await api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${p.lat.toFixed(6)},${p.lng.toFixed(6)}&lang=pt-PT&limit=1`);return d.items?.[0]?.address?.label}catch{return null}};
 let pinP=null;
-const openPin=async p=>{if(Date.now()-(openPin.t||0)<900)return;openPin.t=Date.now();pinP={pos:p,nm:`${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`};
+const openPin=async(p,known)=>{if(Date.now()-(openPin.t||0)<900)return;openPin.t=Date.now();pinP={pos:p,nm:known||`${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`};
  if(pinMk)map.removeObject(pinMk);pinMk=new H.map.Marker(p,{icon:dot('+','#0891b2',34),zIndex:20});map.addObject(pinMk);
  $('pinT').textContent='Este ponto';$('pinS').textContent='A procurar o nome…';if(!$('pinDlg').open)$('pinDlg').showModal();
- const nm=await revgeo(p);if(pinP&&pinP.pos===p){if(nm)pinP.nm=nm;$('pinT').textContent=pinP.nm;$('pinS').textContent=dest?'Pode juntar este ponto à rota ou ir diretamente para aqui.':'Escolha o que fazer com este ponto.'}};
+ const nm=known?null:await revgeo(p);if(pinP&&pinP.pos===p){if(nm)pinP.nm=nm;$('pinT').textContent=pinP.nm;$('pinS').textContent=dest?'Pode juntar este ponto à rota ou ir diretamente para aqui.':'Escolha o que fazer com este ponto.'}};
 $('pinDlg').querySelector('form').addEventListener('submit',async e=>{const v=e.submitter?.value||'';e.preventDefault();$('pinDlg').close();if(pinMk){map.removeObject(pinMk);pinMk=null}
  const x=pinP;pinP=null;if(!x)return;
  if(v==='wp')addWp({pos:x.pos,nm:x.nm});
@@ -820,7 +830,7 @@ const isFav=x=>favs.some(f=>f.id===x.id);
 const bestParks=()=>{
  if(!rt)return[];const tl=driveLeft(),now=remTime(nav.along);
  return rt.fuel.filter(x=>x.park&&x.along>nav.along+200).map(x=>({...x,drive:now-remTime(x.along)+(x.away||0)/14,dist:x.along-nav.along}))
-  .map(x=>({...x,ok:x.drive<=tl,left:tl-x.drive,score:(isFav(x)?100:0)+(x.svc?3:0)+(x.sa?2:0)+(x.fuel?1:0)+(x.away<300?3:0)+3*Math.min(1,x.drive/Math.max(1,tl))}))
+  .map(x=>({...x,ok:x.drive<=tl,left:tl-x.drive,score:(isFav(x)||x.mine?100:0)+(x.svc?3:0)+(x.sa?2:0)+(x.fuel?1:0)+(x.away<300?3:0)+3*Math.min(1,x.drive/Math.max(1,tl))}))
   .filter(x=>x.ok).map(x=>({...x,score:x.score+(x.good?10:0)})).sort((a,b)=>b.score-a.score);
 };
 const openParks=()=>{
@@ -870,15 +880,56 @@ const go=async()=>{
  $('msg').textContent='';$('go').disabled=true;
  try{
   const f=$('from').value.trim();
-  const [o,b]=await Promise.all([f==='A minha localização'?here().then(p=>({position:p,address:{label:'A minha localização'}})):geocode(f),(pinDest&&pinDest.address.label===$('to').value.trim()?Promise.resolve(pinDest):geocode($('to').value))]);
+  const [o,b]=await Promise.all([f==='A minha localização'?here().then(p=>({position:p,address:{label:'A minha localização'}})):geocode(f),(pinDest&&pinDest.address.label===$('to').value.trim()?Promise.resolve(pinDest):poiPlace($('to').value)?Promise.resolve(poiPlace($('to').value)):geocode($('to').value))]);
   origin={position:o.position,label:o.address.label};dest=b;rt=null;via=null;
   await plan(null,'novo');
   if(rt){recent=[{q:$('to').value.trim(),label:b.address.label},...recent.filter(r=>r.label!==b.address.label)].slice(0,8);store.set('recent',recent);showRecent()}
   return !!rt;
  }catch(e){$('msg').textContent=e.message;return false}finally{$('go').disabled=false}
 };
+/* os meus pontos: lista importada (PDF do iGO, CSV, GPX ou KML), guardada só neste aparelho */
+let myPois=store.get('myPois',[]),poisShow=store.get('poisShow',true),mineGrp=null;
+const poiCat=n=>{n=norm(n);return/\b(parq\w*|parque|park\w*|snap|berma|betma|lay ?by|estacion\w*|aire|rastplatz|dormir|area|zi|centre routier|truck ?stop)\b/.test(n)?'park':/\b(repsol|cepsa|moeve|bp|galp|shell|esso|ids|as ?24|total\w*|avia|q8|eni|agip|petronor|prio|posto|gasoleo|diesel|bomba|dkv|texaco|aral|omv|andamur|beroil|adblue|e100|e s)\b/.test(n)?'fuel':/\b(passagem|passgem|rota)\b/.test(n)?'pass':/\b(entrada|aduana|porto|port|check in|dhl|agenda|carga|descarga|cliente|fabrica)\b/.test(n)?'work':/\b(mercado\w*|lidl|carrefour|aldi|intermarche|leclerc|auchan|continente|pingo doce)\b/.test(n)?'shop':'other'};
+const PCAT={park:['P','#9333ea','Parque'],fuel:['G','#16a34a','Posto'],pass:['V','#0891b2','Passagem'],shop:['M','#ca8a04','Mercado'],work:['C','#be123c','Cliente/carga'],other:['★','#475569','Ponto']};
+const poiPlace=q=>{q=norm(q||'');if(!q)return null;const m=myPois.find(m=>norm(m.nm)===q);return m?{position:{lat:m.lat,lng:m.lng},address:{label:m.nm}}:null};
+const poiFind=q=>{const w=norm(q).split(' ').filter(Boolean);let best=null,bs=0;myPois.forEach(m=>{const n=norm(m.nm),sc=w.filter(x=>n.includes(x)).length;if(sc>bs){bs=sc;best=m}});return bs>=Math.max(1,Math.ceil(w.length*.6))?best:null};
+const drawMine=()=>{if(!map)return;if(mineGrp){map.removeObject(mineGrp);mineGrp=null}if(!poisShow||!myPois.length)return;
+ mineGrp=new H.map.Group({zIndex:2});const ic={};
+ myPois.forEach(m=>{const c=PCAT[m.cat]||PCAT.other,k=m.cat;ic[k]=ic[k]||dot(c[0],c[1],24);const mk=new H.map.Marker({lat:m.lat,lng:m.lng},{icon:ic[k]});mk.setData(m);mineGrp.addObject(mk)});
+ mineGrp.addEventListener('tap',e=>{const m=e.target.getData?.();if(m){openPin.t=0;openPin({lat:m.lat,lng:m.lng},m.nm);setTimeout(()=>{$('pinS').textContent='★ Os meus pontos · '+(PCAT[m.cat]||PCAT.other)[2]},50)}});
+ map.addObject(mineGrp);mineVis()};
+const mineVis=()=>{if(mineGrp)mineGrp.setVisibility(map.getZoom()>=7)};
+const showPois=()=>{const n={};myPois.forEach(m=>n[m.cat]=(n[m.cat]||0)+1);$('sPois').textContent=myPois.length?`${myPois.length} pontos guardados neste aparelho: `+Object.entries(n).map(([k,v])=>`${v} ${({park:'parques',fuel:'postos',pass:'passagens',shop:'mercados',work:'clientes/cargas',other:'outros'})[k]||'outros'}`).join(', ')+'. Tocar num ponto no mapa deixa ir para lá ou passar por lá.':'Ainda não há pontos. Importe a lista do seu GPS antigo.';$('sPoisShow').checked=poisShow;$('poiClear').hidden=!myPois.length};
+/* leitura das listas: linhas "nº nome latitude longitude", CSV, GPX ou KML */
+const parseLines=txt=>{const out=[];txt.split(/\r?\n/).forEach(l=>{l=l.trim();if(!l)return;
+ let m=l.match(/^(?:\d+[\s;,.)-]+)?(.+?)[\s;,]+(-?\d{1,2}\.\d{3,})[\s;,]+(-?\d{1,3}\.\d{3,})\s*$/);if(m){out.push({nm:m[1].replace(/^["']|["']$/g,'').trim(),lat:+m[2],lng:+m[3]});return}
+ m=l.match(/^(-?\d{1,2}\.\d{3,})[\s;,]+(-?\d{1,3}\.\d{3,})[\s;,]+(.+)$/);if(m)out.push({nm:m[3].replace(/^["']|["']$/g,'').trim(),lat:+m[1],lng:+m[2]})});return out};
+const parseXml=txt=>{const d=new DOMParser().parseFromString(txt,'text/xml'),out=[];
+ d.querySelectorAll('wpt,rtept').forEach(w=>out.push({nm:w.querySelector('name')?.textContent||'Ponto',lat:+w.getAttribute('lat'),lng:+w.getAttribute('lon')}));
+ d.querySelectorAll('Placemark').forEach(p=>{const c=p.querySelector('Point coordinates')?.textContent.trim().split(',');if(c)out.push({nm:p.querySelector('name')?.textContent||'Ponto',lat:+c[1],lng:+c[0]})});return out};
+const loadPdfJs=()=>window.pdfjsLib?Promise.resolve(window.pdfjsLib):new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';sc.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res(pdfjsLib)};sc.onerror=()=>rej(new Error('Não consegui abrir o leitor de PDF.'));document.head.appendChild(sc)});
+const pdfText=async buf=>{const lib=await loadPdfJs(),doc=await lib.getDocument({data:buf}).promise;let all='';
+ for(let i=1;i<=doc.numPages;i++){const c=await (await doc.getPage(i)).getTextContent(),rows=new Map();
+  c.items.forEach(t=>{if(!t.str.trim())return;const y=Math.round(t.transform[5]/3);if(!rows.has(y))rows.set(y,[]);rows.get(y).push([t.transform[4],t.str])});
+  [...rows.entries()].sort((a,b)=>b[0]-a[0]).forEach(([,r])=>all+=r.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join(' ')+'\n')}
+ return all};
+const importPois=async f=>{$('poiMsg').textContent='A ler '+f.name+'…';
+ try{const ext=f.name.toLowerCase().split('.').pop();let list;
+  if(ext==='pdf')list=parseLines(await pdfText(await f.arrayBuffer()));else{const t=await f.text();list=/<(gpx|kml)\b/i.test(t)?parseXml(t):parseLines(t)}
+  list=list.filter(p=>Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180&&!(p.lat===0&&p.lng===0)&&p.nm);
+  if(!list.length)throw new Error('Não encontrei pontos com coordenadas neste ficheiro.');
+  let add=0;list.forEach(p=>{if(myPois.some(m=>Math.abs(m.lat-p.lat)<1e-5&&Math.abs(m.lng-p.lng)<1e-5))return;myPois.push({id:Date.now().toString(36)+add,nm:p.nm,lat:p.lat,lng:p.lng,cat:poiCat(p.nm)});add++});
+  store.set('myPois',myPois);showPois();showRecent();drawMine();if(rt)loadFuel(rt);
+  $('poiMsg').textContent=`Importados ${add} pontos`+(list.length>add?` (${list.length-add} já existiam)`:'')+'.';toast(`Importados ${add} pontos`)}
+ catch(e){$('poiMsg').textContent=e.message}};
+$('poiImpBtn').onclick=()=>$('poiFile').click();$('poiFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importPois(f)};
+$('sPoisShow').onchange=e=>{poisShow=e.target.checked;store.set('poisShow',poisShow);drawMine()};
+$('poiClear').onclick=()=>{if($('poiClear').dataset.sure!=='1'){$('poiClear').dataset.sure='1';$('poiClear').textContent='Tocar outra vez para apagar';setTimeout(()=>{$('poiClear').dataset.sure='';$('poiClear').textContent='Apagar todos'},4000);return}
+ myPois=[];store.set('myPois',myPois);$('poiClear').dataset.sure='';$('poiClear').textContent='Apagar todos';showPois();showRecent();drawMine();$('poiMsg').textContent='Pontos apagados.'};
+showPois();
+
 let recent=store.get('recent',[]);
-const showRecent=()=>$('recent').innerHTML=recent.map(r=>`<option value="${esc(r.label)}"></option>`).join('');showRecent();
+const showRecent=()=>$('recent').innerHTML=recent.map(r=>`<option value="${esc(r.label)}"></option>`).join('')+myPois.map(m=>`<option value="${esc(m.nm)}">★ Os meus pontos</option>`).join('');showRecent();
 const newSearch=()=>{if(nav.on)stopNav();$('search').style.display='grid';$('man').style.display='none';$('then').style.display='none';$('alerts').innerHTML='';$('start').hidden=$('sim').hidden=true;$('to').focus()};
 $('gps').onclick=()=>{$('from').value='A minha localização'};
 $('search').onsubmit=e=>{e.preventDefault();go()};
@@ -929,6 +980,7 @@ const command=async raw=>{
  answer('Não percebi. Pode dizer, por exemplo: leva-me para Madrid, procura um parque, a que horas chego, ou repete a última rota.',`Não percebi “${raw}”.`);
 };
 const toDest=async(q,startIt)=>{
+ const mq=q.match(/^(?:o meu |meu )?(?:ponto|parque|parq)\s+(.+)/);if(mq){const f=poiFind(mq[1]);if(f)q=f.nm}
  answer(`A calcular a rota para ${q}.`);
  try{$('to').value=q;let gpsOk=true;
   try{await here()}catch{gpsOk=false}
@@ -971,7 +1023,7 @@ $('voice').onclick=listenOnce;
 /* menu */
 const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showVoice();
 $('menuBtn').onclick=()=>$('menuDlg').showModal();
-const openSet=()=>{showProf();showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
+const openSet=()=>{showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
 $('setBtn').onclick=openSet;
 $('sToll').onchange=e=>setToll(e.target.checked);
 const setAv=(k,v)=>{avoidX[k]=v;store.set('avoidX',avoidX);toast((v?'A evitar ':'A permitir ')+(k==='ferry'?'ferries':'túneis'));replan()};
@@ -986,7 +1038,7 @@ const menuAct=v=>{
  else if(v==='key')askKey().then(()=>location.reload());
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();$('menuDlg').close();menuAct(v)});
-window.__er={jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
+window.__er={get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 (async()=>{if(!key)await askKey();start();if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 }
