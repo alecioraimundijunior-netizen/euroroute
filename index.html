@@ -60,7 +60,13 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .voice{display:flex;align-items:center;gap:12px;height:62px;padding:0 22px 0 9px;border-radius:31px;background:var(--ink);color:var(--panel);font:700 19px Figtree,sans-serif;border:0;cursor:pointer}
 .voice .mic{width:44px;height:44px;border-radius:50%;background:var(--route);display:grid;place-items:center}
 .rb{min-width:62px;height:62px;border-radius:31px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--panel);color:var(--ink);font:800 16px Figtree;padding:0 18px;box-shadow:0 10px 24px -12px #0006}
-.rb.go{background:var(--route);color:#fff}.rb.stop{background:var(--red);color:#fff}
+.rb.go{background:var(--route);color:#fff}.rb.park{background:var(--org);color:#fff;font-size:26px}
+.pk{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.pk.best{background:var(--soft);border-radius:12px;padding:12px;margin:4px 0}
+.pk strong{font-size:17px}.pk span{display:block;font-size:14px;color:var(--mute)}
+.pk .acts{display:flex;gap:8px;grid-column:1/-1}
+.pk .tag{display:inline-block;font-size:12px;font-weight:700;color:var(--org);margin-left:6px}
+#parkDlg{width:min(560px,94vw)}#parkList{max-height:60vh;overflow-y:auto;margin-bottom:14px}.rb.stop{background:var(--red);color:#fff}
 .rb[hidden]{display:none}
 .side{width:350px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
 .stat{display:flex;justify-content:space-between;gap:8px;padding:12px 20px 0;font-size:14px;color:var(--mute);font-weight:600}
@@ -127,6 +133,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="dock">
    <button class="rb go" id="start" hidden>Iniciar</button>
    <button class="rb" id="sim" hidden>Simular viagem</button>
+   <button class="rb park" id="parkBtn" title="Procurar parque">P</button>
    <button class="rb stop" id="stop" hidden>Parar</button>
    <button class="rb" id="center" hidden>Recentrar</button>
    <button class="voice" id="voice"><span class="mic"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="7" y="2" width="8" height="12" rx="4" fill="#fff"/><path d="M4 10a7 7 0 0 0 14 0M11 17v3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>“Ei GPS”</button>
@@ -161,6 +168,13 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <button class="btn ghost" value="key">Mudar chave HERE</button>
  </div>
  <div class="row"><button class="btn" value="">Fechar</button></div>
+</form></dialog>
+
+<dialog id="parkDlg"><form method="dialog">
+ <h2>Parques ao alcance</h2>
+ <p id="parkSum"></p>
+ <div id="parkList"></div>
+ <div class="row"><button class="btn ghost" value="clear" id="parkClear" hidden>Tirar paragem da rota</button><button class="btn" value="">Fechar</button></div>
 </form></dialog>
 
 <dialog id="infoDlg"><form method="dialog">
@@ -286,6 +300,7 @@ const fetchRoute=async(from,head)=>{
   return:'polyline,summary,actions,instructions',spans:'speedLimit,maxSpeed,routeNumbers',lang:'pt-PT',
   'vehicle[grossWeight]':Math.round(p.w*1000),'vehicle[height]':Math.round(p.h*100),'vehicle[width]':Math.round(p.wi*100),'vehicle[length]':Math.round(p.l*100),
   'vehicle[axleCount]':p.a,'vehicle[trailerCount]':p.t});
+ if(via)q.append('via',`${via.pos.lat},${via.pos.lng}!stopDuration=2700`);
  const d=await api('https://router.hereapi.com/v8/routes?'+q);
  if(!d.routes?.length)throw new Error('Não há rota possível para este camião entre estes pontos.');
  return build(d.routes[0]);
@@ -308,10 +323,11 @@ const INC={accident:['Acidente','d-jam','!'],disabledVehicle:['Veículo parado n
 const loadFuel=async r=>{
  try{const parts=await batch(rings(24000),c=>api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&in=circle:${c.lat},${c.lng};r=14000&categories=700-7600-0116,700-7900-0131,700-7900-0132,400-4300-0199&limit=100&lang=pt-PT`));
   if(r!==rt)return;const out=[];
-  parts.flatMap(d=>d.items||[]).forEach(it=>{const L=locate(it.position);if(L.d>500)return;const ids=(it.categories||[]).map(c=>c.id);
-   const park=ids.some(c=>c==='700-7900-0131'||c==='700-7900-0132'),fuel=ids.some(c=>c==='700-7600-0116'||c==='400-4300-0199');
-   const o=out.find(o=>Math.abs(o.along-L.along)<1500);if(o){o.park=o.park||park;o.fuel=o.fuel||fuel;if(park&&!/rea|AS /.test(o.nm))o.nm=it.title;return}
-   out.push({along:L.along,nm:it.title,city:it.address?.city||'',pos:it.position,park,fuel})});
+  parts.flatMap(d=>d.items||[]).forEach(it=>{const L=locate(it.position);const ids=(it.categories||[]).map(c=>c.id);
+   const park=ids.some(c=>c==='700-7900-0131'||c==='700-7900-0132'),fuel=ids.some(c=>c==='700-7600-0116'||c==='400-4300-0199');if(L.d>(park?2000:500))return;const svc=ids.includes('700-7900-0132'),sa=ids.includes('400-4300-0199');
+   const o=out.find(o=>Math.abs(o.along-L.along)<1500&&Math.abs(o.away-L.d)<700);if(o){o.park=o.park||park;o.fuel=o.fuel||fuel;o.svc=o.svc||svc;o.sa=o.sa||sa;if(park&&!o.parkPos){o.parkPos=it.position;o.nm=it.title;o.id=it.id}return}
+   out.push({along:L.along,away:L.d,nm:it.title,id:it.id,city:it.address?.city||'',pos:it.position,parkPos:park?it.position:null,park,fuel,svc,sa})});
+  favs.forEach(f=>{if(out.some(o=>o.id===f.id))return;const L=locate(f.pos);if(L.d<2000)out.push({along:L.along,away:L.d,nm:f.nm,id:f.id,city:f.city||'',pos:f.pos,parkPos:f.pos,park:true})});
   out.forEach(o=>{o.c=o.park?'d-park':'d-fuel';o.i=o.park?'P':'G';o.sub=[o.park&&'Parque camiões',o.fuel&&'gasóleo',o.city].filter(Boolean).join(' · ')});
   r.fuel=out.sort((a,b)=>a.along-b.along);drawPois();panel(nav.along,true);
  }catch{}
@@ -326,7 +342,7 @@ const loadInc=async r=>{
   r.inc=out.sort((a,b)=>a.along-b.along);drawPois();panel(nav.along,true);
  }catch{}
 };
-const remTime=along=>{if(!rt)return 0;let t=0;rt.acts.forEach(a=>{const end=a.off+(a.length||0);if(end<=along)return;t+=a.off>=along?a.duration:a.duration*(end-along)/Math.max(1,a.length)});return t};
+const remTime=along=>{if(!rt)return 0;let t=via&&rt.viaAlong>along?2700:0;rt.acts.forEach(a=>{const end=a.off+(a.length||0);if(end<=along)return;t+=a.off>=along?a.duration:a.duration*(end-along)/Math.max(1,a.length)});return t};
 
 const dot=(txt,bg,s=34)=>new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#fff"/><circle cx="17" cy="17" r="12" fill="${bg}"/><text x="17" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="13" fill="#fff">${txt}</text></svg>`,{anchor:{x:s/2,y:s/2}});
 const drawRoute=()=>{
@@ -369,6 +385,7 @@ const panel=(along,force)=>{
  if(rem>tl){pauseAt=along+left*(tl/rem);$('tachoP').textContent=`A viagem passa o limite: pausa de 45 min daqui a ${km(pauseAt-along)}.`}
  else $('tachoP').textContent=`${hm(driven)} de 4 h 30 conduzidas. Chega sem pausa obrigatória.`;
  const items=[...rt.inc.map(x=>({...x})),...rt.fuel.map(x=>({...x}))].filter(x=>x.along>along-50);
+ const vp=via&&items.find(x=>x.park&&x.nm===via.nm);if(vp){vp.hl=1;vp.sub='Paragem escolhida · pausa de 45 min';pauseAt=null}
  if(pauseAt){const pk=items.filter(x=>x.park&&x.along<=pauseAt).pop();if(pk){pk.hl=1;pk.nm+=' · pausa';pk.sub='Pausa de 45 min sugerida aqui'}else items.push({along:pauseAt,nm:'Pausa obrigatória 45 min',sub:'Sem parque de camiões antes deste ponto',c:'d-park',i:'P',hl:1})}
  items.sort((a,b)=>a.along-b.along);
  const rows=items.slice(0,25).map(x=>({km:km(Math.max(0,x.along-along)),nm:x.nm,sub:x.sub,c:x.c,i:x.i,hl:x.hl}));
@@ -403,7 +420,7 @@ const plan=async(from,why)=>{
   if(why==='trafego'&&rt){const rem=remTime(nav.along),gain=rem-nr.dur;
    if(gain<180){alerts(nr.dur-nr.base);loadInc(rt);return}
    toast(`Rota mais rápida encontrada: poupa ${Math.round(gain/60)} min`);say(`Encontrei uma rota mais rápida. Poupa ${Math.round(gain/60)} minutos.`)}
-  rt=nr;nav.i=0;nav.along=0;nav.said={};
+  rt=nr;nav.i=0;nav.along=0;nav.said={};if(via)rt.viaAlong=locate(via.pos).along;
   drawRoute();if(poiGrp){map.removeObject(poiGrp);poiGrp=null}alerts(rt.dur-rt.base);
   loadFuel(rt);loadInc(rt);
   if(nav.on){if(nav.sim)nav.simAlong=0;onPos(nav.pos)}
@@ -435,6 +452,8 @@ const onPos=p=>{
   else if(dist<1200&&dist>=800&&!s.n1k){s.n1k=1;say('Daqui a 1 quilómetro, '+txt)}
  }
  const hz=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<2000&&!nav.warned[x.id]);
+ if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');driven=0;via=null}
+ const tlNow=4.5*3600-driven;if(nav.on&&tlNow<1800&&!nav.warned.drive){nav.warned.drive=1;const b=bestParks()[0];say(b?`Restam 30 minutos de condução. O parque ${b.nm} fica a ${Math.round(b.dist/1000)} quilómetros.`:'Restam 30 minutos de condução. Procure um parque.');if(b)toast('Restam 30 min de condução · '+b.nm)}
  if(hz){nav.warned[hz.id]=1;say(`Atenção: ${hz.nm} daqui a ${Math.round((hz.along-nav.along)/100)*100} metros.`);alerts(alerts.delay||0)}
  layout();
  const sp=p.speed!=null&&p.speed>=0?Math.round(p.speed*3.6):null;$('spd').textContent=sp??'–';
@@ -445,6 +464,32 @@ const onPos=p=>{
  if(follow)map.getViewModel().setLookAtData({position:at,zoom:17,tilt:55,heading:bearing(A,B)},false);
  panel(nav.along);
 };
+/* parques ao alcance do tempo de condução restante */
+let via=null,favs=store.get('favParks',[]);
+const isFav=x=>favs.some(f=>f.id===x.id);
+const bestParks=()=>{
+ if(!rt)return[];const tl=Math.max(0,4.5*3600-driven),now=remTime(nav.along);
+ return rt.fuel.filter(x=>x.park&&x.along>nav.along+200).map(x=>({...x,drive:now-remTime(x.along)+(x.away||0)/14,dist:x.along-nav.along}))
+  .map(x=>({...x,ok:x.drive<=tl,left:tl-x.drive,score:(isFav(x)?100:0)+(x.svc?3:0)+(x.sa?2:0)+(x.fuel?1:0)+(x.away<300?1:0)+3*Math.min(1,x.drive/Math.max(1,tl))}))
+  .filter(x=>x.ok).sort((a,b)=>b.score-a.score);
+};
+const openParks=()=>{
+ if(!rt){toast('Calcule primeiro uma rota');return}
+ const tl=Math.max(0,4.5*3600-driven),list=bestParks();
+ $('parkSum').textContent=`Tem ${hm(tl)} de condução. ${list.length?`${list.length} parques de camiões ao alcance, os guardados primeiro.`:'Nenhum parque de camiões ao alcance nesta rota.'}`;
+ const now=Date.now();
+ $('parkList').innerHTML=list.slice(0,12).map((x,i)=>`<div class="pk ${i===0?'best':''}"><div><strong>${esc(x.nm)}</strong>${isFav(x)?'<span class="tag">Guardado</span>':i===0?'<span class="tag">Sugerido</span>':''}
+  <span>${esc(km(x.dist))} · chega às ${esc(clock(new Date(now+x.drive*1000)))} · sobram ${esc(hm(x.left))} de condução</span>
+  <span>${esc([x.svc&&'serviços para camionistas',x.fuel&&'gasóleo',x.away>300?'a '+km(x.away)+' da rota':'na rota',x.city].filter(Boolean).join(' · '))}</span></div>
+  <div class="acts"><button class="btn sm" type="button" data-go="${i}">Parar aqui</button><button class="btn ghost sm" type="button" data-fav="${i}">${isFav(x)?'Tirar dos guardados':'Guardar'}</button></div></div>`).join('')||'<div class="empty">Experimente outro destino ou consulte o menu.</div>';
+ $('parkClear').hidden=!via;
+ $('parkList').onclick=e=>{const g=e.target.dataset.go,f=e.target.dataset.fav;
+  if(g!=null){const x=list[+g];via={pos:x.parkPos||x.pos,nm:x.nm};$('parkDlg').close();toast('A rota passa agora por '+x.nm+' (pausa de 45 min)');say('Paragem adicionada: '+x.nm);plan(nav.on?nav.pos:null,'parque')}
+  if(f!=null){const x=list[+f];if(isFav(x))favs=favs.filter(y=>y.id!==x.id);else favs.push({id:x.id,nm:x.nm,pos:x.parkPos||x.pos,city:x.city});store.set('favParks',favs);openParks()}};
+ if(!$('parkDlg').open)$('parkDlg').showModal();
+};
+$('parkBtn').onclick=openParks;
+$('parkDlg').addEventListener('close',()=>{if($('parkDlg').returnValue==='clear'){via=null;toast('Paragem retirada');plan(nav.on?nav.pos:null,'parque')}});
 const startNav=async sim=>{
  nav.on=true;nav.sim=sim;nav.last=0;nav.off=0;follow=true;nav.said={};nav.warned={};nav.mult=4;
  $('start').hidden=$('sim').hidden=true;$('stop').hidden=false;$('center').hidden=true;$('search').style.display='none';
@@ -476,7 +521,7 @@ const go=async()=>{
  try{
   const f=$('from').value.trim();
   const [o,b]=await Promise.all([f==='A minha localização'?here().then(p=>({position:p,address:{label:'A minha localização'}})):geocode(f),geocode($('to').value)]);
-  origin={position:o.position,label:o.address.label};dest=b;rt=null;
+  origin={position:o.position,label:o.address.label};dest=b;rt=null;via=null;
   await plan(null,'novo');
  }catch(e){$('msg').textContent=e.message}finally{$('go').disabled=false}
 };
