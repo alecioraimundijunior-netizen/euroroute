@@ -71,6 +71,12 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .pk strong{font-size:17px}.pk span{display:block;font-size:14px;color:var(--mute)}
 .pk .acts{display:flex;gap:8px;grid-column:1/-1}
 .pk .tag{display:inline-block;font-size:12px;font-weight:700;color:var(--org);margin-left:6px}
+.tm{margin:10px 0}.tm .h{display:flex;justify-content:space-between;font-weight:700}.tm .h span{color:var(--mute);font-weight:600}
+.tm .bar{background:var(--line)}.tm .bar i{background:var(--route)}.tm.warn .bar i{background:var(--org)}.tm.over .bar i{background:var(--red)}
+.day{display:flex;height:26px;border-radius:8px;overflow:hidden;background:var(--line);margin:6px 0 4px}.day i{display:block;height:100%}
+.a-drive{background:var(--route)}.a-work{background:var(--org)}.a-avail{background:#8b95a5}.a-rest{background:var(--green)}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.leg b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+#tachoDlg{width:min(560px,94vw)}.file{display:none}
 #parkDlg{width:min(560px,94vw)}#parkList{max-height:60vh;overflow-y:auto;margin-bottom:14px}.rb.stop{background:var(--red);color:#fff}
 .rb[hidden]{display:none}
 .side{width:350px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
@@ -154,7 +160,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <div class="sub"><span id="dur">–</span><span id="dist">–</span></div>
    <div class="to" id="dest">Escolha partida e destino</div>
   </div>
-  <div class="tacho">
+  <div class="tacho" id="tachoBox" role="button" tabindex="0" title="Abrir o tacógrafo" style="cursor:pointer">
    <div class="h"><span>Condução restante</span><b class="n" id="left">4 h 30</b></div>
    <div class="bar"><i id="barI"></i></div>
    <p id="tachoP">Período de 4 h 30 antes da pausa obrigatória de 45 min.</p>
@@ -167,6 +173,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <h2>Menu</h2>
  <div class="menu">
   <button class="btn ghost" value="info">Ver informação da rota</button>
+  <button class="btn ghost" value="tacho">Tacógrafo</button>
   <button class="btn ghost" value="search">Nova pesquisa</button>
   <button class="btn ghost" value="prof">Perfil do camião</button>
   <button class="btn ghost" value="voice" id="mVoice">Voz: sim</button>
@@ -183,6 +190,22 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p id="parkSum"></p>
  <div id="parkList"></div>
  <div class="row"><button class="btn ghost" value="clear" id="parkClear" hidden>Tirar paragem da rota</button><button class="btn" value="">Fechar</button></div>
+</form></dialog>
+
+<dialog id="tachoDlg"><form method="dialog">
+ <h2>Tacógrafo</h2>
+ <p id="tSum">Regras europeias de tempos de condução e descanso (Regulamento 561/2006).</p>
+ <div id="tMeters"></div>
+ <div style="font-weight:700;margin-top:12px">Hoje</div>
+ <div class="day" id="tDay"></div>
+ <div class="leg"><span><b class="a-drive"></b>Condução</span><span><b class="a-work"></b>Trabalho</span><span><b class="a-avail"></b>Disponibilidade</span><span><b class="a-rest"></b>Pausa/descanso</span></div>
+ <p id="tSrc" style="margin-top:10px"></p>
+ <div class="row" style="margin-bottom:10px">
+  <button class="btn sm" type="button" id="tFileBtn">Carregar cartão (.ddd)</button><input class="file" type="file" id="tFile" accept=".ddd,.DDD,.c1b,.C1B,.tgd,.TGD,.esm,.ESM,application/octet-stream">
+  <button class="btn ghost sm" type="button" id="tBreak">Começar pausa</button>
+  <button class="btn ghost sm" type="button" id="tBt">Tacógrafo Bluetooth</button>
+ </div>
+ <div class="row"><button class="btn ghost sm" type="button" id="tClear">Apagar registo</button><button class="btn" value="">Fechar</button></div>
 </form></dialog>
 
 <dialog id="infoDlg"><form method="dialog">
@@ -419,7 +442,7 @@ const panel=(along,force)=>{
  $('eta').innerHTML=`${clock(arr)}<small>chegada</small>`;
  $('dur').innerHTML=`<b>${hm(rem)}</b> min`;$('dist').innerHTML=left<1000?`<b>${Math.round(left)}</b> m`:`<b>${Math.round(left/1000)}</b> km`;
  $('dest').textContent=dest.address.label;
- const lim=4.5*3600,tl=Math.max(0,lim-driven);
+ const lim=4.5*3600,tl=driveLeft();
  $('left').textContent=hm(tl);$('barI').style.width=Math.min(100,driven/lim*100)+'%';
  let pauseAt=null;
  if(via&&rt.viaAlong>along){const tv=remTime(along)-remTime(rt.viaAlong)-2700;$('tachoP').textContent=tv<=tl?`Pausa planeada em ${via.nm}, daqui a ${km(rt.viaAlong-along)}. Chega lá com ${hm(tl-tv)} de condução de sobra.`:`Atenção: não chega a ${via.nm} dentro do tempo de condução.`}
@@ -480,7 +503,7 @@ const onPos=p=>{
  const lo=Math.max(0,nav.i-30),hi=Math.min(pts.length-1,nav.off>0||!nav.last?pts.length-1:nav.i+400);
  for(let i=lo;i<hi;i++){const r=proj(p,pts[i],pts[i+1]);if(r.d<best.d)best={d:r.d,i,t:r.t}}
  const now=Date.now(),dt=nav.last?(now-nav.last)/1000:0;nav.last=now;
- if(p.speed>1.5&&dt<10)driven+=nav.sim?dt*nav.mult:dt;
+ if(nav.sim){if(p.speed>1.5&&dt<10)driven+=dt*nav.mult}else logMotion(p.speed,now);
  if(!nav.sim&&best.d>60){nav.off++;if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');plan(p,'desvio')}}else nav.off=0;
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
@@ -498,8 +521,8 @@ const onPos=p=>{
  if(ci){nav.warned[ci.id]=1;const dm=Math.round((ci.along-nav.along)/100)*100;say(ci.zone?'Zona de perigo. Atenção à velocidade.':`Radar a ${dm} metros.`+(ci.lim?` Limite ${Math.min(ci.lim,truckCap())}.`:''));
   $('alerts').insertAdjacentHTML('afterbegin',`<div class="card alert no"><span class="ic">${esc(ci.zone?'!':ci.lim||'R')}</span><div><strong>${ci.zone?'Zona de perigo':'Radar fixo a '+esc(km(ci.along-nav.along))}</strong><em>${esc(ci.sub)}</em></div></div>`);setTimeout(()=>alerts(alerts.delay||0),30000)}
  const hz=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<2000&&!nav.warned[x.id]);
- if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');driven=0;via=null}
- const tlNow=4.5*3600-driven;if(nav.on&&tlNow<1800&&!nav.warned.drive){nav.warned.drive=1;const b=bestParks()[0];say(b?`Restam 30 minutos de condução. O parque ${b.nm} fica a ${Math.round(b.dist/1000)} quilómetros.`:'Restam 30 minutos de condução. Procure um parque.');if(b)toast('Restam 30 min de condução · '+b.nm)}
+ if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');if(nav.sim)driven=0;via=null}
+ const tlNow=driveLeft();if(nav.on&&tlNow<1800&&!nav.warned.drive){nav.warned.drive=1;const b=bestParks()[0];say(b?`Restam 30 minutos de condução. O parque ${b.nm} fica a ${Math.round(b.dist/1000)} quilómetros.`:'Restam 30 minutos de condução. Procure um parque.');if(b)toast('Restam 30 min de condução · '+b.nm)}
  if(hz){nav.warned[hz.id]=1;say(`Atenção: ${hz.nm} daqui a ${Math.round((hz.along-nav.along)/100)*100} metros.`);alerts(alerts.delay||0)}
  layout();
  const sp=p.speed!=null&&p.speed>=0?Math.round(p.speed*3.6):null;$('spd').textContent=sp??'–';
@@ -526,18 +549,76 @@ const loadBlue=async()=>{
 };
 const setBlue=on=>{blueOn=on;store.set('blue',on);$('mBlue').textContent='Camada azul de pesados: '+(on?'sim':'não');loadBlue();if(on&&map&&map.getZoom()<8)toast('A camada azul aparece quando aproxima o mapa')};
 
+/* tacógrafo: registo de atividades e regras europeias (561/2006)
+   atividades: drive condução, work trabalho, avail disponibilidade, rest pausa/descanso */
+let tlog=store.get('tacho',[]),tsrc=store.get('tachoSrc','');
+const saveLog=()=>{const cut=Date.now()-28*864e5;tlog=tlog.filter((x,i)=>x.t>cut||i===tlog.length-1);store.set('tacho',tlog)};
+const logAct=(a,t=Date.now())=>{const l=tlog[tlog.length-1];if(l&&l.a===a)return;if(l&&t-l.t<20000)l.a=a;else tlog.push({t,a});saveLog()};
+let stillSince=0;
+const logMotion=(sp,now)=>{if(sp>1.5){stillSince=0;logAct('drive',now)}else{if(!stillSince)stillSince=now;if(now-stillSince>60000)logAct('rest',stillSince)}};
+const segs=(from=0)=>{const now=Date.now(),out=[];for(let i=0;i<tlog.length;i++){const a=tlog[i],e=i+1<tlog.length?tlog[i+1].t:now;if(e<=from)continue;out.push({a:a.a,s:Math.max(a.t,from),e})}return out};
+const tacho=()=>{
+ const now=Date.now(),all=segs();
+ let since=0,p15=false,day=0,lastRestEnd=null;
+ all.forEach(g=>{const d=(g.e-g.s)/1000;
+  if(g.a==='drive'){since+=d;day+=d}
+  else if(g.a==='rest'){if(d>=9*3600){day=0;since=0;p15=false;lastRestEnd=g.e}else if(d>=2700||(d>=1800&&p15)){since=0;p15=false}else if(d>=900)p15=true}});
+ const mon=new Date();mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+ const sum=(a,b)=>segs(a).filter(g=>g.a==='drive'&&g.s<b).reduce((t,g)=>t+(Math.min(g.e,b)-g.s)/1000,0);
+ const week=sum(+mon,now),prev=sum(+mon-7*864e5,+mon);
+ const restDue=lastRestEnd?lastRestEnd+24*3600e3-11*3600e3:null;
+ return{since,day,week,prev,restDue,has:tlog.length>0};
+};
+const driveLeft=()=>{const T=tacho();if(!T.has&&!nav.sim)return Math.max(0,4.5*3600-driven);
+ const s=nav.sim?driven:T.since;return Math.max(0,Math.min(4.5*3600-s,9*3600-T.day,56*3600-T.week,90*3600-T.week-T.prev))};
+const syncDriven=()=>{const T=tacho();if(T.has&&!nav.sim)driven=T.since};
+setInterval(()=>{syncDriven();if(rt)panel(nav.along,true)},60000);
+const meter=(lbl,used,lim,extra)=>{const pc=Math.min(100,used/lim*100),cls=used>=lim?'over':pc>80?'warn':'';
+ return`<div class="tm ${cls}"><div class="h">${esc(lbl)}<span>${esc(hm(used))} de ${esc(hm(lim))}${extra?' · '+esc(extra):''}</span></div><div class="bar"><i style="width:${pc}%"></i></div></div>`};
+const openTacho=()=>{
+ syncDriven();const T=tacho(),since=T.has?T.since:driven;
+ $('tMeters').innerHTML=meter('Até à pausa de 45 min',since,4.5*3600,`faltam ${hm(Math.max(0,4.5*3600-since))}`)+meter('Condução hoje',T.day,9*3600,'pode ir a 10 h duas vezes por semana')+meter('Esta semana',T.week,56*3600)+meter('Duas semanas',T.week+T.prev,90*3600);
+ const d0=new Date();d0.setHours(0,0,0,0);const st=+d0,en=st+864e5;
+ $('tDay').innerHTML=segs(st).map(g=>`<i class="a-${g.a}" style="width:${(Math.min(g.e,en)-g.s)/864e5*100}%;margin-left:${g===segs(st)[0]?(g.s-st)/864e5*100:0}%" title="${esc(clock(new Date(g.s)))}"></i>`).join('');
+ $('tSrc').textContent=(T.restDue?`Descanso diário de 11 h deve começar até às ${clock(new Date(T.restDue))}. `:'')+(tsrc?`Dados: ${tsrc}.`:T.has?'Dados registados por esta app enquanto navega.':'Ainda sem registo. Carregue o ficheiro do cartão ou navegue com a app.');
+ const l=tlog[tlog.length-1];$('tBreak').textContent=l&&l.a==='rest'?'Terminar pausa':'Começar pausa';
+ if(!$('tachoDlg').open)$('tachoDlg').showModal();
+};
+$('tachoBox').onclick=openTacho;$('tachoBox').onkeydown=e=>{if(e.key==='Enter')openTacho()};
+$('tBreak').onclick=()=>{const l=tlog[tlog.length-1];logAct(l&&l.a==='rest'?'work':'rest');openTacho();if(rt)panel(nav.along,true)};
+$('tClear').onclick=()=>{tlog=[];tsrc='';store.set('tacho',[]);store.set('tachoSrc','');openTacho()};
+$('tBt').onclick=()=>toast('A ligação Bluetooth ao tacógrafo inteligente precisa do acordo com o fabricante (VDO, Stoneridge). Por agora use o ficheiro do cartão.');
+$('tFileBtn').onclick=()=>$('tFile').click();
+/* ficheiro do cartão de condutor (Anexo 1B/1C): blocos [FID 2][tipo 1][tamanho 2][dados]; atividades no FID 0504 */
+const parseDDD=buf=>{
+ const dv=new DataView(buf),acts=[];let i=0,found=null;
+ while(i+5<=buf.byteLength){const fid=dv.getUint16(i),typ=dv.getUint8(i+2),ln=dv.getUint16(i+3);if(i+5+ln>buf.byteLength)break;if(fid===0x0504&&typ===0){found=new Uint8Array(buf,i+5,ln);break}i+=5+ln}
+ if(!found||found.length<20)throw new Error('Não encontrei atividades neste ficheiro. É o ficheiro do cartão de condutor (.ddd)?');
+ const oldest=(found[0]<<8)|found[1],newest=(found[2]<<8)|found[3],A=found.subarray(4),N=A.length,u16=p=>(A[p%N]<<8)|A[(p+1)%N],u32=p=>((A[p%N]<<24)>>>0)+(A[(p+1)%N]<<16)+(A[(p+2)%N]<<8)+A[(p+3)%N];
+ let p=oldest,guard=0;
+ while(guard++<400){const len=u16(p+2);if(len<12||len>N)break;const day=u32(p+4)*1000;
+  for(let k=12;k+1<len;k+=2){const v=u16(p+k),a=['rest','avail','work','drive'][(v>>11)&3],m=v&0x7ff;if(m<1440)acts.push({t:day+m*60000,a})}
+  if(p===newest)break;p=(p+len)%N}
+ if(!acts.length)throw new Error('O ficheiro não tem atividades.');
+ acts.sort((a,b)=>a.t-b.t);const out=[];acts.forEach(x=>{const l=out[out.length-1];if(!l||l.a!==x.a)out.push(x)});return out;
+};
+$('tFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const acts=parseDDD(await f.arrayBuffer());const last=acts[acts.length-1].t;tlog=[...acts,...tlog.filter(x=>x.t>last)];saveLog();
+  tsrc=`cartão ${f.name}, ${new Date(acts[0].t).toLocaleDateString('pt-PT')} a ${new Date(last).toLocaleDateString('pt-PT')}`;store.set('tachoSrc',tsrc);syncDriven();openTacho();if(rt)panel(nav.along,true);toast('Cartão carregado')}
+ catch(err){toast(err.message)}e.target.value=''};
+
 /* parques ao alcance do tempo de condução restante */
 let via=null,favs=store.get('favParks',[]);
 const isFav=x=>favs.some(f=>f.id===x.id);
 const bestParks=()=>{
- if(!rt)return[];const tl=Math.max(0,4.5*3600-driven),now=remTime(nav.along);
+ if(!rt)return[];const tl=driveLeft(),now=remTime(nav.along);
  return rt.fuel.filter(x=>x.park&&x.along>nav.along+200).map(x=>({...x,drive:now-remTime(x.along)+(x.away||0)/14,dist:x.along-nav.along}))
   .map(x=>({...x,ok:x.drive<=tl,left:tl-x.drive,score:(isFav(x)?100:0)+(x.svc?3:0)+(x.sa?2:0)+(x.fuel?1:0)+(x.away<300?3:0)+3*Math.min(1,x.drive/Math.max(1,tl))}))
   .filter(x=>x.ok).sort((a,b)=>b.score-a.score);
 };
 const openParks=()=>{
  if(!rt){toast('Calcule primeiro uma rota');return}
- const tl=Math.max(0,4.5*3600-driven),list=bestParks();
+ const tl=driveLeft(),list=bestParks();
  $('parkSum').textContent=`Tem ${hm(tl)} de condução. ${list.length?`${list.length} parques de camiões ao alcance, os guardados primeiro.`:'Nenhum parque de camiões ao alcance nesta rota.'}`;
  const now=Date.now();
  $('parkList').innerHTML=list.slice(0,12).map((x,i)=>`<div class="pk ${i===0?'best':''}"><div><strong>${esc(x.nm)}</strong>${isFav(x)?'<span class="tag">Guardado</span>':i===0?'<span class="tag">Sugerido</span>':''}
@@ -620,7 +701,7 @@ const command=async raw=>{
   if(!rt)return answer('Ainda não há rota.');const rem=remTime(nav.along);
   return answer(`Faltam ${km(rt.dist-nav.along)}. Chega às ${clock(new Date(Date.now()+rem*1000))}, daqui a ${hm(rem).replace(' h ',' horas e ')} minutos.`)}
  if(/conducao|conduzir|tacografo|tempo de condu/.test(t)){
-  const tl=Math.max(0,4.5*3600-driven);return answer(`Tem ${hm(tl).replace(' h ',' horas e ')} minutos de condução até à pausa obrigatória.`)}
+  const tl=driveLeft();return answer(`Tem ${hm(tl).replace(' h ',' horas e ')} minutos de condução até à pausa obrigatória.`)}
  if(/transito|fila|engarrafamento|acidente|perigo/.test(t)){
   if(!rt)return answer('Ainda não há rota.');const d=alerts.delay||0,hz=rt.inc.find(x=>x.along>nav.along);
   return answer((d>60?`O trânsito acrescenta ${Math.round(d/60)} minutos.`:'O trânsito está normal.')+(hz?` Próximo aviso: ${hz.nm} a ${km(hz.along-nav.along)}.`:' Sem avisos à frente.'))}
@@ -678,7 +759,7 @@ $('voice').onclick=listenOnce;
 const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showVoice();
 $('menuBtn').onclick=()=>$('menuDlg').showModal();
 $('menuDlg').addEventListener('close',()=>{const v=$('menuDlg').returnValue;
- if(v==='info')openInfo();else if(v==='search')newSearch();else if(v==='prof')openProf();else if(v==='night')setNight();
+ if(v==='info')openInfo();else if(v==='tacho')openTacho();else if(v==='search')newSearch();else if(v==='prof')openProf();else if(v==='night')setNight();
  else if(v==='voice'){voiceOn=!voiceOn;store.set('voice',voiceOn);showVoice();if(voiceOn)say('Voz ligada')}
  else if(v==='wake')setWake(!wakeOn);
  else if(v==='blue')setBlue(!blueOn);
