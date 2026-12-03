@@ -518,6 +518,7 @@ const loadBlue=async()=>{
  const b=map.getViewModel().getLookAtData().bounds?.getBoundingBox?.()||map.getViewModel().getLookAtData().bounds;if(!b)return;
  const S=0.5,x0=Math.floor(b.getLeft()/S),x1=Math.floor(b.getRight()/S),y0=Math.floor(b.getBottom()/S),y1=Math.floor(b.getTop()/S);
  const todo=[];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=x+':'+y;if(!blueTiles.has(k))todo.push([k,x,y])}
+ const cx=(b.getLeft()+b.getRight())/2/S-.5,cy=(b.getTop()+b.getBottom())/2/S-.5;todo.sort((p,q)=>Math.hypot(p[1]-cx,p[2]-cy)-Math.hypot(q[1]-cx,q[2]-cy));
  for(const [k,x,y] of todo.slice(0,6)){blueTiles.set(k,'a carregar');
   try{const d=await api(`https://data.traffic.hereapi.com/v7/flow?in=bbox:${x*S},${y*S},${(x+1)*S},${(y+1)*S}&locationReferencing=shape&functionalClasses=1,2`);
    const g=new H.map.Group();(d.results||[]).forEach(r=>(r.location?.shape?.links||[]).forEach(l=>{if(l.points?.length<2)return;const ls=new H.geo.LineString();l.points.forEach(p=>ls.pushPoint(p));g.addObject(new H.map.Polyline(ls,{style:{lineWidth:7,strokeColor:'rgba(37,99,255,.38)',lineCap:'round'}}))}));
