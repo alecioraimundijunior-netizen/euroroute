@@ -282,8 +282,9 @@ $('pSel').onchange=e=>fillProf(+e.target.value);
 $('profBtn').onclick=openProf;
 const parseDrv=t=>{const [h,m]=(t||'0:00').split(':').map(Number);return((h||0)*60+(m||0))*60};
 let driven=parseDrv(P().drv);
-$('profDlg').addEventListener('close',()=>{
- const v=$('profDlg').returnValue;if(v!=='save'&&v!=='new')return;
+/* o evento "close" do diálogo nem sempre chega (janelas em segundo plano): usamos o "submit" do formulário */
+$('profForm').addEventListener('submit',e=>{
+ const v=e.submitter?.value||'';if(v==='save'&&!$('profForm').checkValidity())return;if(v!=='save'&&v!=='new')return;
  const p={name:$('pName').value.trim()||'Camião',w:+$('pW').value,h:+$('pH').value,wi:+$('pWi').value,l:+$('pL').value,a:+$('pA').value,t:+$('pT').value,drv:$('pDrv').value||'0:00'};
  if(v==='new'){profiles.push(p);cur=profiles.length-1}else{cur=+$('pSel').value;profiles[cur]=p}
  driven=parseDrv(p.drv);store.set('profiles',profiles);store.set('cur',cur);showProf();if(dest)plan(nav.on?nav.pos:null,'perfil');
@@ -701,7 +702,7 @@ const openParks=()=>{
  if(!$('parkDlg').open)$('parkDlg').showModal();
 };
 $('parkBtn').onclick=openParks;
-$('parkDlg').addEventListener('close',()=>{if($('parkDlg').returnValue==='clear'){via=null;toast('Paragem retirada');plan(nav.on?nav.pos:null,'parque')}});
+$('parkDlg').querySelector('form').addEventListener('submit',e=>{if(e.submitter?.value==='clear'){via=null;toast('Paragem retirada');plan(nav.on?nav.pos:null,'parque')}});
 const startNav=async sim=>{
  nav.on=true;nav.sim=sim;nav.cc=undefined;nav.last=0;nav.off=0;follow=true;nav.said={};nav.warned={};nav.mult=4;
  $('start').hidden=$('sim').hidden=true;$('stop').hidden=false;$('center').hidden=true;$('search').style.display='none';
@@ -827,7 +828,7 @@ $('voice').onclick=listenOnce;
 /* menu */
 const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showVoice();
 $('menuBtn').onclick=()=>$('menuDlg').showModal();
-$('menuDlg').addEventListener('close',()=>{const v=$('menuDlg').returnValue;
+$('menuDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();$('menuDlg').close();
  if(v==='info')openInfo();else if(v==='tacho')openTacho();else if(v==='friends')openFriends();else if(v==='search')newSearch();else if(v==='prof')openProf();else if(v==='night')setNight();
  else if(v==='voice'){voiceOn=!voiceOn;store.set('voice',voiceOn);showVoice();if(voiceOn)say('Voz ligada')}
  else if(v==='wake')setWake(!wakeOn);
