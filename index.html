@@ -55,7 +55,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .spd.over{border-color:var(--red)}.spd.over b{color:var(--red)}
 .spd b{font-size:50px;line-height:.9}.spd span{font-size:14px;color:var(--mute);font-weight:600}
 .lim{width:72px;height:72px;border-radius:50%;background:#fff;border:8px solid var(--red);display:grid;place-items:center;font-weight:800;font-size:26px;color:#11151c;margin-top:6px}
-.prof{padding:8px 12px;font-size:14px;font-weight:600;display:flex;gap:10px;cursor:pointer;border:0;font-family:inherit}
+.prof[hidden]{display:none!important}.prof{padding:8px 12px;font-size:14px;font-weight:600;display:flex;gap:10px;cursor:pointer;border:0;font-family:inherit}
 .prof span+span{border-left:1px solid var(--line);padding-left:10px}
 .dock{position:absolute;right:16px;bottom:16px;display:flex;gap:10px;z-index:4;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 300px)}
 .voice{display:flex;align-items:center;gap:12px;height:62px;padding:0 22px 0 9px;border-radius:31px;background:var(--ink);color:var(--panel);font:700 19px Figtree,sans-serif;border:0;cursor:pointer}
@@ -89,6 +89,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .eta{padding:8px 20px 14px;border-bottom:1px solid var(--line)}
 .eta .big{font-size:52px;line-height:1;font-weight:800;letter-spacing:-.02em}
 .eta .big small{font-size:16px;font-weight:600;color:var(--mute);margin-left:8px;letter-spacing:0}
+.eta .toll{font-size:15px;color:var(--mute);margin-top:4px;cursor:pointer}.eta .toll b{color:var(--ink)}
 .eta .sub{display:flex;gap:16px;font-size:20px;margin-top:6px}
 .eta .to{font-size:14px;color:var(--mute);margin-top:2px}
 .tacho{margin:14px 16px 6px;padding:12px 14px;border-radius:14px;background:var(--soft)}
@@ -110,6 +111,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .empty{color:var(--mute);font-size:15px;padding:12px 4px}
 dialog{border:0;border-radius:20px;padding:22px;width:min(440px,92vw);background:var(--panel);color:var(--ink);box-shadow:0 30px 60px -20px #000a}
 dialog::backdrop{background:#05070acc}
+dialog .sh{margin:16px 0 4px;font-size:17px;color:var(--org);text-transform:uppercase;letter-spacing:.04em}
 dialog h2{margin:0 0 6px;font-size:24px}
 dialog p{margin:0 0 12px;color:var(--mute);font-size:15px}
 #infoDlg{width:min(560px,94vw);max-height:86vh}
@@ -135,7 +137,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <form class="card search" id="search">
    <div><label for="from">Partida</label><div class="inrow"><input id="from" value="Carregado, Portugal" autocomplete="off"><button type="button" class="btn ghost sm" id="gps">Usar GPS</button></div></div>
    <div><label for="to">Destino</label><input id="to" value="Maia, Portugal" autocomplete="off" list="recent"><datalist id="recent"></datalist></div>
-   <div class="row"><button class="btn" id="go">Calcular rota de camião</button><button type="button" class="btn ghost" id="night">Noite</button><button type="button" class="btn ghost" id="wpBtn">+ Ponto de passagem</button></div>
+   <div class="row"><button class="btn" id="go">Calcular rota de camião</button><button type="button" class="btn ghost" id="night">Noite</button><button type="button" class="btn ghost" id="setBtn">Configurações</button><button type="button" class="btn ghost" id="wpBtn">+ Ponto de passagem</button></div>
    <div class="msg" id="msg"></div>
   </form>
   <div class="man" id="man"><div class="r"><svg class="ar" id="manA" viewBox="0 0 64 64"></svg><div class="d n" id="manD"></div></div><div class="t" id="manT"></div></div>
@@ -144,7 +146,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="alerts" id="alerts"></div>
   <div class="speed">
    <div class="card spd" id="spdC"><b id="spd">–</b><span>km/h</span></div>
-   <div><button class="card prof" id="profBtn" title="Mudar perfil do camião"></button><div class="lim" id="lim">90</div></div>
+   <div><button class="card prof" id="profBtn" title="Mudar perfil do camião" hidden></button><div class="lim" id="lim">90</div></div>
   </div>
   <div class="dock">
    <button class="rb go" id="start" hidden>Iniciar</button>
@@ -159,10 +161,11 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="card listen" id="listen" aria-live="polite"><b id="listenH">A ouvir…</b><span id="listenT"></span></div>
  </div>
  <aside class="side">
-  <div class="stat"><span class="n" id="clock"></span><span>EuroRoute</span><span id="prof2"></span></div>
+  <div class="stat"><span class="n" id="clock"></span><span>EuroRoute</span><span id="prof2" hidden></span></div>
   <div class="eta">
    <div class="big n" id="eta">--:--<small>chegada</small></div>
    <div class="sub"><span id="dur">–</span><span id="dist">–</span></div>
+   <div class="toll" id="toll" role="button" tabindex="0" title="Com ou sem portagens"></div>
    <div class="to" id="dest">Escolha partida e destino</div>
   </div>
   <div class="tacho" id="tachoBox" role="button" tabindex="0" title="Abrir o tacógrafo" style="cursor:pointer">
@@ -182,12 +185,27 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <button class="btn ghost" value="tacho">Tacógrafo</button>
   <button class="btn ghost" value="friends">Colegas</button>
   <button class="btn ghost" value="search">Nova pesquisa</button>
-  <button class="btn ghost" value="prof">Perfil do camião</button>
-  <button class="btn ghost" value="voice" id="mVoice">Voz: sim</button>
-  <button class="btn ghost" value="night" id="mNight">Modo noite</button>
-  <button class="btn ghost" value="blue" id="mBlue">Camada azul de pesados: sim</button>
-  <button class="btn ghost" value="wake" id="mWake">Escuta “Ei GPS”: não</button>
-  <button class="btn ghost" value="key">Mudar chave HERE</button>
+  <button class="btn ghost" value="settings">Configurações</button>
+ </div>
+ <div class="row"><button class="btn" value="">Fechar</button></div>
+</form></dialog>
+
+<dialog id="setDlg"><form method="dialog" id="setForm">
+ <h2>Configurações</h2>
+ <h3 class="sh">Rota</h3>
+ <label class="chk"><input type="checkbox" id="sToll"><span><b>Evitar portagens</b><br>A rota foge das autoestradas pagas sempre que houver alternativa.</span></label>
+ <label class="chk"><input type="checkbox" id="sFerry"><span><b>Evitar ferries</b></span></label>
+ <label class="chk"><input type="checkbox" id="sTunnel"><span><b>Evitar túneis</b><br>Útil com carga perigosa (ADR).</span></label>
+ <h3 class="sh">Camião</h3>
+ <p id="sProf"></p>
+ <div class="row"><button class="btn sm" type="button" data-v="prof">Editar camião</button></div>
+ <h3 class="sh">Aplicação</h3>
+ <div class="menu">
+  <button class="btn ghost" type="button" data-v="voice" id="mVoice">Voz: sim</button>
+  <button class="btn ghost" type="button" data-v="night" id="mNight">Modo noite</button>
+  <button class="btn ghost" type="button" data-v="blue" id="mBlue">Camada azul de pesados: sim</button>
+  <button class="btn ghost" type="button" data-v="wake" id="mWake">Escuta “Ei GPS”: não</button>
+  <button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button>
  </div>
  <div class="row"><button class="btn" value="">Fechar</button></div>
 </form></dialog>
@@ -294,7 +312,7 @@ let profiles=store.get('profiles',[{name:'Meu camião 40 t',w:40,h:4,wi:2.55,l:1
 let cur=store.get('cur',0);if(!profiles[cur])cur=0;
 const P=()=>profiles[cur];
 const truckCap=()=>P().w>3.5?90:120;
-const showProf=()=>{const p=P();$('profBtn').innerHTML=`<span>${esc(p.w)} t</span><span>${esc(p.h)} m</span><span>${esc(p.l)} m</span>`;$('prof2').textContent=p.name;$('lim').textContent=truckCap()};
+const showProf=()=>{const p=P();$('profBtn').innerHTML=`<span>${esc(p.w)} t</span><span>${esc(p.h)} m</span><span>${esc(p.l)} m</span>`;$('prof2').textContent=p.name;if($('sProf'))$('sProf').textContent=`${p.name}: ${p.w} t · ${p.h} m de altura · ${p.wi} m de largura · ${p.l} m de comprimento · ${p.a} eixos`;$('lim').textContent=truckCap()};
 const fillProf=i=>{const p=profiles[i]||{name:'',w:40,h:4,wi:2.55,l:16.5,a:5,t:1,drv:'0:00'};$('pName').value=p.name;$('pW').value=p.w;$('pH').value=p.h;$('pWi').value=p.wi;$('pL').value=p.l;$('pA').value=p.a;$('pT').value=p.t;$('pDrv').value=p.drv||'0:00'};
 const openProf=()=>{$('pSel').innerHTML=profiles.map((p,i)=>`<option value="${i}" ${i==cur?'selected':''}>${esc(p.name)}</option>`).join('');fillProf(cur);$('profDlg').showModal()};
 $('pSel').onchange=e=>fillProf(+e.target.value);
@@ -363,26 +381,28 @@ const here=()=>new Promise((res,rej)=>navigator.geolocation?navigator.geolocatio
 const fetchRoute=async(from,head)=>{
  const p=P();const o=`${from.lat},${from.lng}`+(head!=null&&!isNaN(head)?`;course=${Math.round(head)}`:'');
  const q=new URLSearchParams({transportMode:'truck',origin:o,destination:`${dest.position.lat},${dest.position.lng}`,
-  return:'polyline,summary,actions,instructions,turnByTurnActions',spans:'speedLimit,maxSpeed,routeNumbers,countryCode',lang:'pt-PT',
+  return:'polyline,summary,actions,instructions,turnByTurnActions,tolls',currency:'EUR',spans:'speedLimit,maxSpeed,routeNumbers,countryCode',lang:'pt-PT',
   'vehicle[grossWeight]':Math.round(p.w*1000),'vehicle[height]':Math.round(p.h*100),'vehicle[width]':Math.round(p.wi*100),'vehicle[length]':Math.round(p.l*100),
   'vehicle[axleCount]':p.a,'vehicle[trailerCount]':p.t});
+ const av=[noToll&&'tollRoad',avoidX.ferry&&'ferry',avoidX.tunnel&&'tunnel'].filter(Boolean);if(av.length)q.set('avoid[features]',av.join(','));
  const st=stopList(from),vs=st.map(x=>`&via=${x.pos.lat.toFixed(6)},${x.pos.lng.toFixed(6)}`+(x.kind==='park'?'!stopDuration=2700':'')).join('');
  const d=await api('https://router.hereapi.com/v8/routes?'+q+vs);
  if(!d.routes?.length)throw new Error('Não há rota possível para este camião entre estes pontos.');
  const r=build(d.routes[0]);r.stops=st;return r;
 };
 const build=route=>{
- const pts=[],acts=[],spans=[],notices=[],ends=[];let dur=0,base=0;
+ const pts=[],acts=[],spans=[],notices=[],ends=[];let dur=0,base=0,toll=0,tollN=0;
  route.sections.forEach(s=>{
   const b=pts.length,f=H.geo.LineString.fromFlexiblePolyline(s.polyline).getLatLngAltArray();
   for(let i=0;i<f.length;i+=3)pts.push({lat:f[i],lng:f[i+1]});
   const tb=new Map((s.turnByTurnActions||[]).map(x=>[x.offset,x]));(s.actions||[]).forEach(x=>{const t=tb.get(x.offset);acts.push({...x,idx:b+(x.offset||0),sign:t?.signpost?.labels||null,exitNo:t?.exitSign?.number?.[0]?.value||'',next:t?.nextRoad?.number?.[0]?.value||''})});
   (s.spans||[]).forEach(x=>{const cc=x.countryCode||spans[spans.length-1]?.cc||'';spans.push({idx:b+x.offset,lim:x.maxSpeed||x.speedLimit,road:x.routeNumbers?.[0]?.value||'',cc})});
   dur+=s.summary.duration;base+=s.summary.baseDuration??s.summary.duration;(s.notices||[]).forEach(n=>notices.push(n));ends.push(pts.length-1);
+  (s.tolls||[]).forEach(t=>{const v=(t.fares||[]).map(f=>(f.convertedPrice||f.price)?.value).filter(x=>x!=null);if(v.length){toll+=Math.min(...v);tollN++}});
  });
  const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
  acts.forEach(a=>a.off=cum[Math.min(a.idx,pts.length-1)]);
- return{pts,cum,acts,spans,notices,ends,dur,base,dist:cum[cum.length-1],fuel:[],inc:[],cams:[]};
+ return{pts,cum,acts,spans,notices,ends,toll,tollN,dur,base,dist:cum[cum.length-1],fuel:[],inc:[],cams:[]};
 };
 /* postos ao longo da rota (HERE Browse) */
 const INC={accident:['Acidente','d-jam','!'],disabledVehicle:['Veículo parado na berma','d-jam','!'],roadHazard:['Perigo na estrada','d-jam','!'],construction:['Obras','d-work','O'],laneRestriction:['Via condicionada','d-work','O'],roadClosure:['Estrada cortada','d-jam','X'],congestion:['Trânsito parado','d-jam','!'],weather:['Mau tempo','d-jam','!'],massTransit:['Aviso','d-work','!'],plannedEvent:['Evento','d-work','!'],other:['Aviso','d-work','!']};
@@ -474,7 +494,7 @@ const panel=(along,force)=>{
  const rem=remTime(along),left=rt.dist-along,arr=new Date(now+rem*1000);
  $('eta').innerHTML=`${clock(arr)}<small>chegada</small>`;
  $('dur').innerHTML=`<b>${hm(rem)}</b> min`;$('dist').innerHTML=left<1000?`<b>${Math.round(left)}</b> m`:`<b>${Math.round(left/1000)}</b> km`;
- $('dest').textContent=dest.address.label;
+ $('dest').textContent=dest.address.label;showToll();
  const lim=4.5*3600,tl=driveLeft();
  $('left').textContent=hm(tl);$('barI').style.width=Math.min(100,driven/lim*100)+'%';
  let pauseAt=null;
@@ -736,6 +756,17 @@ const renderFriends=()=>{
 const openFriends=async()=>{try{if(FIREBASE)await fbInit()}catch(e){toast(e.message)}renderFriends();if(!$('frDlg').open)$('frDlg').showModal()};
 setInterval(drawFriends,60000);
 
+/* portagens: com ou sem; a escolha fica guardada e pode mudar-se em cada viagem */
+let noToll=store.get('noToll',false),avoidX=store.get('avoidX',{ferry:false,tunnel:false});
+const eur=v=>v.toLocaleString('pt-PT',{style:'currency',currency:'EUR'});
+const showToll=()=>{const t=noToll?'Sem portagens':'Com portagens';$('sToll').checked=noToll;
+ $('toll').innerHTML=!rt?esc(t):noToll?(rt.toll>0?`Sem portagens não foi possível em tudo · <b>${esc(eur(rt.toll))}</b>`:'<b>Sem portagens</b> · toque para permitir'):rt.toll>0?`Portagens <b>${esc(eur(rt.toll))}</b> · toque para evitar`:'Rota sem portagens'};
+const setToll=async v=>{noToll=v;store.set('noToll',v);showToll();if(!(dest&&origin&&rt)){toast(v?'Rotas sem portagens':'Rotas com portagens');return}
+ const old={dur:remTime(nav.along),toll:rt.toll};await new Promise(r=>{const w=()=>nav.busy?setTimeout(w,300):r();w()});await plan(nav.on?nav.pos:null,'portagens');if(!rt)return;
+ const dm=Math.round((rt.dur-old.dur)/60),m=v?`Sem portagens: ${dm>0?'mais '+hm(dm*60):'sem perder tempo'}`+(old.toll>0?`, poupa ${eur(old.toll-rt.toll)}`:''):`Com portagens: ${dm<0?'poupa '+hm(-dm*60):'mesmo tempo'}`+(rt.toll>0?`, custa ${eur(rt.toll)}`:'');
+ toast(m);say(m.replace('€',' euros'))};
+$('toll').onclick=()=>setToll(!noToll);showToll();
+
 /* pontos de passagem: lista ordenada; o parque escolhido (pausa de 45 min) entra no sítio certo da lista */
 let wps=[],pinDest=null,pinMk=null;
 const stopList=from=>{
@@ -859,6 +890,9 @@ const command=async raw=>{
  if(/\b(ultima|mesma|anterior) (rota|viagem)|repet\w* (a )?(rota|viagem)|outra vez (a )?(rota|viagem)/.test(t)){
   const r=recent[0];if(!r)return answer('Ainda não tenho nenhuma rota guardada.');
   return toDest(r.label,true)}
+ if(/\b(sem|evita\w*|evitar|nao quero)\b.*\b(portage\w*|pedagio\w*)/.test(t)){await setToll(true);return}
+ if(/\b(com|aceita\w*|pode usar|usa|usar|permit\w*)\b.*\b(portage\w*|pedagio\w*)/.test(t)){await setToll(false);return}
+ if(/quanto (custa|sao|e|pago).*(portage\w*|pedagio\w*)|preco.*portage/.test(t)){if(!rt)return answer('Ainda não há rota.');return answer(rt.toll>0?`As portagens desta rota custam cerca de ${rt.toll.toFixed(2).replace('.',',')} euros.`:'Esta rota não tem portagens.')}
  if(/\b(tira|tirar|remove|apaga|limpa)\w* .*(paragens|pontos de passagem|pontos)\b/.test(t)){wps=[];renderWps();replan();return answer('Tirei os pontos de passagem.')}
  if((m=t.match(/\b(?:passa|passar|passe|passando|passa me|adiciona\w*(?: uma| um)? (?:paragem|ponto de passagem|ponto)|parar em|para em)\s+(?:por|pelo|pela|pelos|pelas|em|no|na|a)?\s*(.+)/))){
   const q=m[1].replace(/^(o|a|os|as)\s+/,'');try{const g=await geocode(q);addWp({pos:g.position,nm:g.address.label});return answer(dest?`A rota passa agora por ${g.address.label}.`:`Guardei ${g.address.label} como ponto de passagem. Diga agora o destino.`)}catch(e){return answer('Não encontrei '+q+'.')}}
@@ -930,13 +964,21 @@ $('voice').onclick=listenOnce;
 /* menu */
 const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showVoice();
 $('menuBtn').onclick=()=>$('menuDlg').showModal();
-$('menuDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();$('menuDlg').close();
- if(v==='info')openInfo();else if(v==='tacho')openTacho();else if(v==='friends')openFriends();else if(v==='search')newSearch();else if(v==='prof')openProf();else if(v==='night')setNight();else if(v==='wps')openWps();
+const openSet=()=>{showProf();showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
+$('setBtn').onclick=openSet;
+$('sToll').onchange=e=>setToll(e.target.checked);
+const setAv=(k,v)=>{avoidX[k]=v;store.set('avoidX',avoidX);toast((v?'A evitar ':'A permitir ')+(k==='ferry'?'ferries':'túneis'));replan()};
+$('sFerry').onchange=e=>setAv('ferry',e.target.checked);$('sTunnel').onchange=e=>setAv('tunnel',e.target.checked);
+$('setForm').addEventListener('click',e=>{const v=e.target.closest('[data-v]')?.dataset.v;if(!v)return;if(v==='prof'||v==='key')$('setDlg').close();menuAct(v)});
+$('setForm').addEventListener('submit',e=>{e.preventDefault();$('setDlg').close()});
+const menuAct=v=>{
+ if(v==='settings')openSet();else if(v==='info')openInfo();else if(v==='tacho')openTacho();else if(v==='friends')openFriends();else if(v==='search')newSearch();else if(v==='prof')openProf();else if(v==='night')setNight();else if(v==='wps')openWps();
  else if(v==='voice'){voiceOn=!voiceOn;store.set('voice',voiceOn);showVoice();if(voiceOn)say('Voz ligada')}
  else if(v==='wake')setWake(!wakeOn);
  else if(v==='blue')setBlue(!blueOn);
  else if(v==='key')askKey().then(()=>location.reload());
-});
+};
+$('menuDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();$('menuDlg').close();menuAct(v)});
 window.__er={jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 (async()=>{if(!key)await askKey();start();if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
