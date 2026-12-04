@@ -594,8 +594,8 @@ const drawRoute=()=>{
  if(routeGrp)map.removeObject(routeGrp);
  routeGrp=new H.map.Group();
  const ls=new H.geo.LineString();rt.pts.forEach(p=>ls.pushPoint(p));
- routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:13,strokeColor:'rgba(255,255,255,.9)'}}));
- routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:8,strokeColor:'#2563ff'}}));
+ routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:11,strokeColor:'rgba(255,255,255,.5)'}}));
+ routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:7,strokeColor:'rgba(37,99,255,.62)'}}));
  if(!nav.on)routeGrp.addObject(new H.map.Marker(rt.pts[0],{icon:dot('A','#2563ff')}));
  wps.forEach((w,k)=>routeGrp.addObject(new H.map.Marker(w.pos,{icon:dot(k+1,'#0891b2',32)})));
  routeGrp.addObject(new H.map.Marker(dest.position,{icon:dot('B','#11151c')}));
@@ -706,12 +706,14 @@ const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':'light');const bas
    route:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
    erpois:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
    ...(key?{traffic:{type:'raster',tiles:[`https://traffic.maps.hereapi.com/v3/flow/mc/{z}/{x}/{y}/png?apiKey=${encodeURIComponent(key)}`],tileSize:256,minzoom:8,maxzoom:20,attribution:'Trânsito © HERE'}}:{})},
-  layers:[...basemaps.layers('protomaps',fl,{lang:'pt'}),
+  layers:(()=>{const bl=basemaps.layers('protomaps',fl,{lang:'pt'}),i=bl.findIndex(l=>l.type==='symbol'),k=i<0?bl.length:i;return[...bl.slice(0,k),
    ...(key&&navigator.onLine?[{id:'traffic',type:'raster',source:'traffic',paint:{'raster-opacity':.85}}]:[]),
    {id:'route-casing',type:'line',source:'route',paint:{'line-color':'#ffffff','line-width':13},layout:{'line-cap':'round','line-join':'round'}},
    {id:'route',type:'line',source:'route',paint:{'line-color':'#2563ff','line-width':8},layout:{'line-cap':'round','line-join':'round'}},
+   /* nomes e números das estradas ficam por cima da rota e do trânsito */
+   ...bl.slice(k),
    {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':13,'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':3}},
-   {id:'er-pois-t',type:'symbol',source:'erpois',layout:{'text-field':['get','i'],'text-font':['Noto Sans Medium'],'text-size':12,'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':'#fff'}}]}};
+   {id:'er-pois-t',type:'symbol',source:'erpois',layout:{'text-field':['get','i'],'text-font':['Noto Sans Medium'],'text-size':12,'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':'#fff'}}]})()}};
 /* os mesmos postos, parques, radares e avisos do mapa HERE, no mapa do tablet */
 let omPoiData=[];
 const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const f=[],add=(o,i,c,t)=>{if(!o.pos)return;omPoiData.push({t,o});f.push({type:'Feature',properties:{i:String(i).slice(0,3),c,k:omPoiData.length-1},geometry:{type:'Point',coordinates:[o.pos.lng,o.pos.lat]}})};
@@ -1679,7 +1681,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04k';
+const BUILD='2026-12-04l';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
