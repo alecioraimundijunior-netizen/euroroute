@@ -590,7 +590,7 @@ const loadFuel=async r=>{
  }catch{}
 };
 /* perigos e avisos de trânsito (HERE Traffic) */
-const incSaid=new Set();
+const incSaid=new Set();let incMute=store.get('incMute',{});
 const loadInc=async r=>{
  try{const parts=await batch(rings(30000),c=>api(`https://data.traffic.hereapi.com/v7/incidents?in=circle:${c.lat},${c.lng};r=17000&locationReferencing=shape&lang=pt-PT`));
   if(r!==rt)return;const out=[],seen=new Set();
@@ -603,7 +603,8 @@ const loadInc=async r=>{
    if(on.length<Math.max(2,Ls.length*.6))return;if(on[on.length-1].along-on[0].along<-20)return;
    const L=on[0],p=on[0].q;
    const t=INC[det.type]||INC.other;if(det.criticality==='lowImpact'&&det.type==='other')return;
-   out.push({along:L.along,nm:det.roadClosed?'Estrada cortada':t[0],sub:det.description?.value||det.summary?.value||'',c:t[1],i:t[2],pos:p,crit:det.criticality,id:det.id})});
+   if(incMute[det.id]&&Date.now()-incMute[det.id]<864e5)return;
+   out.push({closed:!!det.roadClosed,along:L.along,nm:det.roadClosed?'Corte ou condicionamento':t[0],sub:det.description?.value||det.summary?.value||'',c:t[1],i:t[2],pos:p,crit:det.criticality,id:det.id})});
   r.inc=out.sort((a,b)=>a.along-b.along);drawPois();panel(nav.along,true);
  }catch{}
 };
@@ -862,7 +863,7 @@ const openInfo=()=>{
 };
 const alerts=(delay)=>{
  let al=delay>60?`<div class="card alert tr"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já incluído na hora de chegada</em></div></div>`:`<div class="card alert tr"><span class="ic">✓</span><div><strong>Trânsito normal</strong><em>Verifico de novo a cada 2 min</em></div></div>`;
- const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000);
+ const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000&&!x.closed);
  if(nx)al=`<div class="card alert no"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+al;
  rt.notices.slice(0,1).forEach(n=>al+=`<div class="card alert no"><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(n.title||n.code)}</em></div></div>`);
  $('alerts').innerHTML=al;alerts.delay=delay;
@@ -957,7 +958,8 @@ const onPos=p=>{
  const ci=camItems().find(x=>x.along>nav.along&&x.along-nav.along<(x.zone?1500:1000)&&!nav.warned[x.id]);
  if(ci){nav.warned[ci.id]=1;const dm=Math.round((ci.along-nav.along)/100)*100;say(ci.zone?'Zona de perigo. Atenção à velocidade.':`Radar a ${dm} metros.`+(ci.lim?` Limite ${Math.min(ci.lim,truckCap())}.`:''));
   $('alerts').insertAdjacentHTML('afterbegin',`<div class="card alert no"><span class="ic">${esc(ci.zone?'!':ci.lim||'R')}</span><div><strong>${ci.zone?'Zona de perigo':'Radar fixo a '+esc(km(ci.along-nav.along))}</strong><em>${esc(ci.sub)}</em></div></div>`);setTimeout(()=>alerts(alerts.delay||0),30000)}
- const hz=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<2000&&!nav.warned[x.id]&&!incSaid.has(x.id));if(hz)incSaid.add(hz.id);
+ /* a rota da HERE já foge das estradas mesmo cortadas: se ainda passa por um "corte", é só uma faixa, saída ou outro sentido, por isso não se fala dele */
+ const hz=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<2000&&!x.closed&&(x.crit==='critical'||x.crit==='major')&&!nav.warned[x.id]&&!incSaid.has(x.id));if(hz)incSaid.add(hz.id);
  if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');if(nav.sim)driven=0;via=null}
  const pw=wps.find(w=>w.along!=null&&w.along-nav.along<80);if(pw){wps=wps.filter(w=>w!==pw);say('Passou por '+pw.nm+'.');toast('Ponto de passagem feito: '+pw.nm);drawRoute()}
  const tlNow=driveLeft();if(nav.on&&tlNow<1800&&!nav.warned.drive){nav.warned.drive=1;const b=bestParks()[0];say(b?`Restam 30 minutos de condução. O parque ${b.nm} fica a ${Math.round(b.dist/1000)} quilómetros.`:'Restam 30 minutos de condução. Procure um parque.');if(b)toast('Restam 30 min de condução · '+b.nm)}
@@ -1267,7 +1269,7 @@ const openPoi=async d=>{poiCur=d;const o=d.o,pos=d.t==='mine'?{lat:o.lat,lng:o.l
  else if(d.t==='mine'){const c=PCAT[o.cat]||PCAT.other;t=o.nm;sub='★ Os meus pontos · '+c[2];rows=poiRow('Coordenadas',`${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}`)+'<div id="poiMore"></div>';
   btn=`<button class="btn" value="go">Ir para aqui</button><button class="btn ghost" value="wp">Passar por aqui</button>`}
  else if(d.t==='cam'){t=o.zone?'Zona de perigo':'Radar fixo';sub=o.sub||'';rows=poiRow('Na rota',eta)+poiRow('Limite',o.lim?`${o.lim} km/h`+(o.lim>truckCap()?` · pesados ${truckCap()}`:''):'')}
- else if(d.t==='inc'){t=o.nm;sub=o.sub||'';rows=poiRow('Na rota',eta)+poiRow('Gravidade',{critical:'Alta',major:'Média',minor:'Baixa',lowImpact:'Baixa'}[o.crit]||'')}
+ else if(d.t==='inc'){t=o.nm;sub=o.sub||'';rows=poiRow('Na rota',eta)+poiRow('Gravidade',{critical:'Alta',major:'Média',minor:'Baixa',lowImpact:'Baixa'}[o.crit]||'')+(o.closed?poiRow('Nota','A rota passa por aqui, por isso deve ser só uma faixa, uma saída ou o outro sentido.'):'');btn='<button class="btn ghost" value="mute">Não existe · esconder</button>'+btn}
  $('poiT').textContent=t;$('poiS').textContent=sub;$('poiD').innerHTML=rows;$('poiBtns').innerHTML=btn+'<button class="btn ghost" value="">Fechar</button>';
  if(!$('poiDlg').open)$('poiDlg').showModal();
  if(d.t==='place'&&o.id&&!String(o.id).startsWith('mine')&&navigator.onLine){try{const x=await api(`https://lookup.search.hereapi.com/v1/lookup?id=${encodeURIComponent(o.id)}&lang=pt-PT`);if(poiCur!==d)return;
@@ -1276,6 +1278,7 @@ const openPoi=async d=>{poiCur=d;const o=d.o,pos=d.t==='mine'?{lat:o.lat,lng:o.l
 $('poiDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'',d=poiCur;e.preventDefault();$('poiDlg').close();if(!d||!v)return;const o=d.o,pos=d.t==='mine'?{lat:o.lat,lng:o.lng}:(o.parkPos||o.pos);
  if(v==='go')goPlace(pos,o.nm);else if(v==='wp')addWp({pos,nm:o.nm});
  else if(v==='pause'){via={pos,nm:o.nm};toast('A rota passa agora por '+o.nm+' (pausa de 45 min)');say('Paragem adicionada: '+o.nm);plan(nav.on?nav.pos:null,'parque')}
+ else if(v==='mute'&&d.t==='inc'){incMute[o.id]=Date.now();store.set('incMute',incMute);if(rt){rt.inc=rt.inc.filter(x=>x.id!==o.id);drawPois();alerts(alerts.delay||0);panel(nav.along,true)}toast('Aviso escondido durante 24 h')}
  else if(v==='fav'){if(isFav(o))favs=favs.filter(y=>y.id!==o.id);else favs.push({id:o.id,nm:o.nm,pos,city:o.city});store.set('favParks',favs);toast(isFav(o)?'Parque guardado':'Parque tirado dos guardados')}});
 
 /* parques ao alcance do tempo de condução restante */
@@ -1737,7 +1740,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04q';
+const BUILD='2026-12-04r';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
