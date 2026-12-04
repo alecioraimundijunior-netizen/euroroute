@@ -403,7 +403,7 @@ const hm=s=>{s=Math.max(0,Math.round(s/60));return Math.floor(s/60)+' h '+String
 const km=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toLocaleString('pt-PT',{maximumFractionDigits:m<10000?1:0})+' km';
 const clock=d=>d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
 const short=t=>(t||'').replace(/\s*Desloque-se.*$/,'').replace(/\.$/,'');
-const toast=t=>{$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').style.display='none',5000)};
+const toast=t=>{$('toast').onclick=null;$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').style.display='none',5000)};
 const tick=()=>$('clock').textContent=clock(new Date());setInterval(tick,10000);tick();
 
 /* voz */
@@ -658,6 +658,13 @@ addEventListener('offline',()=>{netShow();toast('Sem rede. A navegação continu
 addEventListener('online',()=>{netShow();toast('Rede de volta');if(nav.on&&nav.needRe){nav.needRe=0;nav.warned.offline=0;say('Rede de volta. A recalcular.');plan(nav.pos,'desvio')}else if(rt&&dest)plan(nav.on?nav.pos:null,'trafego')});
 
 /* mapas sem rede: ficheiros PMTiles (OpenStreetMap, esquema Protomaps) guardados no tablet (OPFS) e desenhados com MapLibre */
+/* rede fraca: se os mosaicos do mapa HERE demoram muito ou falham, passa para o mapa do tablet (se houver) até a rede melhorar */
+let omSlow=false,tileT=[];
+try{new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(/hereapi\.com\/(v\d|.*tile)/.test(e.name)||/vector\.hereapi|maps\.hereapi/.test(e.name))tileT.push({t:Date.now(),d:e.duration,bad:!e.responseEnd||e.transferSize===0&&e.decodedBodySize===0&&e.duration>2500})})).observe({type:'resource',buffered:false})}catch{}
+setInterval(()=>{const now=Date.now();tileT=tileT.filter(x=>now-x.t<30000);if(!nav.on||!navigator.onLine)return;const ds=tileT.map(x=>x.d).sort((a,b)=>a-b),med=ds.length?ds[ds.length>>1]:0,bad=tileT.filter(x=>x.bad).length;
+ const slow=ds.length>=4&&(med>3500||bad>ds.length/2);const ok=ds.length>=4&&med<1500&&!bad;
+ if(slow&&!omSlow){omSlow=true;omFiles().then(fs=>{if(fs.length){toast('Rede fraca: a usar o mapa guardado no tablet');omUpdate()}else{omSlow=false;if(!nav.warned.slow){nav.warned.slow=1;toast('Rede fraca: o mapa pode aparecer sem detalhes. Guarde os mapas no tablet em Configurações.')}}})}
+ else if(ok&&omSlow){omSlow=false;toast('Rede boa: mapa normal');omUpdate()}},15000);
 let omap=null,omOn=false,omForce=store.get('omForce',false),omArch=[],omTruck=null,omReady=null;
 const omDir=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle('maps',{create:true});
 const omFiles=async()=>{const out=[];try{for await(const [n,h] of (await omDir()).entries())if(h.kind==='file'&&n.endsWith('.pmtiles')){const f=await h.getFile();out.push({n,size:f.size,file:f})}}catch{}return out};
@@ -676,7 +683,11 @@ const omInit=()=>omReady||(omReady=(async()=>{
  for(const v of VEND)await loadJs2(v);if(!document.querySelector('link[href="vendor/maplibre-gl.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/maplibre-gl.css';document.head.appendChild(l)}
  await omArchives();
  maplibregl.addProtocol('offline',async(params)=>{const m=params.url.match(/offline:\/\/(\d+)\/(\d+)\/(\d+)/);const z=+m[1],x=+m[2],y=+m[3];
-  for(const a of omArch){if(z<a.h.minZoom||z>a.h.maxZoom)continue;const t=await a.p.getZxy(z,x,y).catch(()=>null);if(t&&t.data)return{data:new Uint8Array(t.data)}}return{data:new Uint8Array()}});
+  const n2=2**z,lon=(x+.5)/n2*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/n2)))*180/Math.PI,
+   inB=a=>lon>=a.h.minLon&&lon<=a.h.maxLon&&lat>=a.h.minLat&&lat<=a.h.maxLat,area=a=>(a.h.maxLon-a.h.minLon)*(a.h.maxLat-a.h.minLat);
+  /* o país cujo retângulo contém o centro do mosaico e é o mais pequeno ganha: evita usar um mosaico cortado de um país vizinho */
+  const order=omArch.filter(a=>z>=a.h.minZoom&&z<=a.h.maxZoom).sort((a,b)=>(inB(b)-inB(a))||(area(a)-area(b)));
+  for(const a of order){const t=await a.p.getZxy(z,x,y).catch(()=>null);if(t&&t.data)return{data:new Uint8Array(t.data)}}return{data:new Uint8Array()}});
  const c=map?map.getCenter():{lat:39.6,lng:-8.4};
  omap=new maplibregl.Map({container:'omap',style:omStyle(),center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
  omap.on('dragstart',()=>{if(nav.on){follow=false;$('center').hidden=false}});
@@ -684,7 +695,7 @@ const omInit=()=>omReady||(omReady=(async()=>{
  omTruck=new maplibregl.Marker({element:el,rotationAlignment:'map'});
  await new Promise(r=>omap.loaded()?r():omap.once('load',r));omRoute();return omap})());
 const omRoute=()=>{if(!omap||!omap.getSource('route'))return;omap.getSource('route').setData(rt?{type:'Feature',geometry:{type:'LineString',coordinates:rt.pts.map(p=>[p.lng,p.lat])}}:{type:'FeatureCollection',features:[]})};
-const omUpdate=async()=>{const fs=await omFiles();const want=fs.length&&(omForce||!navigator.onLine);
+const omUpdate=async()=>{const fs=await omFiles();const want=fs.length&&(omForce||omSlow||!navigator.onLine);
  if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){toast('Mapa sem rede: '+e.message)}}
  else if(!want&&omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove()}};
 const omFollow=(at,head,A)=>{if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(head||0).addTo(omap);if(follow)omap.jumpTo({center:[at.lng,at.lat],zoom:(cam.z||17)-1,bearing:head,pitch:45})};
@@ -1492,6 +1503,10 @@ $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
+/* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
+const BUILD='2026-12-04b';
+const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
+setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 }
 </script>
