@@ -79,6 +79,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .lyBox .lyT button{width:26px;height:26px;border-radius:50%;border:0;background:#fff;color:var(--route);font:800 17px/1 Figtree,sans-serif;cursor:pointer;padding:0}
 .lhide{visibility:hidden!important}.side.lhide{display:none!important}.mapw.lyEdit #man.lyDemo,.mapw.lyEdit #jv.lyDemo{display:block!important}
 .noOvt{position:absolute;right:16px;top:16px;width:84px;height:84px;z-index:5;display:none;filter:drop-shadow(0 6px 12px #0006)}.noOvt.on,.mapw.lyEdit .noOvt{display:block}
+#sim{display:none!important}
 .welc{position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);z-index:6;background:var(--blue,#1d4ed8);color:#fff;font:700 22px/1.2 Figtree,sans-serif;padding:12px 22px;border-radius:14px;box-shadow:0 6px 20px #0004;pointer-events:none;opacity:0;white-space:nowrap}.welc.on{animation:welc 6s ease forwards}@keyframes welc{0%{opacity:0;transform:translate(-50%,-140%)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-140%)}}
 .mapw.tight .rb{padding-left:12px;padding-right:12px;font-size:15px}.mapw.tight #center{font-size:0}.mapw.tight #center::after{content:'⌖';font-size:24px}.mapw.narrow .vt{display:none}.mapw.narrow .voice{padding:0 9px}.mapw.narrow #sim{font-size:0}.mapw.narrow #sim::after{content:'Simular';font-size:16px}
 .voice{display:flex;align-items:center;gap:12px;height:62px;padding:0 22px 0 9px;border-radius:31px;background:var(--ink);color:var(--panel);font:700 19px Figtree,sans-serif;border:0;cursor:pointer}
@@ -269,6 +270,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <button class="btn ghost" type="button" data-v="blue" id="mBlue">Camada azul de pesados: sim</button>
   <button class="btn ghost" type="button" data-v="wake" id="mWake">Escuta “Ei GPS”: não</button>
   <button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button>
+  <button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button>
  </div>
  <div class="row"><button class="btn" value="">Fechar</button></div>
 </form></dialog>
@@ -557,10 +559,18 @@ const loadFuel=async r=>{
  }catch{}
 };
 /* perigos e avisos de trânsito (HERE Traffic) */
+const incSaid=new Set();
 const loadInc=async r=>{
  try{const parts=await batch(rings(30000),c=>api(`https://data.traffic.hereapi.com/v7/incidents?in=circle:${c.lat},${c.lng};r=17000&locationReferencing=shape&lang=pt-PT`));
   if(r!==rt)return;const out=[],seen=new Set();
-  parts.flatMap(d=>d.results||[]).forEach(x=>{if(seen.has(x.incidentDetails?.id))return;seen.add(x.incidentDetails?.id);const det=x.incidentDetails||{},ps=(x.location?.shape?.links||[]).flatMap(l=>[l.points[0],l.points[l.points.length-1]]).filter(Boolean);if(!ps.length)return;let L={d:1e9},p=ps[0];ps.forEach(q=>{const M=locate(q);if(M.d<L.d){L=M;p=q}});if(L.d>150)return;
+  parts.flatMap(d=>d.results||[]).forEach(x=>{if(seen.has(x.incidentDetails?.id))return;seen.add(x.incidentDetails?.id);const det=x.incidentDetails||{},now=Date.now(),st=Date.parse(det.startTime||'')||0,en=Date.parse(det.endTime||'')||0;
+   /* só os que estão ativos agora (a Holanda publica fechos noturnos com antecedência) */
+   if(st&&st>now+15*60000)return;if(en&&en<now)return;
+   /* o aviso tem de seguir a rota: a maior parte dos pontos a menos de 30 m e no mesmo sentido; assim não conta estradas paralelas, saídas, pontes por cima nem o outro sentido */
+   const all=(x.location?.shape?.links||[]).flatMap(l=>l.points||[]).filter(Boolean);if(!all.length)return;
+   const step=Math.max(1,Math.floor(all.length/25)),smp=all.filter((q,i)=>i%step===0||i===all.length-1),Ls=smp.map(q=>({q,...locate(q)})),on=Ls.filter(M=>M.d<30);
+   if(on.length<Math.max(2,Ls.length*.6))return;if(on[on.length-1].along-on[0].along<-20)return;
+   const L=on[0],p=on[0].q;
    const t=INC[det.type]||INC.other;if(det.criticality==='lowImpact'&&det.type==='other')return;
    out.push({along:L.along,nm:det.roadClosed?'Estrada cortada':t[0],sub:det.description?.value||det.summary?.value||'',c:t[1],i:t[2],pos:p,crit:det.criticality,id:det.id})});
   r.inc=out.sort((a,b)=>a.along-b.along);drawPois();panel(nav.along,true);
@@ -869,7 +879,7 @@ const onPos=p=>{
  const ci=camItems().find(x=>x.along>nav.along&&x.along-nav.along<(x.zone?1500:1000)&&!nav.warned[x.id]);
  if(ci){nav.warned[ci.id]=1;const dm=Math.round((ci.along-nav.along)/100)*100;say(ci.zone?'Zona de perigo. Atenção à velocidade.':`Radar a ${dm} metros.`+(ci.lim?` Limite ${Math.min(ci.lim,truckCap())}.`:''));
   $('alerts').insertAdjacentHTML('afterbegin',`<div class="card alert no"><span class="ic">${esc(ci.zone?'!':ci.lim||'R')}</span><div><strong>${ci.zone?'Zona de perigo':'Radar fixo a '+esc(km(ci.along-nav.along))}</strong><em>${esc(ci.sub)}</em></div></div>`);setTimeout(()=>alerts(alerts.delay||0),30000)}
- const hz=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<2000&&!nav.warned[x.id]);
+ const hz=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<2000&&!nav.warned[x.id]&&!incSaid.has(x.id));if(hz)incSaid.add(hz.id);
  if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');if(nav.sim)driven=0;via=null}
  const pw=wps.find(w=>w.along!=null&&w.along-nav.along<80);if(pw){wps=wps.filter(w=>w!==pw);say('Passou por '+pw.nm+'.');toast('Ponto de passagem feito: '+pw.nm);drawRoute()}
  const tlNow=driveLeft();if(nav.on&&tlNow<1800&&!nav.warned.drive){nav.warned.drive=1;const b=bestParks()[0];say(b?`Restam 30 minutos de condução. O parque ${b.nm} fica a ${Math.round(b.dist/1000)} quilómetros.`:'Restam 30 minutos de condução. Procure um parque.');if(b)toast('Restam 30 min de condução · '+b.nm)}
@@ -1216,6 +1226,7 @@ const stopNav=()=>{
 };
 $('start').onclick=()=>startNav(false);
 $('sim').onclick=()=>startNav(true);
+$('mSim').onclick=()=>{if(!rt){toast('Calcule primeiro uma rota');return}$('setDlg').close();if(!nav.on)startNav(true)};
 $('stop').onclick=()=>{stopNav();say('Navegação terminada.')};
 /* botão "a minha localização": durante a viagem volta a seguir o camião; fora dela mostra onde estou */
 let locMk=null,lastGps=store.get('lastGps',null);
@@ -1513,7 +1524,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04c';
+const BUILD='2026-12-04d';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
