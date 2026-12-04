@@ -72,6 +72,12 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .dock{position:absolute;left:236px;right:16px;bottom:16px;display:flex;gap:10px;z-index:4;flex-wrap:nowrap;justify-content:flex-end;align-items:flex-end}.dock>*{flex:none}
 .actRow{display:flex;gap:10px}.actRow button{flex:1;min-height:64px;border:3px solid transparent;border-radius:16px;color:#fff;font:800 18px Figtree,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px}.actRow button small{font-size:13px;font-weight:600;opacity:.9}.actRow button.sel{border-color:var(--ink);box-shadow:0 0 0 3px var(--panel) inset}
 .stopAsk{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);z-index:6;width:min(520px,92%);padding:14px 16px;display:none;flex-direction:column;gap:10px}.stopAsk.on{display:flex}.stopAsk b{font-size:18px}.sa-hint{font-size:13px;color:var(--mute)}
+.lyBar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(560px,92%);padding:12px 14px;display:none;flex-direction:column;gap:8px}.mapw.lyEdit .lyBar{display:flex}
+.lyChips{display:flex;flex-wrap:wrap;gap:6px}.lyChips button{flex:none;border-radius:16px;padding:6px 12px;border:2px solid var(--route);font:700 13px Figtree,sans-serif;background:var(--route);color:#fff;cursor:pointer}.lyChips button.off{background:transparent;color:var(--mute);border-color:var(--line);text-decoration:line-through}
+.lyBox{position:absolute;z-index:8;border:3px dashed var(--route);border-radius:14px;background:#2563ff22;touch-action:none;cursor:move;display:none}.mapw.lyEdit .lyBox{display:block}.lyBox.off{display:none!important}
+.lyBox .lyT{position:absolute;left:6px;top:-30px;background:var(--route);color:#fff;font:700 13px Figtree,sans-serif;padding:4px 8px;border-radius:8px;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.lyBox .lyT button{width:26px;height:26px;border-radius:50%;border:0;background:#fff;color:var(--route);font:800 17px/1 Figtree,sans-serif;cursor:pointer;padding:0}
+.lhide{visibility:hidden!important}.side.lhide{display:none!important}.mapw.lyEdit #man.lyDemo,.mapw.lyEdit #jv.lyDemo{display:block!important}
 .welc{position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);z-index:6;background:var(--blue,#1d4ed8);color:#fff;font:700 22px/1.2 Figtree,sans-serif;padding:12px 22px;border-radius:14px;box-shadow:0 6px 20px #0004;pointer-events:none;opacity:0;white-space:nowrap}.welc.on{animation:welc 6s ease forwards}@keyframes welc{0%{opacity:0;transform:translate(-50%,-140%)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-140%)}}
 .mapw.tight .rb{padding-left:12px;padding-right:12px;font-size:15px}.mapw.tight #center{font-size:0}.mapw.tight #center::after{content:'⌖';font-size:24px}.mapw.narrow .vt{display:none}.mapw.narrow .voice{padding:0 9px}.mapw.narrow #sim{font-size:0}.mapw.narrow #sim::after{content:'Simular';font-size:16px}
 .voice{display:flex;align-items:center;gap:12px;height:62px;padding:0 22px 0 9px;border-radius:31px;background:var(--ink);color:var(--panel);font:700 19px Figtree,sans-serif;border:0;cursor:pointer}
@@ -195,6 +201,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <button class="rb" id="menuBtn" title="Menu"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   </div>
   <div class="welc" id="welc"></div>
+  <div class="lyBar card" id="lyBar"><b id="lyGrip" style="cursor:move;touch-action:none">✥ Personalizar ecrã <small style="font-weight:600;color:var(--mute)">(arraste aqui para mover este quadro)</small></b><span class="hint">Arraste as caixas. Use − e + para o tamanho. Toque nos nomes para mostrar ou esconder.</span><div class="lyChips" id="lyChips"></div><div class="row"><button class="btn ghost sm" type="button" id="lyBarReset">Repor original</button><button class="btn sm" type="button" id="lyDone">Concluído</button></div></div>
   <div class="card stopAsk" id="stopAsk"><b>Camião parado. O que está a fazer?</b><div class="actRow"><button type="button" data-a="rest" class="a-rest">Pausa</button><button type="button" data-a="work" class="a-work">Trabalho<small>martelos</small></button><button type="button" data-a="avail" class="a-avail">Disponibilidade</button></div><span class="sa-hint">Se não tocar, conta como pausa.</span></div>
   <div class="card toast" id="toast"></div>
   <div class="card busy" id="busy" hidden><span class="spin"></span><b id="busyT">A calcular a rota…</b></div>
@@ -244,6 +251,9 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="bar2" id="omBar" hidden><i id="omBarI"></i></div><div class="msg" id="omMsg"></div>
  <label class="chk"><input type="checkbox" id="sOmForce"><span><b>Usar sempre o mapa sem rede</b><br>Para experimentar com rede.</span></label>
  <h3 class="sh">Aplicação</h3>
+ <h3 class="sh">Ecrã</h3>
+ <p class="hint" style="margin:0 0 8px">Escolha o que aparece no mapa, mude o tamanho e arraste cada caixa para onde quiser.</p>
+ <div class="row" style="margin-bottom:6px"><button class="btn sm" type="button" id="lyEdit">Personalizar ecrã</button><button class="btn ghost sm" type="button" id="lyReset">Repor ecrã original</button></div>
  <h3 class="sh">Voz</h3>
  <div class="seg" id="vSeg"><button type="button" data-g="f">Feminina (suave)</button><button type="button" data-g="m">Masculina</button></div>
  <div id="vList"></div>
@@ -891,6 +901,36 @@ const stopCheck=async t0=>{const p=nav.pos;
  const jam=await jamAt(p);if(stillSince!==t0)return;
  if(jam===false){showAsk();return}
  toast('Parado no trânsito');setTimeout(()=>{if(stillSince===t0&&!$('stopAsk').classList.contains('on'))showAsk()},540000)};
+/* ecrã personalizável: cada grupo pode ser arrastado, mudado de tamanho ou escondido; guardado no tablet (er.layout) */
+const LY=[{k:'man',nm:'Manobra e avisos',sel:['#man','#then','#alerts']},{k:'jv',nm:'Imagem das saídas',sel:['#jv']},{k:'speed',nm:'Velocidade e limite',sel:['.speed']},{k:'dock',nm:'Botões',sel:['.dock']},{k:'loc',nm:'Seta da localização',sel:['#locBtn']},{k:'side',nm:'Painel da direita',sel:['.side'],fixed:1}];
+let lay=store.get('layout',{});
+const lyEls=g=>g.sel.map(q=>document.querySelector(q)).filter(Boolean);
+const lyApply=()=>{LY.forEach(g=>{const c=lay[g.k]||{};lyEls(g).forEach(el=>{el.classList.toggle('lhide',!!c.hide);if(g.fixed)return;el.style.translate=c.dx||c.dy?`${c.dx||0}px ${c.dy||0}px`:'';el.style.scale=c.s&&c.s!==1?String(c.s):'';el.style.transformOrigin=g.k==='dock'?'right bottom':g.k==='speed'?'left bottom':g.k==='loc'?'right bottom':'left top'})});
+ if(map)setTimeout(()=>{try{map.getViewPort().resize()}catch{}},50);if(omap)try{omap.resize()}catch{};lyBoxes()};
+const lyBoxes=()=>{const w=document.querySelector('.mapw');if(!w.classList.contains('lyEdit'))return;const wr=w.getBoundingClientRect();
+ LY.forEach(g=>{if(g.fixed)return;const b=$('ly_'+g.k);if(!b)return;const rs=lyEls(g).map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);b.classList.toggle('off',!rs.length||!!lay[g.k]?.hide);if(!rs.length)return;
+  const x0=Math.min(...rs.map(r=>r.left)),y0=Math.min(...rs.map(r=>r.top)),x1=Math.max(...rs.map(r=>r.right)),y1=Math.max(...rs.map(r=>r.bottom));
+  Object.assign(b.style,{left:x0-wr.left-4+'px',top:y0-wr.top-4+'px',width:x1-x0+8+'px',height:y1-y0+8+'px'});const T=b.querySelector('.lyT'),rgt=(x0+x1)/2-wr.left>wr.width/2;T.style.left=rgt?'auto':'6px';T.style.right=rgt?'6px':'auto';T.style.top=y0-wr.top<40?'auto':'-30px';T.style.bottom=y0-wr.top<40?'-30px':'auto'})};
+const lyChips=()=>{$('lyChips').innerHTML=LY.map(g=>`<button type="button" data-k="${g.k}" class="${lay[g.k]?.hide?'off':''}">${esc(g.nm)}</button>`).join('')};
+const lySave=()=>{store.set('layout',lay);lyApply()};
+const lyOpen=()=>{$('setDlg').open&&$('setDlg').close();$('menuDlg').open&&$('menuDlg').close();const w=document.querySelector('.mapw');
+ if(!$('man').textContent.trim()&&getComputedStyle($('man')).display==='none'){$('manA').innerHTML='<path d="M32 56V20M18 32l14-14 14 14" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';$('manD').textContent='12 km';$('manT').textContent='Exemplo: siga pela A1';$('man').dataset.demo=1}
+ if(getComputedStyle($('man')).display==='none')$('man').classList.add('lyDemo');if(getComputedStyle($('jv')).display==='none'){$('jv').classList.add('lyDemo');if(!$('jv').innerHTML)$('jv').innerHTML='<div style="height:150px;display:grid;place-items:center;color:#fff;font-weight:700">Imagem das saídas</div>',$('jv').dataset.demo=1}
+ if(!document.querySelector('.lyBox'))LY.forEach(g=>{if(g.fixed)return;const b=document.createElement('div');b.className='lyBox';b.id='ly_'+g.k;b.innerHTML=`<div class="lyT"><span>${esc(g.nm)}</span><button type="button" data-z="-1" aria-label="Mais pequeno">−</button><button type="button" data-z="1" aria-label="Maior">+</button></div>`;w.appendChild(b);
+  b.querySelectorAll('[data-z]').forEach(z=>z.onpointerdown=e=>e.stopPropagation());b.querySelectorAll('[data-z]').forEach(z=>z.onclick=e=>{e.stopPropagation();const c=lay[g.k]=lay[g.k]||{};c.s=Math.round(Math.min(1.6,Math.max(.5,(c.s||1)+(+z.dataset.z)*.1))*10)/10;lySave()});
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);const c=lay[g.k]=lay[g.k]||{},sx=e.clientX,sy=e.clientY,dx=c.dx||0,dy=c.dy||0;
+   b.onpointermove=m=>{c.dx=Math.round(dx+m.clientX-sx);c.dy=Math.round(dy+m.clientY-sy);lyApply()};
+   b.onpointerup=b.onpointercancel=()=>{b.onpointermove=b.onpointerup=null;lyClamp(g);lySave()}}});
+ w.classList.add('lyEdit');lyChips();lyApply()};
+const lyClamp=g=>{const wr=document.querySelector('.mapw').getBoundingClientRect(),c=lay[g.k];if(!c)return;lyEls(g).slice(0,1).forEach(el=>{const r=el.getBoundingClientRect();
+ if(r.right<wr.left+40)c.dx+=wr.left+40-r.right;if(r.left>wr.right-40)c.dx-=r.left-(wr.right-40);if(r.bottom<wr.top+40)c.dy+=wr.top+40-r.bottom;if(r.top>wr.bottom-40)c.dy-=r.top-(wr.bottom-40)})};
+const lyClose=()=>{document.querySelector('.mapw').classList.remove('lyEdit');['man','jv'].forEach(i=>{$(i).classList.remove('lyDemo');if($(i).dataset.demo){delete $(i).dataset.demo;if(i==='jv')$(i).innerHTML='';else{$('manD').textContent='';$('manT').textContent=''}}});store.set('layout',lay);toast('Ecrã guardado')};
+const lyReset=()=>{lay={};lySave();lyChips();toast('Ecrã original reposto')};
+$('lyGrip').onpointerdown=e=>{const g=$('lyGrip'),b=$('lyBar');g.setPointerCapture(e.pointerId);const sx=e.clientX-(b._x||0),sy=e.clientY-(b._y||0);
+ g.onpointermove=m=>{b._x=m.clientX-sx;b._y=m.clientY-sy;b.style.translate=`${b._x}px ${b._y}px`};g.onpointerup=g.onpointercancel=()=>{g.onpointermove=g.onpointerup=null}};
+$('lyEdit').onclick=lyOpen;$('lyReset').onclick=lyReset;$('lyBarReset').onclick=lyReset;$('lyDone').onclick=lyClose;
+$('lyChips').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const c=lay[b.dataset.k]=lay[b.dataset.k]||{};c.hide=!c.hide;lyChips();lySave()};
+addEventListener('resize',()=>{LY.forEach(lyClamp);lyApply()});setTimeout(lyApply,0);
 const markAct=()=>{const a=tlog[tlog.length-1]?.a;document.querySelectorAll('.actRow button').forEach(b=>b.classList.toggle('sel',b.dataset.a===a))};
 const showAsk=()=>{markAct();$('stopAsk').classList.add('on');clearTimeout(askT);askT=setTimeout(hideAsk,180000)};
 const hideAsk=()=>{clearTimeout(askT);$('stopAsk').classList.remove('on')};
