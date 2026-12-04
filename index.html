@@ -272,6 +272,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div id="vList"></div>
  <div class="row" style="margin-top:6px"><button class="btn ghost sm" type="button" id="vTest">Ouvir exemplo</button></div>
  <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
+ <label class="chk"><input type="checkbox" id="sAmb"><span><b>Postos e parques grandes no mapa</b><br>Mesmo sem rota: parques de camiões, áreas de serviço e postos de pesados. Os pequenos não aparecem.</span></label>
  <label class="chk"><input type="checkbox" id="sBeep"><span><b>Apito no radar</b><br>Pi-pi-pi ao passar num radar fixo (mais rápido se for acima do limite). Não apita onde a lei não deixa.</span></label>
  <label class="chk"><input type="checkbox" id="s3d"><span><b>Edifícios em 3D</b><br>Deixa o mapa mais pesado. Desligado, o mapa fica mais fluido.</span></label>
  <div class="menu">
@@ -487,7 +488,7 @@ const start=()=>{
  if(layers.vector.normal.truck)map.addLayer(layers.vector.normal.truck);apply3d();
  map.addLayer(layers.vector.traffic.map);
  blueGrp=new H.map.Group({zIndex:1});map.addObject(blueGrp);
- map.addEventListener('mapviewchangeend',()=>{clearTimeout(blueT);blueT=setTimeout(loadBlue,700);mineVis()});
+ map.addEventListener('mapviewchangeend',()=>{clearTimeout(blueT);blueT=setTimeout(loadBlue,700);mineVis();clearTimeout(ambT);ambT=setTimeout(loadAmb,900)});
  setTimeout(drawMine,0);
  map.addEventListener('longpress',e=>{const c=e.currentPointer;if(!c)return;const g=map.screenToGeo(c.viewportX,c.viewportY);if(g)openPin({lat:g.lat,lng:g.lng})});
  map.addEventListener('contextmenu',e=>{e.originalEvent?.preventDefault?.();const g=map.screenToGeo(e.viewportX,e.viewportY);if(g)openPin({lat:g.lat,lng:g.lng})});
@@ -653,6 +654,20 @@ const camItems=()=>{
   out.push({along:c.along,nm:'Radar fixo',sub:c.lim?`Limite ${c.lim}`+(c.lim>truckCap()?` · pesados ${truckCap()}`:''):'Respeite o limite',c:'d-radar',i:c.lim||'R',lim:c.lim,id:c.id,pos:c.pos})});
  return out;
 };
+/* sempre no mapa (com ou sem rota): só parques de camiões, áreas de serviço e postos de pesados (AS24, IDS, DKV…), em células de ~30 km, guardadas em memória 30 min */
+let ambOn=store.get('ambOn',true),ambT=null,ambGrp=null,amb=[];const ambCells=new Map(),BIGF=/\b(AS ?24|IDS|DKV|Road ?King|Truck ?Stop|Tankpool|Truckstop|Autohof)\b/i;
+const loadAmb=async()=>{if(!map)return;const z=map.getZoom();if(!ambOn||z<9||!navigator.onLine){if(ambGrp)ambGrp.setVisibility(ambOn&&z>=9);return}
+ const b=map.getViewModel().getLookAtData().bounds?.getBoundingBox?.();if(!b)return;const C=.3,now=Date.now(),todo=[];
+ for(let la=Math.floor(b.getBottom()/C);la<=Math.floor(b.getTop()/C);la++)for(let ln=Math.floor(b.getLeft()/C);ln<=Math.floor(b.getRight()/C);ln++){const k=la+':'+ln,c=ambCells.get(k);if(!c||now-c.t>1800000)todo.push([la,ln,k])}
+ if(todo.length>12)todo.length=12;
+ await Promise.all(todo.map(async([la,ln,k])=>{ambCells.set(k,{t:now,items:[]});try{const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${((la+.5)*C).toFixed(4)},${((ln+.5)*C).toFixed(4)}&in=bbox:${(ln*C).toFixed(4)},${(la*C).toFixed(4)},${((ln+1)*C).toFixed(4)},${((la+1)*C).toFixed(4)}&categories=700-7600-0116,700-7900-0131,700-7900-0132,400-4300-0199&limit=100&lang=pt-PT`);
+  const items=[];(d.items||[]).forEach(it=>{const ids=(it.categories||[]).map(c=>c.id),ch=(it.chains||[]).map(c=>c.name).join(' '),park=ids.some(c=>c.startsWith('700-7900-013')),sa=ids.includes('400-4300-0199'),fuel=ids.includes('700-7600-0116')||sa,svc=ids.includes('700-7900-0132');
+   if(!(park||sa||(fuel&&BIGF.test(it.title+' '+ch))))return;items.push({id:it.id,nm:it.title,pos:it.position,city:it.address?.city||'',park,fuel,sa,svc,ch,parkPos:park?it.position:null,amb:1})});ambCells.get(k).items=items}catch{ambCells.delete(k)}}));
+ drawAmb()};
+const drawAmb=()=>{if(!map)return;if(ambGrp){map.removeObject(ambGrp);ambGrp=null}amb=[];if(!ambOn)return omPois();const seen=new Set((rt?.fuel||[]).map(x=>x.id));
+ ambCells.forEach(c=>c.items.forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);amb.push(x)}}));if(amb.length>600)amb=amb.slice(-600);
+ ambGrp=new H.map.Group();amb.forEach(x=>{const m=new H.map.Marker(x.pos,{icon:dot(x.park?'P':'⛽',x.park?'#ff6a1a':'#2f8f5b',22)});m.setData({t:'place',o:x});ambGrp.addObject(m)});
+ ambGrp.addEventListener('tap',e=>{const d=e.target.getData?.();if(d)openPoi(d)});ambGrp.setVisibility(map.getZoom()>=9);map.addObject(ambGrp);omPois()};
 const drawPois=()=>{
  if(poiGrp)map.removeObject(poiGrp);poiGrp=new H.map.Group();
  const mk=(pos,icon,d)=>{const m=new H.map.Marker(pos,{icon});m.setData(d);poiGrp.addObject(m)};
@@ -717,6 +732,7 @@ const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':'light');const bas
 /* os mesmos postos, parques, radares e avisos do mapa HERE, no mapa do tablet */
 let omPoiData=[];
 const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const f=[],add=(o,i,c,t)=>{if(!o.pos)return;omPoiData.push({t,o});f.push({type:'Feature',properties:{i:String(i).slice(0,3),c,k:omPoiData.length-1},geometry:{type:'Point',coordinates:[o.pos.lng,o.pos.lat]}})};
+ amb.forEach(x=>add(x,x.park?'P':'⛽',x.park?'#ff6a1a':'#2f8f5b','place'));
  if(rt){rt.fuel.filter(x=>x.good).forEach(x=>add(x,x.i||(x.park?'P':'⛽'),x.park?'#ff6a1a':'#2f8f5b','place'));camItems().forEach(x=>{if(!x.zone)add(x,x.lim||'R','#11151c','cam')});rt.inc.forEach(x=>add(x,x.i,x.c==='d-work'?'#d97706':'#e5322d','inc'))}
  omap.getSource('erpois').setData({type:'FeatureCollection',features:f})};
 const omInit=()=>omReady||(omReady=(async()=>{
@@ -771,6 +787,7 @@ $('aiKeySave').onclick=async()=>{const v=aiClean($('aiKeyIn').value);if(!v)retur
 $('aiDel').onclick=()=>{aiKey='';store.set('aiKey','');aiHist=[];aiShow();toast('Chave da IA apagada')};
 $('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.set('aiModel',m);aiHist=[];aiShow()};
 $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
+$('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
 $('sBeep').checked=beepOn;$('sBeep').onchange=e=>{beepOn=e.target.checked;store.set('camBeep',beepOn);if(beepOn)beep(3)};
 $('s3d').onchange=e=>{b3d=e.target.checked;store.set('b3d',b3d);apply3d();toast(b3d?'Edifícios em 3D ligados':'Edifícios em 3D desligados')};
 $('sOmForce').onchange=e=>{omForce=e.target.checked;store.set('omForce',omForce);omUpdate()};
@@ -1681,7 +1698,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04m';
+const BUILD='2026-12-04n';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
