@@ -160,7 +160,7 @@ body.small .toast{top:auto;bottom:84px}
 .empty{color:var(--mute);font-size:15px;padding:12px 4px}
 dialog.big{width:min(560px,94vw);max-height:90vh;padding:0;overflow:auto}dialog.big form{padding:0 0 10px}
 .dh{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:3px solid var(--org);position:sticky;top:0;background:var(--panel);z-index:1}.dh h2{flex:1;margin:0}
-.xa{position:sticky;top:0;float:right;margin:-10px -10px 0 10px;z-index:2;box-shadow:0 2px 8px #0002}.cbox{display:flex;flex-direction:column;gap:12px;padding:14px 20px 4px}.cbox label{font-weight:700;font-size:15px;margin-bottom:-6px}.crow{display:flex;gap:8px}.crow input{flex:1;min-width:0}.hemi{width:64px;flex:none;border:2px solid var(--route);background:var(--route);color:#fff;border-radius:12px;font:800 24px Figtree,sans-serif;cursor:pointer}.cbox input{font:700 24px Figtree,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}.cbox input:focus{border-color:var(--route);outline:0}.x{border:0;background:var(--line);color:var(--ink);width:40px;height:40px;border-radius:12px;font:700 18px Figtree,sans-serif;cursor:pointer}.x.back{font-size:28px;line-height:1}
+.xa{position:sticky;top:0;float:right;margin:-10px -10px 0 10px;z-index:2;box-shadow:0 2px 8px #0002}.cbox{display:flex;flex-direction:column;gap:12px;padding:14px 20px 4px}.cbox label{font-weight:700;font-size:15px;margin-bottom:-6px}.crow{display:flex;gap:8px}.crow input{flex:1;min-width:0}.hemi{width:64px;flex:none;border:2px solid var(--route);background:var(--route);color:#fff;border-radius:12px;font:800 24px Figtree,sans-serif;cursor:pointer}.cbox input{font:700 24px Figtree,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}.cbox input:focus{border-color:var(--route);outline:0}.rng{display:flex;flex-direction:column;gap:4px;margin:10px 0}.rng span{font-weight:700}.rng input{width:100%;accent-color:var(--route)}.rng small{color:var(--mute);font-size:12px}.x{border:0;background:var(--line);color:var(--ink);width:40px;height:40px;border-radius:12px;font:700 18px Figtree,sans-serif;cursor:pointer}.x.back{font-size:28px;line-height:1}
 .mlist{display:grid}.mi{display:flex;align-items:center;gap:16px;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:14px 20px;text-align:left;cursor:pointer;font:600 19px Figtree,sans-serif}
 .mi:hover,.mi:focus-visible{background:var(--soft)}.mic{width:44px;height:44px;border-radius:12px;background:var(--line);display:grid;place-items:center;color:var(--route);flex:none}.mi.danger .mic{color:var(--red)}
 .ml small{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-top:2px}.msep{height:8px;background:var(--line)}
@@ -295,7 +295,10 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <h3 class="sh">Voz</h3>
  <div class="seg" id="vSeg"><button type="button" data-g="f">Feminina (suave)</button><button type="button" data-g="m">Masculina</button></div>
  <div id="vList"></div>
+ <label class="rng"><span>Tom da voz <b id="vPitL"></b></span><input type="range" id="vPit" min="0.6" max="1.4" step="0.05"><small>mais grave ← → mais fina</small></label>
+ <label class="rng"><span>Velocidade <b id="vRatL"></b></span><input type="range" id="vRat" min="0.7" max="1.3" step="0.05"><small>mais lenta ← → mais rápida</small></label>
  <div class="row" style="margin-top:6px"><button class="btn ghost sm" type="button" id="vTest">Ouvir exemplo</button></div>
+ <p class="hint" style="margin:4px 0 8px">Só aparecem as vozes em português que o tablet tem. Para ter mais vozes: Definições do Android → Gestão geral → Texto para voz → Google → Instalar dados de voz → Português, e escolha outra voz lá.</p>
  <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
  <label class="chk"><input type="checkbox" id="sAmb"><span><b>Postos e parques grandes no mapa</b><br>Mesmo sem rota: parques de camiões, áreas de serviço e postos de pesados. Os pequenos não aparecem.</span></label>
@@ -481,7 +484,7 @@ const tick=()=>$('clock').textContent=clock(new Date());setInterval(tick,10000);
 /* voz: feminina (suave) ou masculina; o navegador não diz o género das vozes, por isso adivinha-se pelo nome
    e, se o tablet só tiver uma voz portuguesa, muda-se o tom (mais grave para a masculina, mais suave para a feminina) */
 let aiKey=store.get('aiKey',''),aiModel=store.get('aiModel','claude-haiku-5-5'),aiHist=[],aiLast=0,aiBusy=false;
-let voiceOn=store.get('voice',true),ptVoice=null,vGender=store.get('vGender','f'),vName=store.get('vName',''),ptVoices=[];
+let vPit=store.get('vPit',.9),vRat=store.get('vRat',1),voiceOn=store.get('voice',true),ptVoice=null,vGender=store.get('vGender','f'),vName=store.get('vName',''),ptVoices=[];
 const FEM=/joana|raquel|luciana|francisca|helena|maria|fernanda|ines|inês|catarina|ana\b|female|feminin|mulher|thalita|leila|vit[oó]ria|camila|brenda|elza|giovanna|yara|manuela|leticia|let[ií]cia/i;
 const MAS=/duarte|cristiano|daniel|ricardo|antonio|ant[oó]nio|humberto|julio|j[uú]lio|nicolau|valerio|male\b|masculin|homem|donato|fabio|f[aá]bio/i;
 const vg=v=>FEM.test(v.name+' '+v.voiceURI)?'f':MAS.test(v.name+' '+v.voiceURI)&&!/female/i.test(v.name)?'m':'?';
@@ -489,7 +492,7 @@ const pickVoice=()=>{const v=window.speechSynthesis?.getVoices?.()||[];ptVoices=
  ptVoice=ptVoices.find(x=>x.name===vName)||ptVoices.find(x=>x.lang==='pt-PT'&&vg(x)===vGender)||ptVoices.find(x=>vg(x)===vGender)||ptVoices.find(x=>x.lang==='pt-PT')||ptVoices[0]||null;if($('vList'))renderVoices()};
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch{}
 const vTone=()=>{const g=ptVoice?vg(ptVoice):'?';if(vGender==='f')return g==='m'?{p:1.35,r:.95}:{p:1.08,r:.93};return g==='f'||g==='?'&&ptVoices.length<2?{p:.72,r:.98}:{p:.95,r:1}};
-const say=t=>{if(!voiceOn)return;try{const u=new SpeechSynthesisUtterance(t);u.lang=ptVoice?.lang||'pt-PT';if(ptVoice)u.voice=ptVoice;const k=vTone();u.pitch=k.p;u.rate=k.r;speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}};
+const say=t=>{if(!voiceOn)return;try{const u=new SpeechSynthesisUtterance(t);u.lang=ptVoice?.lang||'pt-PT';if(ptVoice)u.voice=ptVoice;const k=vTone();u.pitch=Math.max(.1,Math.min(2,k.p*vPit));u.rate=Math.max(.5,Math.min(1.6,k.r*vRat));speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}};
 const renderVoices=()=>{if(!$('vList'))return;[...$('vSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.g===vGender));
  $('vList').innerHTML=ptVoices.length?ptVoices.map((v,i)=>`<div class="mrow"><div><b>${esc(v.name.replace(/^(Google|Microsoft|Samsung)\s*/,''))}</b><br><span>${esc(v.lang)}${vg(v)==='f'?' · feminina':vg(v)==='m'?' · masculina':''}${v===ptVoice?' · em uso':''}</span></div><div class="row"><button class="btn ghost sm" type="button" data-vt="${i}">Ouvir</button><button class="btn sm" type="button" data-vu="${i}" ${v===ptVoice?'disabled':''}>Usar</button></div></div>`).join(''):'<div class="empty">O tablet não tem vozes portuguesas instaladas. Instale-as em Definições → Idioma → Conversão de texto em voz.</div>'};
 
@@ -893,6 +896,9 @@ $('omList').onclick=async e=>{const n=e.target.dataset.omdel;if(!n)return;if(e.t
  try{await (await omDir()).removeEntry(n)}catch{}omReady=null;if(omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}omRender();omUpdate()};
 const vSample=()=>{const v=voiceOn;voiceOn=true;say('Daqui a 500 metros, saia à direita em direção ao Porto.');voiceOn=v};
 $('vSeg').onclick=e=>{const g=e.target.dataset.g;if(!g)return;vGender=g;vName='';store.set('vGender',g);store.set('vName','');pickVoice();renderVoices();vSample()};
+{const pl=()=>{$('vPit').value=vPit;$('vRat').value=vRat;$('vPitL').textContent=Math.round(vPit*100)+'%';$('vRatL').textContent=Math.round(vRat*100)+'%'};pl();
+ $('vPit').oninput=e=>{vPit=+e.target.value;store.set('vPit',vPit);pl()};$('vRat').oninput=e=>{vRat=+e.target.value;store.set('vRat',vRat);pl()};
+ $('vPit').onchange=$('vRat').onchange=()=>vSample()}
 $('vList').onclick=e=>{const t=e.target.dataset.vt,u=e.target.dataset.vu;if(t!=null){const keep=ptVoice;ptVoice=ptVoices[+t];vSample();ptVoice=keep}if(u!=null){ptVoice=ptVoices[+u];vName=ptVoice.name;store.set('vName',vName);renderVoices();vSample()}};
 $('vTest').onclick=vSample;
 $('sAz').onchange=e=>{azOn=e.target.checked;store.set('autoZoom',azOn)};
@@ -1956,7 +1962,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-05j',VER='v1.78';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-05k',VER='v1.79';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
