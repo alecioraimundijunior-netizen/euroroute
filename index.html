@@ -800,7 +800,7 @@ const onPos=p=>{
  const pts=rt.pts;let best={d:1e9,i:nav.i,t:0};
  const lo=Math.max(0,nav.i-30),hi=Math.min(pts.length-1,nav.off>0||!nav.last?pts.length-1:nav.i+400);
  for(let i=lo;i<hi;i++){const r=proj(p,pts[i],pts[i+1]);if(r.d<best.d)best={d:r.d,i,t:r.t}}
- const now=Date.now(),dt=nav.last?(now-nav.last)/1000:0;nav.last=now;
+ nav.offD=best.d;const now=Date.now(),dt=nav.last?(now-nav.last)/1000:0;nav.last=now;
  if(nav.sim){if(p.speed>1.5&&dt<10)driven+=dt*nav.mult}else logMotion(p.speed,now);
  if(!nav.sim&&best.d>60){nav.off++;if(nav.off>=3&&!nav.busy&&!navigator.onLine){nav.off=0;nav.needRe=1;if(!nav.warned.offline){nav.warned.offline=1;say('Sem rede. Volte à rota. Recalculo assim que houver rede.');toast('Sem rede: volte à rota. Recalculo quando a rede voltar.')}}
  if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');plan(p,'desvio')}}else nav.off=0;
@@ -881,7 +881,16 @@ const logAct=(a,t=Date.now())=>{const l=tlog[tlog.length-1];if(l&&l.a===a)return
 let stillSince=0,stillAct='rest',askT=0;
 /* camião parado mais de 1 min: conta pausa e pergunta se é pausa, trabalho (martelos) ou disponibilidade; ao arrancar volta a condução */
 const logMotion=(sp,now)=>{if(sp>1.5){if(stillSince&&$('stopAsk').classList.contains('on'))hideAsk();stillSince=0;stillAct='rest';logAct('drive',now)}
- else{if(!stillSince)stillSince=now;if(now-stillSince>60000){const was=tlog[tlog.length-1]?.a;logAct(stillAct,stillSince);if(was==='drive')showAsk()}}};
+ else{if(!stillSince)stillSince=now;if(now-stillSince>60000){const was=tlog[tlog.length-1]?.a;logAct(stillAct,stillSince);if(was==='drive')stopCheck(stillSince)}}};
+/* parado no trânsito ou num local? num parque, posto, empresa, destino ou fora da estrada → pergunta.
+   em cima da rota sem local perto e a HERE indica fila → não pergunta (volta a ver aos 10 min, pode ser descarga na berma) */
+const nearPlace=p=>{const ps=[...(rt?.fuel||[]).map(x=>x.pos),...myPois.map(m=>({lat:m.lat,lng:m.lng})),...wps.map(w=>w.pos),dest?.position,origin?.position].filter(x=>x&&x.lat!=null);return ps.some(q=>hav(p,q)<250)};
+const jamAt=async p=>{try{const d=await api(`https://data.traffic.hereapi.com/v7/flow?in=circle:${p.lat},${p.lng};r=50&locationReferencing=none`);const f=(d.results||[]).map(r=>r.currentFlow).filter(Boolean);return f.length?f.some(c=>(c.jamFactor??0)>=4||(c.speed??99)<4):null}catch{return null}};
+const stopCheck=async t0=>{const p=nav.pos;
+ if(!nav.on||!p||!rt||nearPlace(p)||(nav.offD??0)>30){showAsk();return}
+ const jam=await jamAt(p);if(stillSince!==t0)return;
+ if(jam===false){showAsk();return}
+ toast('Parado no trânsito');setTimeout(()=>{if(stillSince===t0&&!$('stopAsk').classList.contains('on'))showAsk()},540000)};
 const markAct=()=>{const a=tlog[tlog.length-1]?.a;document.querySelectorAll('.actRow button').forEach(b=>b.classList.toggle('sel',b.dataset.a===a))};
 const showAsk=()=>{markAct();$('stopAsk').classList.add('on');clearTimeout(askT);askT=setTimeout(hideAsk,180000)};
 const hideAsk=()=>{clearTimeout(askT);$('stopAsk').classList.remove('on')};
