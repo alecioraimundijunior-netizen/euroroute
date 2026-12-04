@@ -85,7 +85,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .workBox{position:absolute;left:12px;bottom:118px;z-index:5;background:var(--route);color:#fff;border-radius:12px;padding:6px 9px;display:none;flex-direction:column;align-items:center;min-width:70px;box-shadow:0 8px 20px -10px #000a;line-height:1.15}.workBox.on,.mapw.lyEdit .workBox{display:flex}.workBox b{font-size:20px;font-weight:800}.workBox small{font-size:12px;font-weight:700;opacity:.9}
 #sim{display:none!important}
 .welc{position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);z-index:6;background:var(--blue,#1d4ed8);color:#fff;font:700 22px/1.2 Figtree,sans-serif;padding:12px 22px;border-radius:14px;box-shadow:0 6px 20px #0004;pointer-events:none;opacity:0;white-space:nowrap}.welc.on{animation:welc 6s ease forwards}@keyframes welc{0%{opacity:0;transform:translate(-50%,-140%)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-140%)}}
-.mapw.tight .rb{padding-left:12px;padding-right:12px;font-size:15px}.mapw.tight #center{font-size:0}.mapw.tight #center::after{content:'⌖';font-size:24px}.mapw.narrow .vt{display:none}.mapw.narrow .voice{padding:0 9px}.mapw.narrow #sim{font-size:0}.mapw.narrow #sim::after{content:'Simular';font-size:16px}
+.mapw.tight .rb{padding-left:12px;padding-right:12px;font-size:15px}.mapw.tight #center{font-size:0}.mapw.tight #center::after{content:'⌖';font-size:24px}.mapw.narrow .vt{display:none}.mapw.narrow .voice{padding:0 9px}.mapw.narrow #clrRt{font-size:0}.mapw.narrow #clrRt::after{content:'Apagar';font-size:15px}.mapw.narrow #sim{font-size:0}.mapw.narrow #sim::after{content:'Simular';font-size:16px}
 .voice{display:flex;align-items:center;gap:9px;height:46px;padding:0 16px 0 6px;border-radius:23px;background:var(--ink);color:var(--panel);font:700 14px Figtree,sans-serif;border:0;cursor:pointer}
 .voice.on .mic{background:var(--red);animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.12)}}
 .voice.wake{outline:3px solid var(--route);outline-offset:3px}
@@ -230,6 +230,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="roadNm" id="roadNm"></div>
   <div class="dock">
    <button class="rb go" id="nrBtn">Nova rota</button>
+   <button class="rb stop" id="clrRt" hidden>Apagar rota</button>
    <button class="rb go" id="start" hidden>Iniciar</button>
    <button class="rb" id="sim" hidden>Simular viagem</button>
    <button class="rb park" id="parkBtn" title="Procurar parque">P</button>
@@ -1584,6 +1585,9 @@ $('start').onclick=()=>startNav(false);
 $('sim').onclick=()=>startNav(true);
 $('mSim').onclick=()=>{if(!rt){toast('Calcule primeiro uma rota');return}$('setDlg').close();if(!nav.on)startNav(true)};
 $('stop').onclick=()=>{delRoute(true);say('Navegação terminada.');toast('Navegação terminada')};
+/* botão vermelho "Apagar rota" ao lado de Iniciar: aparece e desaparece com o Iniciar */
+$('clrRt').onclick=()=>{delRoute(true);toast('Rota apagada')};
+{const sy=()=>{$('clrRt').hidden=$('start').hidden};new MutationObserver(sy).observe($('start'),{attributes:true,attributeFilter:['hidden']});sy()}
 /* botão "a minha localização": durante a viagem volta a seguir o camião; fora dela mostra onde estou */
 let locMk=null,lastGps=store.get('lastGps',null);
 const locate2=async(quiet)=>{
@@ -2057,7 +2061,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-05w',VER='v1.91';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-05x',VER='v1.92';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
