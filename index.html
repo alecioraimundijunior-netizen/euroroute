@@ -78,6 +78,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .lyBox .lyT{position:absolute;left:6px;top:-30px;background:var(--route);color:#fff;font:700 13px Figtree,sans-serif;padding:4px 8px;border-radius:8px;white-space:nowrap;display:flex;gap:6px;align-items:center}
 .lyBox .lyT button{width:26px;height:26px;border-radius:50%;border:0;background:#fff;color:var(--route);font:800 17px/1 Figtree,sans-serif;cursor:pointer;padding:0}
 .lhide{visibility:hidden!important}.side.lhide{display:none!important}.mapw.lyEdit #man.lyDemo,.mapw.lyEdit #jv.lyDemo{display:block!important}
+.noOvt{position:absolute;right:16px;top:16px;width:84px;height:84px;z-index:5;display:none;filter:drop-shadow(0 6px 12px #0006)}.noOvt.on,.mapw.lyEdit .noOvt{display:block}
 .welc{position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);z-index:6;background:var(--blue,#1d4ed8);color:#fff;font:700 22px/1.2 Figtree,sans-serif;padding:12px 22px;border-radius:14px;box-shadow:0 6px 20px #0004;pointer-events:none;opacity:0;white-space:nowrap}.welc.on{animation:welc 6s ease forwards}@keyframes welc{0%{opacity:0;transform:translate(-50%,-140%)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-140%)}}
 .mapw.tight .rb{padding-left:12px;padding-right:12px;font-size:15px}.mapw.tight #center{font-size:0}.mapw.tight #center::after{content:'⌖';font-size:24px}.mapw.narrow .vt{display:none}.mapw.narrow .voice{padding:0 9px}.mapw.narrow #sim{font-size:0}.mapw.narrow #sim::after{content:'Simular';font-size:16px}
 .voice{display:flex;align-items:center;gap:12px;height:62px;padding:0 22px 0 9px;border-radius:31px;background:var(--ink);color:var(--panel);font:700 19px Figtree,sans-serif;border:0;cursor:pointer}
@@ -185,6 +186,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="card then" id="then"></div>
   <div class="jv" id="jv" aria-live="polite"></div>
   <div class="alerts" id="alerts"></div>
+  <div class="noOvt" id="noOvt" title="Proibido ultrapassar para pesados"><svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#d71920" stroke-width="9"/><g transform="translate(14,34)"><rect x="0" y="4" width="26" height="20" rx="2" fill="#d71920"/><path d="M26 10h7l5 6v8h-12z" fill="#d71920"/><circle cx="7" cy="27" r="4" fill="#d71920"/><circle cx="31" cy="27" r="4" fill="#d71920"/></g><g transform="translate(55,40)"><path d="M2 12l5-8h16l5 8v9H2z" fill="#11151c"/><circle cx="8" cy="22" r="3.6" fill="#11151c"/><circle cx="22" cy="22" r="3.6" fill="#11151c"/></g></svg></div>
   <div class="speed">
    <div class="card spd" id="spdC"><b id="spd">–</b><span>km/h</span></div>
    <div><button class="card prof" id="profBtn" title="Mudar perfil do camião" hidden></button><div class="lim" id="lim">90</div></div>
@@ -598,8 +600,22 @@ const loadCams=async r=>{
   const out=[];(d.elements||[]).forEach(n=>{const p={lat:n.lat,lng:n.lon},L=locate(p);if(L.d>60)return;if(out.some(o=>Math.abs(o.along-L.along)<150))return;
    const ms=parseInt(n.tags?.maxspeed);out.push({along:L.along,pos:p,lim:isNaN(ms)?null:ms,id:'cam'+n.id,cc:ccAt(L.along)})});
   r.cams=out.sort((a,b)=>a.along-b.along);drawPois();panel(nav.along,true);
+  loadOvt(r,ask);
  }catch{}
 };
+/* proibição de ultrapassar para pesados (OpenStreetMap: overtaking:hgv=no ou overtaking=no, também só num sentido) */
+const loadOvt=async(r,ask)=>{try{const iv=[];
+ for(const c of chunks(600,100000)){if(r!==rt)return;const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
+  const d=await ask(`[out:json][timeout:25];(way(around:350,${pts})["overtaking:hgv"~"^no"];way(around:350,${pts})["overtaking"~"^no"];way(around:350,${pts})["overtaking:hgv:forward"="no"];way(around:350,${pts})["overtaking:hgv:backward"="no"];way(around:350,${pts})["overtaking:forward"="no"];way(around:350,${pts})["overtaking:backward"="no"];);out geom;`);
+  (d.elements||[]).forEach(w=>{const g=(w.geometry||[]).map(x=>locate({lat:x.lat,lng:x.lon}));const near=g.filter(L=>L.d<25);if(near.length<2)return;
+   const fwd=near[near.length-1].along>near[0].along,t=w.tags||{},no=k=>/^no/.test(t[k]||'');
+   const all=no('overtaking:hgv')||no('overtaking'),dir=fwd?(no('overtaking:hgv:forward')||no('overtaking:forward')):(no('overtaking:hgv:backward')||no('overtaking:backward'));
+   if(!all&&!dir)return;const a=Math.min(...near.map(L=>L.along)),b=Math.max(...near.map(L=>L.along));if(b-a>30)iv.push([a,b])})}
+ iv.sort((x,y)=>x[0]-y[0]);const m=[];iv.forEach(x=>{const l=m[m.length-1];if(l&&x[0]<=l[1]+150)l[1]=Math.max(l[1],x[1]);else m.push([...x])});r.ovt=m;ovtShow();
+}catch{}};
+const ovtShow=()=>{const el=$('noOvt');if(!el)return;const on=!!(rt?.ovt&&nav.on&&rt.ovt.some(([a,b])=>nav.along>=a-30&&nav.along<=b));
+ if(on!==ovtShow.on){ovtShow.on=on;el.classList.toggle('on',on);if(on&&!nav.warned.ovt){nav.warned.ovt=1;toast('Proibido ultrapassar para pesados')}if(!on)nav.warned.ovt=0}
+ const jv=$('jv');el.style.top=(jv.style.display==='block'?jv.offsetHeight+28:16)+'px'};
 /* o que a lei deixa mostrar, agora: exatos, zonas de perigo juntas, ou nada */
 const camItems=()=>{
  if(!rt)return[];const out=[];
@@ -818,6 +834,7 @@ const onPos=p=>{
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed);
+ ovtShow();
  if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);
   const nx=rt.acts[k+1];if(nx&&nx.off-a.off<1500){$('then').style.display='block';$('then').innerHTML=`<span>Depois</span> <b>${esc(km(nx.off-a.off))}</b> ${esc(short(nx.instruction))}`}else $('then').style.display='none';
   const s=nav.said[k]||(nav.said[k]={});const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
@@ -903,10 +920,10 @@ const stopCheck=async t0=>{const p=nav.pos;
  if(jam===false){showAsk();return}
  toast('Parado no trânsito');setTimeout(()=>{if(stillSince===t0&&!$('stopAsk').classList.contains('on'))showAsk()},540000)};
 /* ecrã personalizável: cada grupo pode ser arrastado, mudado de tamanho ou escondido; guardado no tablet (er.layout) */
-const LY=[{k:'man',nm:'Manobra e avisos',sel:['#man','#then','#alerts']},{k:'jv',nm:'Imagem das saídas',sel:['#jv']},{k:'speed',nm:'Velocidade e limite',sel:['.speed']},{k:'dock',nm:'Botões',sel:['.dock']},{k:'loc',nm:'Seta da localização',sel:['#locBtn']},{k:'side',nm:'Painel da direita',sel:['.side'],fixed:1}];
+const LY=[{k:'man',nm:'Manobra e avisos',sel:['#man','#then','#alerts']},{k:'jv',nm:'Imagem das saídas',sel:['#jv']},{k:'speed',nm:'Velocidade e limite',sel:['.speed']},{k:'dock',nm:'Botões',sel:['.dock']},{k:'loc',nm:'Seta da localização',sel:['#locBtn']},{k:'ovt',nm:'Proibido ultrapassar',sel:['#noOvt']},{k:'side',nm:'Painel da direita',sel:['.side'],fixed:1}];
 let lay=store.get('layout',{});
 const lyEls=g=>g.sel.map(q=>document.querySelector(q)).filter(Boolean);
-const lyApply=()=>{LY.forEach(g=>{const c=lay[g.k]||{};lyEls(g).forEach(el=>{el.classList.toggle('lhide',!!c.hide);if(g.fixed)return;el.style.translate=c.dx||c.dy?`${c.dx||0}px ${c.dy||0}px`:'';el.style.scale=c.s&&c.s!==1?String(c.s):'';el.style.transformOrigin=g.k==='dock'?'right bottom':g.k==='speed'?'left bottom':g.k==='loc'?'right bottom':'left top'})});
+const lyApply=()=>{LY.forEach(g=>{const c=lay[g.k]||{};lyEls(g).forEach(el=>{el.classList.toggle('lhide',!!c.hide);if(g.fixed)return;el.style.translate=c.dx||c.dy?`${c.dx||0}px ${c.dy||0}px`:'';el.style.scale=c.s&&c.s!==1?String(c.s):'';el.style.transformOrigin=g.k==='ovt'?'right top':g.k==='dock'?'right bottom':g.k==='speed'?'left bottom':g.k==='loc'?'right bottom':'left top'})});
  if(map)setTimeout(()=>{try{map.getViewPort().resize()}catch{}},50);if(omap)try{omap.resize()}catch{};lyBoxes()};
 const lyBoxes=()=>{const w=document.querySelector('.mapw');if(!w.classList.contains('lyEdit'))return;const wr=w.getBoundingClientRect();
  LY.forEach(g=>{if(g.fixed)return;const b=$('ly_'+g.k);if(!b)return;const rs=lyEls(g).map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);b.classList.toggle('off',!rs.length||!!lay[g.k]?.hide);if(!rs.length)return;
@@ -922,7 +939,7 @@ const lyOpen=()=>{$('setDlg').open&&$('setDlg').close();$('menuDlg').open&&$('me
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);const c=lay[g.k]=lay[g.k]||{},sx=e.clientX,sy=e.clientY,dx=c.dx||0,dy=c.dy||0;
    b.onpointermove=m=>{c.dx=Math.round(dx+m.clientX-sx);c.dy=Math.round(dy+m.clientY-sy);lyApply()};
    b.onpointerup=b.onpointercancel=()=>{b.onpointermove=b.onpointerup=null;lyClamp(g);lySave()}}});
- w.classList.add('lyEdit');lyChips();lyApply()};
+ w.classList.add('lyEdit');ovtShow();lyChips();lyApply()};
 const lyClamp=g=>{const wr=document.querySelector('.mapw').getBoundingClientRect(),c=lay[g.k];if(!c)return;lyEls(g).slice(0,1).forEach(el=>{const r=el.getBoundingClientRect();
  if(r.right<wr.left+40)c.dx+=wr.left+40-r.right;if(r.left>wr.right-40)c.dx-=r.left-(wr.right-40);if(r.bottom<wr.top+40)c.dy+=wr.top+40-r.bottom;if(r.top>wr.bottom-40)c.dy-=r.top-(wr.bottom-40)})};
 const lyClose=()=>{document.querySelector('.mapw').classList.remove('lyEdit');['man','jv'].forEach(i=>{$(i).classList.remove('lyDemo');if($(i).dataset.demo){delete $(i).dataset.demo;if(i==='jv')$(i).innerHTML='';else{$('manD').textContent='';$('manT').textContent=''}}});store.set('layout',lay);toast('Ecrã guardado')};
