@@ -1519,6 +1519,7 @@ const cmdFixed=async raw=>{
 const AI_SYS=`És o assistente de voz do EuroRoute, um GPS para camionistas na Europa. Falas português de Portugal, como um colega simpático e direto.
 As tuas respostas são lidas em voz alta a um motorista a conduzir: responde em 1 ou 2 frases curtas, sem listas, sem markdown, sem emojis, números escritos de forma fácil de ouvir.
 Usa as ferramentas para agir na app e para saber o estado da viagem; nunca inventes dados da rota, do tacógrafo ou do tempo: pergunta à ferramenta.
+Cada mensagem traz um contexto automático com a hora e a posição GPS atual: usa-o; sabes sempre onde o motorista está. Para "perto de mim" usa procurar_perto e ir_para_local_perto, mesmo sem rota.
 Se o pedido for ambíguo e for arriscado adivinhar (por exemplo, um destino que pode ser em vários países), pergunta numa frase.
 Para tempos de condução, segue o Regulamento (CE) 561/2006. Não dês conselhos para fugir às regras ou aos limites.`;
 const AI_TOOLS=[
@@ -1526,6 +1527,8 @@ const AI_TOOLS=[
  {name:'definir_destino',description:'Calcula a rota de camião para um destino (morada, cidade, empresa ou nome de uma rota guardada) e opcionalmente inicia a navegação.',input_schema:{type:'object',properties:{destino:{type:'string'},iniciar:{type:'boolean'}},required:['destino'],additionalProperties:false}},
  {name:'adicionar_paragem',description:'Acrescenta um ponto de passagem à rota atual.',input_schema:{type:'object',properties:{local:{type:'string'}},required:['local'],additionalProperties:false}},
  {name:'tirar_paragens',description:'Remove todos os pontos de passagem.',input_schema:{type:'object',properties:{},additionalProperties:false}},
+ {name:'procurar_perto',description:'Procura à volta da posição GPS atual (funciona sem rota): parques de camiões, postos, áreas de serviço, restaurantes, oficinas, supermercados, lavagens, ou um nome/texto livre (empresa, cliente). Devolve os mais próximos.',input_schema:{type:'object',properties:{categoria:{type:'string',enum:['parque','posto','area_servico','restaurante','oficina','supermercado','lavagem']},texto:{type:'string'}},additionalProperties:false}},
+ {name:'ir_para_local_perto',description:'Faz rota (e inicia a navegação) para um dos resultados da última procura perto (pelo nome) ou, sem procura, para o parque de camiões mais próximo.',input_schema:{type:'object',properties:{nome:{type:'string'},iniciar:{type:'boolean'}},additionalProperties:false}},
  {name:'procurar_parque',description:'Mostra os parques de camiões ao alcance do tempo de condução e devolve os melhores.',input_schema:{type:'object',properties:{},additionalProperties:false}},
  {name:'ir_para_parque',description:'Põe o melhor parque (ou o indicado pelo nome) como pausa na rota.',input_schema:{type:'object',properties:{nome:{type:'string'}},additionalProperties:false}},
  {name:'portagens',description:'Liga ou desliga evitar portagens e recalcula.',input_schema:{type:'object',properties:{evitar:{type:'boolean'}},required:['evitar'],additionalProperties:false}},
@@ -1538,9 +1541,18 @@ const AI_TOOLS=[
  {name:'rotas_guardadas',description:'Lista as rotas guardadas e as últimas viagens feitas.',input_schema:{type:'object',properties:{},additionalProperties:false}}
 ];
 const WMO={0:'céu limpo',1:'pouco nublado',2:'parcialmente nublado',3:'nublado',45:'nevoeiro',48:'nevoeiro com geada',51:'chuvisco fraco',53:'chuvisco',55:'chuvisco forte',56:'chuvisco gelado',57:'chuvisco gelado',61:'chuva fraca',63:'chuva',65:'chuva forte',66:'chuva gelada',67:'chuva gelada forte',71:'neve fraca',73:'neve',75:'neve forte',77:'grãos de neve',80:'aguaceiros fracos',81:'aguaceiros',82:'aguaceiros fortes',85:'aguaceiros de neve',86:'aguaceiros de neve fortes',95:'trovoada',96:'trovoada com granizo',99:'trovoada com granizo forte'};
+const aiPos=async()=>{let p=nav.pos||(lastGps&&Date.now()-(lastGps.t||0)<120000?lastGps:null);if(!p)p=await here().catch(()=>lastGps||null);return p};
+let aiPlace={t:0,p:null,txt:''},aiNear=[];
+const aiWhere=async()=>{const p=await aiPos();if(!p)return null;if(!aiPlace.p||hav(aiPlace.p,p)>800||Date.now()-aiPlace.t>300000){aiPlace={t:Date.now(),p,txt:await revgeo(p)||''}}return{p,txt:aiPlace.txt}};
+const NEAR={parque:'700-7900-0131,700-7900-0132',posto:'700-7600-0116',area_servico:'400-4300-0199',restaurante:'100-1000',oficina:'700-7850',supermercado:'600-6300-0066',lavagem:'700-7600-0322'};
+const nearFind=async(cat,q,p)=>{const u=q?`https://discover.search.hereapi.com/v1/discover?q=${encodeURIComponent(q)}&at=${p.lat},${p.lng}&limit=8&lang=pt-PT`:`https://browse.search.hereapi.com/v1/browse?at=${p.lat},${p.lng}&categories=${NEAR[cat]||NEAR.parque}&limit=8&lang=pt-PT`;
+ const d=await api(u);let out=(d.items||[]).map(x=>({nome:x.title,pos:x.position,distancia_m:Math.round(x.distance??hav(p,x.position)),morada:x.address?.label||''}));
+ if(cat==='parque'&&!q){const mine=[...favs.map(f=>({nome:f.nm+' (guardado)',pos:f.pos})),...myPois.filter(m=>m.cat==='park').map(m=>({nome:m.nm+' (meu ponto)',pos:{lat:m.lat,lng:m.lng}}))].map(x=>({...x,distancia_m:Math.round(hav(p,x.pos)),morada:''})).filter(x=>x.distancia_m<30000);out=[...mine,...out]}
+ return out.sort((a,b)=>a.distancia_m-b.distancia_m)};
 const aiRun=async(n,a)=>{a=a||{};const wait=()=>new Promise(r=>{const w=()=>nav.busy?setTimeout(w,300):r();setTimeout(w,300)});
  switch(n){
  case 'estado_viagem':{const o={hora:clock(new Date()),navegacao:nav.on?(nav.sim?'simulação':'ativa'):'parada',conducao_restante_ate_pausa:hm(driveLeft()),perfil_camiao:(()=>{const p=P();return`${p.w} t, ${p.h} m alto, ${p.l} m comprido`})(),portagens:noToll?'evitar':'permitidas'};
+  const w=await aiWhere();if(w){o.posicao={lat:+w.p.lat.toFixed(5),lng:+w.p.lng.toFixed(5)};o.local_atual=w.txt}else o.posicao='GPS indisponível';
   if(nav.pos)o.velocidade_kmh=Math.round((nav.pos.speed||0)*3.6);if(nav.on){o.estrada=spanAt(nav.i)?.road||'';o.pais=spanAt(nav.i)?.cc||''}
   if(rt&&dest){const rem=remTime(nav.along||0);Object.assign(o,{destino:dest.address.label,km_restantes:Math.round((rt.dist-(nav.along||0))/1000),tempo_restante:hm(rem),chegada:clock(new Date(Date.now()+rem*1000)),atraso_transito_min:Math.round((alerts.delay||0)/60),custo_portagens_eur:rt.toll||0,paragens:wps.map(w=>w.nm),
    avisos:rt.inc.filter(x=>x.along>(nav.along||0)).slice(0,3).map(x=>`${x.nm} a ${km(x.along-(nav.along||0))}`),
@@ -1550,8 +1562,10 @@ const aiRun=async(n,a)=>{a=a||{};const wait=()=>new Promise(r=>{const w=()=>nav.
  case 'definir_destino':{const q=String(a.destino||'').trim();if(!q)return{erro:'destino vazio'};await toDest(q,!!a.iniciar);await wait();return rt&&dest?{ok:true,destino:dest.address.label,km:Math.round(rt.dist/1000),duracao:hm(rt.dur)}:{erro:'não consegui calcular a rota'}}
  case 'adicionar_paragem':{const g=await geocode(a.local);addWp({pos:g.position,nm:g.address.label});await wait();return{ok:true,local:g.address.label,com_destino:!!dest}}
  case 'tirar_paragens':wps=[];renderWps();replan();return{ok:true};
- case 'procurar_parque':{if(!rt)return{erro:'sem rota'};openParks();return{parques:bestParks().slice(0,4).map(b=>({nome:b.nm,distancia:km(b.dist),chegada:clock(new Date(Date.now()+b.drive*1000)),dentro_do_tempo:b.ok}))}}
- case 'ir_para_parque':{if(!rt)return{erro:'sem rota'};const ps=bestParks();const b=a.nome?ps.find(x=>norm(x.nm).includes(norm(a.nome)))||ps[0]:ps[0];if(!b)return{erro:'sem parques'};
+ case 'procurar_perto':{const p=await aiPos();if(!p)return{erro:'GPS indisponível'};const l=await nearFind(a.categoria||'parque',a.texto,p);aiNear=l;return{perto_de:aiPlace.txt||'posição atual',resultados:l.slice(0,6).map(x=>({nome:x.nome,distancia:km(x.distancia_m),morada:x.morada}))}}
+ case 'ir_para_local_perto':{let l=aiNear;if(!l.length){const p=await aiPos();if(!p)return{erro:'GPS indisponível'};l=await nearFind('parque','',p)}const x=a.nome?l.find(y=>norm(y.nome).includes(norm(a.nome)))||l[0]:l[0];if(!x)return{erro:'nada encontrado'};$('from').value='A minha localização';pinFrom=null;await goPlace(x.pos,x.nome.replace(/ \((guardado|meu ponto)\)$/,''));await wait();if(rt&&a.iniciar!==false&&!nav.on)startNav(false);return rt?{ok:true,destino:x.nome,km:Math.round(rt.dist/1000),duracao:hm(rt.dur)}:{erro:'não consegui calcular a rota'}}
+ case 'procurar_parque':{if(!rt){const p=await aiPos();if(!p)return{erro:'GPS indisponível'};const l=await nearFind('parque','',p);aiNear=l;return{sem_rota:true,perto_de:aiPlace.txt,parques:l.slice(0,5).map(x=>({nome:x.nome,distancia:km(x.distancia_m)}))}}openParks();return{parques:bestParks().slice(0,4).map(b=>({nome:b.nm,distancia:km(b.dist),chegada:clock(new Date(Date.now()+b.drive*1000)),dentro_do_tempo:b.ok}))}}
+ case 'ir_para_parque':{if(!rt)return aiRun('ir_para_local_perto',{nome:a.nome});const ps=bestParks();const b=a.nome?ps.find(x=>norm(x.nm).includes(norm(a.nome)))||ps[0]:ps[0];if(!b)return{erro:'sem parques'};
   openParks();const row=[...document.querySelectorAll('#parkList .pk')].find(r=>r.querySelector('strong')?.textContent===b.nm),btn=row?.querySelector('[data-go]');if(btn){btn.click();await wait();return{ok:true,parque:b.nm}}addWp({pos:b.parkPos||b.pos,nm:b.nm});await wait();return{ok:true,parque:b.nm,como:'ponto de passagem'}}
  case 'portagens':await setToll(!!a.evitar);return{ok:true,evitar:!!a.evitar,custo_eur:rt?.toll||0};
  case 'ajustar_conducao':{let sec=a.conduzido_min!=null?a.conduzido_min*60:a.restante_min!=null?4.5*3600-a.restante_min*60:null;if(sec==null||sec<0||sec>4.5*3600+600)return{erro:'valor fora do intervalo (0 a 4 h 30 conduzidas)'};setDriven(sec);return{ok:true,conduzido:hm(sec),restante:hm(driveLeft())}}
@@ -1580,7 +1594,9 @@ const aiClean=v=>String(v||'').replace(/[\s"'“”‘’<>]/g,'').replace(/^(x-
 const aiCheck=async k=>{const r=await fetch('https://api.anthropic.com/v1/models?limit=1',{headers:{'x-api-key':k,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(aiErr(r.status,d));return true};
 if(aiKey&&aiClean(aiKey)!==aiKey){aiKey=aiClean(aiKey);store.set('aiKey',aiKey)}
 const aiAsk=async raw=>{if(Date.now()-aiLast>10*60000||aiHist.length>30)aiHist=[];aiLast=Date.now();showListen('EuroRoute','A pensar…');
- aiHist.push({role:'user',content:raw});
+ const w=await aiWhere().catch(()=>null);
+ const ctx=`[Contexto automático: ${new Date().toLocaleString('pt-PT',{weekday:'long',hour:'2-digit',minute:'2-digit'})}; ${w?`posição GPS ${w.p.lat.toFixed(5)}, ${w.p.lng.toFixed(5)}${w.txt?' ('+w.txt+')':''}`:'GPS indisponível'}; ${nav.on?'a navegar':'parado/sem navegação'}${nav.pos?.speed!=null?`, ${Math.round((nav.pos.speed||0)*3.6)} km/h`:''}${rt&&dest?`; destino ${dest.address.label}`:'; sem rota'}; condução restante ${hm(driveLeft())}]`;
+ aiHist.push({role:'user',content:[{type:'text',text:ctx},{type:'text',text:raw}]});
  for(let k=0;k<6;k++){
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);
   const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json','x-api-key':aiKey,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'},
@@ -1663,7 +1679,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04j';
+const BUILD='2026-12-04k';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
