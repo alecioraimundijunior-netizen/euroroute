@@ -166,7 +166,8 @@ body.small .toast{top:auto;bottom:84px}
 .empty{color:var(--mute);font-size:15px;padding:12px 4px}
 dialog.big{width:min(560px,94vw);max-height:90vh;padding:0;overflow:auto}dialog.big form{padding:0 0 10px}
 .dh{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:3px solid var(--org);position:sticky;top:0;background:var(--panel);z-index:1}.dh h2{flex:1;margin:0}
-.xa{position:sticky;top:0;float:right;margin:-10px -10px 0 10px;z-index:2;box-shadow:0 2px 8px #0002}.cbox{display:flex;flex-direction:column;gap:12px;padding:14px 20px 4px}.cbox label{font-weight:700;font-size:15px;margin-bottom:-6px}.crow{display:flex;gap:8px}.crow input{flex:1;min-width:0}.hemi{width:64px;flex:none;border:2px solid var(--route);background:var(--route);color:#fff;border-radius:12px;font:800 24px Figtree,sans-serif;cursor:pointer}.cbox input{font:700 24px Figtree,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}.cbox input:focus{border-color:var(--route);outline:0}.rng{display:flex;flex-direction:column;gap:4px;margin:10px 0}.rng span{font-weight:700}.rng input{width:100%;accent-color:var(--route)}.rng small{color:var(--mute);font-size:12px}.x{border:0;background:var(--line);color:var(--ink);width:40px;height:40px;border-radius:12px;font:700 18px Figtree,sans-serif;cursor:pointer}.x.back{font-size:28px;line-height:1}
+.xa{position:sticky;top:0;float:right;margin:-10px -10px 0 10px;z-index:2;box-shadow:0 2px 8px #0002}.cbox{display:flex;flex-direction:column;gap:12px;padding:14px 20px 4px}.cbox label{font-weight:700;font-size:15px;margin-bottom:-6px}.crow{display:flex;gap:8px}.crow input{flex:1;min-width:0}.hemi{width:64px;flex:none;border:2px solid var(--route);background:var(--route);color:#fff;border-radius:12px;font:800 24px Figtree,sans-serif;cursor:pointer}.cbox input{font:700 24px Figtree,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}.cbox input:focus{border-color:var(--route);outline:0}.sbox{border:1px solid var(--line);border-radius:16px;padding:4px 14px 12px;margin:12px 0;background:var(--panel);box-shadow:0 4px 14px -8px #0003}.sbox .sh{margin-top:10px}.sbox .menu{margin:6px 0}.sbox .chk{background:transparent}
+.rng{display:flex;flex-direction:column;gap:4px;margin:10px 0}.rng span{font-weight:700}.rng input{width:100%;accent-color:var(--route)}.rng small{color:var(--mute);font-size:12px}.x{border:0;background:var(--line);color:var(--ink);width:40px;height:40px;border-radius:12px;font:700 18px Figtree,sans-serif;cursor:pointer}.x.back{font-size:28px;line-height:1}
 .mlist{display:grid}.mi{display:flex;align-items:center;gap:16px;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:14px 20px;text-align:left;cursor:pointer;font:600 19px Figtree,sans-serif}
 .mi:hover,.mi:focus-visible{background:var(--soft)}.mic{width:44px;height:44px;border-radius:12px;background:var(--line);display:grid;place-items:center;color:var(--route);flex:none}.mi.danger .mic{color:var(--red)}
 .ml small{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-top:2px}.msep{height:8px;background:var(--line)}
@@ -270,61 +271,67 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
 
 <dialog id="setDlg"><form method="dialog" id="setForm">
  <h2>Configurações</h2>
- <h3 class="sh">Rota</h3>
+ <div class="sbox"><h3 class="sh">Rota</h3>
  <label class="chk"><input type="checkbox" id="sToll"><span><b>Evitar portagens</b><br>A rota foge das autoestradas pagas sempre que houver alternativa.</span></label>
  <label class="chk"><input type="checkbox" id="sTollShow"><span><b>Mostrar valor das portagens</b><br>No painel da direita, debaixo da hora de chegada.</span></label>
  <label class="chk"><input type="checkbox" id="sFerry"><span><b>Evitar ferries</b></span></label>
  <label class="chk"><input type="checkbox" id="sTunnel"><span><b>Evitar túneis</b><br>Útil com carga perigosa (ADR).</span></label>
- <h3 class="sh">Camião</h3>
+ </div>
+ <div class="sbox"><h3 class="sh">Camião</h3>
  <p id="sProf"></p>
  <div class="row"><button class="btn sm" type="button" data-v="prof">Editar camião</button></div>
- <h3 class="sh">Os meus pontos</h3>
- <p id="sPois"></p>
- <label class="chk"><input type="checkbox" id="sPoisShow"><span><b>Mostrar no mapa</b></span></label>
- <div class="row"><button class="btn sm" type="button" id="poiImpBtn">Importar lista (PDF, CSV, GPX, KML)</button><input class="file" type="file" id="poiFile" accept=".pdf,.csv,.txt,.gpx,.kml,application/pdf,text/csv,application/gpx+xml"><button class="btn ghost sm" type="button" id="poiClear">Apagar todos</button></div>
- <div class="msg" id="poiMsg"></div>
- <h3 class="sh">Mapas sem rede</h3>
- <p id="omSum">Mapas de países guardados no tablet. Quando não há rede, o GPS mostra estes mapas.</p>
- <div id="omList"></div>
- <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="omImpBtn">Importar mapa (.pmtiles)</button><input class="file" type="file" id="omFile" accept=".pmtiles,application/octet-stream"></div>
- <div class="bar2" id="omBar" hidden><i id="omBarI"></i></div><div class="msg" id="omMsg"></div>
- <label class="chk"><input type="checkbox" id="sOmForce"><span><b>Usar o mapa do tablet sempre que houver mapa da zona</b><br>Com ou sem rede. A rota, o trânsito, os acidentes e as estradas cortadas continuam a vir da internet por cima. Onde não houver mapa guardado usa o mapa HERE.</span></label>
- <h3 class="sh">Aplicação</h3>
- <h3 class="sh">Ecrã</h3>
- <p class="hint" style="margin:0 0 8px">Escolha o que aparece no mapa, mude o tamanho e arraste cada caixa para onde quiser.</p>
- <div class="row" style="margin-bottom:6px"><button class="btn sm" type="button" id="lyEdit">Personalizar ecrã</button><button class="btn ghost sm" type="button" id="lyReset">Repor ecrã original</button></div>
- <h3 class="sh">Assistente de IA</h3>
- <p class="hint" style="margin:0 0 8px">Com uma chave da Anthropic (Claude), o “Ei GPS” percebe conversa livre: pedir destinos, acertar o tacógrafo, perguntar o tempo… A chave fica só neste tablet. Sem chave ou sem rede, usa as frases fixas.</p>
- <div class="inrow" style="margin-bottom:6px"><input id="aiKeyIn" type="password" placeholder="Chave da Anthropic (sk-ant-…)" autocomplete="off"><button type="button" class="btn sm" id="aiKeySave">Guardar</button></div>
- <div class="seg" id="aiSeg" style="margin-bottom:6px"><button type="button" data-m="claude-haiku-5-5">Rápido e barato</button><button type="button" data-m="claude-opus-5-5">Mais inteligente</button></div>
- <p class="hint" id="aiMsg" style="margin:0 0 6px"></p>
- <div class="row" style="margin-bottom:6px"><button type="button" class="btn ghost sm" id="aiTest">Experimentar</button><button type="button" class="btn ghost sm" id="aiDel">Apagar chave</button></div>
- <h3 class="sh">Voz</h3>
- <div class="seg" id="vSeg"><button type="button" data-g="f">Feminina (suave)</button><button type="button" data-g="m">Masculina</button></div>
- <div id="vList"></div>
- <label class="rng"><span>Tom da voz <b id="vPitL"></b></span><input type="range" id="vPit" min="0.6" max="1.4" step="0.05"><small>mais grave ← → mais fina</small></label>
- <label class="rng"><span>Velocidade <b id="vRatL"></b></span><input type="range" id="vRat" min="0.7" max="1.3" step="0.05"><small>mais lenta ← → mais rápida</small></label>
- <div class="row" style="margin-top:6px"><button class="btn ghost sm" type="button" id="vTest">Ouvir exemplo</button></div>
- <p class="hint" style="margin:4px 0 8px">Só aparecem as vozes em português que o tablet tem. Para ter mais vozes: Definições do Android → Gestão geral → Texto para voz → Google → Instalar dados de voz → Português, e escolha outra voz lá.</p>
- <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
- <h3 class="sh">Estilo do mapa</h3>
+ </div>
+ <div class="sbox"><h3 class="sh">Mapa</h3>
  <p class="hint" style="margin:0 0 6px">Mapa online (HERE). Toque para experimentar; muda logo.</p>
  <div class="chips" id="mapSty" style="padding:0 0 8px"><button type="button" data-s="logistics">Camionista</button><button type="button" data-s="vector">Normal</button><button type="button" data-s="lite">Simples</button><button type="button" data-s="explore">Detalhado</button><button type="button" data-s="topo">Relevo</button></div>
  <p class="hint" style="margin:0 0 6px">Mapa do tablet (sem rede):</p>
  <div class="chips" id="omSty" style="padding:0 0 8px"><button type="button" data-f="light">Claro</button><button type="button" data-f="white">Branco</button><button type="button" data-f="grayscale">Cinzento</button></div>
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
  <label class="chk"><input type="checkbox" id="sAmb"><span><b>Postos e parques grandes no mapa</b><br>Mesmo sem rota: parques de camiões, áreas de serviço e postos de pesados. Os pequenos não aparecem.</span></label>
+ <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
+ <label class="chk"><input type="checkbox" id="s3d"><span><b>Edifícios em 3D</b><br>Deixa o mapa mais pesado. Desligado, o mapa fica mais fluido.</span></label>
+ <div class="menu"><button class="btn ghost" type="button" data-v="night" id="mNight">Modo noite</button><button class="btn ghost" type="button" data-v="blue" id="mBlue">Camada azul de pesados: sim</button></div>
+ </div>
+ <div class="sbox"><h3 class="sh">Mapas sem rede</h3>
+ <p id="omSum">Mapas de países guardados no tablet. Quando não há rede, o GPS mostra estes mapas.</p>
+ <div id="omList"></div>
+ <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="omImpBtn">Importar mapa (.pmtiles)</button><input class="file" type="file" id="omFile" accept=".pmtiles,application/octet-stream"></div>
+ <div class="bar2" id="omBar" hidden><i id="omBarI"></i></div><div class="msg" id="omMsg"></div>
+ <label class="chk"><input type="checkbox" id="sOmForce"><span><b>Usar o mapa do tablet sempre que houver mapa da zona</b><br>Com ou sem rede. A rota, o trânsito, os acidentes e as estradas cortadas continuam a vir da internet por cima. Onde não houver mapa guardado usa o mapa HERE.</span></label>
+ </div>
+ <div class="sbox"><h3 class="sh">Os meus pontos</h3>
+ <p id="sPois"></p>
+ <label class="chk"><input type="checkbox" id="sPoisShow"><span><b>Mostrar no mapa</b></span></label>
+ <div class="row"><button class="btn sm" type="button" id="poiImpBtn">Importar lista (PDF, CSV, GPX, KML)</button><input class="file" type="file" id="poiFile" accept=".pdf,.csv,.txt,.gpx,.kml,application/pdf,text/csv,application/gpx+xml"><button class="btn ghost sm" type="button" id="poiClear">Apagar todos</button></div>
+ <div class="msg" id="poiMsg"></div>
+ </div>
+ <div class="sbox"><h3 class="sh">Avisos e sons</h3>
  <label class="chk"><input type="checkbox" id="sLimChg"><span><b>Som quando o limite muda</b><br>Duas notas suaves e o sinal do limite pisca.</span></label>
  <label class="chk"><input type="checkbox" id="sOver"><span><b>Aviso de excesso de velocidade</b><br>Uma vez só, com calma: “O limite aqui é …”. Não repete até baixar a velocidade ou o limite mudar.</span></label>
  <label class="chk"><input type="checkbox" id="sBeep"><span><b>Apito no radar</b><br>Pi-pi-pi ao passar num radar fixo (mais rápido se for acima do limite). Não apita onde a lei não deixa.</span></label>
- <label class="chk"><input type="checkbox" id="s3d"><span><b>Edifícios em 3D</b><br>Deixa o mapa mais pesado. Desligado, o mapa fica mais fluido.</span></label>
- <div class="menu">
-  <button class="btn ghost" type="button" data-v="voice" id="mVoice">Voz: sim</button>
-  <button class="btn ghost" type="button" data-v="night" id="mNight">Modo noite</button>
-  <button class="btn ghost" type="button" data-v="blue" id="mBlue">Camada azul de pesados: sim</button>
-  <button class="btn ghost" type="button" data-v="wake" id="mWake">Escuta “Ei GPS”: não</button>
-  <button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button>
-  <button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button>
+ </div>
+ <div class="sbox"><h3 class="sh">Voz</h3>
+ <div class="menu"><button class="btn ghost" type="button" data-v="voice" id="mVoice">Voz: sim</button><button class="btn ghost" type="button" data-v="wake" id="mWake">Escuta “Ei GPS”: não</button></div>
+ <div class="seg" id="vSeg"><button type="button" data-g="f">Feminina (suave)</button><button type="button" data-g="m">Masculina</button></div>
+ <div id="vList"></div>
+ <label class="rng"><span>Tom da voz <b id="vPitL"></b></span><input type="range" id="vPit" min="0.6" max="1.4" step="0.05"><small>mais grave ← → mais fina</small></label>
+ <label class="rng"><span>Velocidade <b id="vRatL"></b></span><input type="range" id="vRat" min="0.7" max="1.3" step="0.05"><small>mais lenta ← → mais rápida</small></label>
+ <div class="row" style="margin-top:6px"><button class="btn ghost sm" type="button" id="vTest">Ouvir exemplo</button></div>
+ <p class="hint" style="margin:4px 0 8px">Só aparecem as vozes em português que o tablet tem. Para ter mais vozes: Definições do Android → Gestão geral → Texto para voz → Google → Instalar dados de voz → Português, e escolha outra voz lá.</p>
+ </div>
+ <div class="sbox"><h3 class="sh">Assistente de IA</h3>
+ <p class="hint" style="margin:0 0 8px">Com uma chave da Anthropic (Claude), o “Ei GPS” percebe conversa livre: pedir destinos, acertar o tacógrafo, perguntar o tempo… A chave fica só neste tablet. Sem chave ou sem rede, usa as frases fixas.</p>
+ <div class="inrow" style="margin-bottom:6px"><input id="aiKeyIn" type="password" placeholder="Chave da Anthropic (sk-ant-…)" autocomplete="off"><button type="button" class="btn sm" id="aiKeySave">Guardar</button></div>
+ <div class="seg" id="aiSeg" style="margin-bottom:6px"><button type="button" data-m="claude-haiku-5-5">Rápido e barato</button><button type="button" data-m="claude-opus-5-5">Mais inteligente</button></div>
+ <p class="hint" id="aiMsg" style="margin:0 0 6px"></p>
+ <div class="row" style="margin-bottom:6px"><button type="button" class="btn ghost sm" id="aiTest">Experimentar</button><button type="button" class="btn ghost sm" id="aiDel">Apagar chave</button></div>
+ </div>
+ <div class="sbox"><h3 class="sh">Ecrã</h3>
+ <p class="hint" style="margin:0 0 8px">Escolha o que aparece no mapa, mude o tamanho e arraste cada caixa para onde quiser.</p>
+ <div class="row" style="margin-bottom:6px"><button class="btn sm" type="button" id="lyEdit">Personalizar ecrã</button><button class="btn ghost sm" type="button" id="lyReset">Repor ecrã original</button></div>
+ </div>
+ <div class="sbox"><h3 class="sh">Outros</h3>
+ <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button></div>
  </div>
  <div class="row"><button class="btn" value="">Fechar</button></div>
 </form></dialog>
@@ -2015,7 +2022,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-05q',VER='v1.85';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-05r',VER='v1.86';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
