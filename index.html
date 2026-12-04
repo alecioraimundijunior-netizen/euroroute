@@ -237,6 +237,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="bar2" id="omBar" hidden><i id="omBarI"></i></div><div class="msg" id="omMsg"></div>
  <label class="chk"><input type="checkbox" id="sOmForce"><span><b>Usar sempre o mapa sem rede</b><br>Para experimentar com rede.</span></label>
  <h3 class="sh">Aplicação</h3>
+ <label class="chk"><input type="checkbox" id="s3d"><span><b>Edifícios em 3D</b><br>Deixa o mapa mais pesado. Desligado, o mapa fica mais fluido.</span></label>
  <div class="menu">
   <button class="btn ghost" type="button" data-v="voice" id="mVoice">Voz: sim</button>
   <button class="btn ghost" type="button" data-v="night" id="mNight">Modo noite</button>
@@ -434,7 +435,7 @@ const start=()=>{
  map=new H.Map($('map'),layers.vector.normal.map,{center:{lat:39.6,lng:-8.4},zoom:7,pixelRatio:Math.min(window.devicePixelRatio||1,1.5),padding:{top:60,left:440,bottom:160,right:60}});
  new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
  const ui=H.ui.UI.createDefault(map,layers,'pt-PT');ui.getControl('mapsettings')?.setAlignment('top-right');
- if(layers.vector.normal.truck)map.addLayer(layers.vector.normal.truck);
+ if(layers.vector.normal.truck)map.addLayer(layers.vector.normal.truck);apply3d();
  map.addLayer(layers.vector.traffic.map);
  blueGrp=new H.map.Group({zIndex:1});map.addObject(blueGrp);
  map.addEventListener('mapviewchangeend',()=>{clearTimeout(blueT);blueT=setTimeout(loadBlue,700);mineVis()});
@@ -447,6 +448,10 @@ const start=()=>{
  map.addObject(truckM);
 };
 /* mapa de noite: estilo "logistics.night" da HERE (Raster Tile API v3) */
+/* edifícios 3D: desligados por defeito (deixam o mapa pesado no tablet); opção nas Configurações */
+let b3d=store.get('b3d',false),b3dCfg=null;
+const apply3d=()=>{try{const st=layers.vector.normal.map.getProvider().getStyle();const go=()=>{try{if(!b3dCfg)b3dCfg=st.getProperty('layers.buildings.extrude');if(b3d){if(b3dCfg)st.setProperty('layers.buildings.extrude',b3dCfg)}else st.removeProperty('layers.buildings.extrude')}catch{}};
+ if(st.getState()===H.map.Style.State.READY)go();else st.addEventListener('change',function f(){if(st.getState()===H.map.Style.State.READY){st.removeEventListener('change',f);go()}})}catch{}};
 let nightL=null;const nightLayer=()=>nightL||(nightL=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:2,max:20,tileSize:256,getURL:(x,y,z)=>`https://maps.hereapi.com/v3/base/mc/${z}/${x}/${y}/png8?style=logistics.night&size=256&lang=pt&apiKey=${encodeURIComponent(key)}`})));
 const setNight=()=>{night=!night;document.body.classList.toggle('night',night);$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';if(map)map.setBaseLayer(night?nightLayer():layers.vector.normal.map);if(omap)omap.setStyle(omStyle())};
 $('night').onclick=setNight;
@@ -538,7 +543,7 @@ const drawRoute=()=>{
  wps.forEach((w,k)=>routeGrp.addObject(new H.map.Marker(w.pos,{icon:dot(k+1,'#0891b2',32)})));
  routeGrp.addObject(new H.map.Marker(dest.position,{icon:dot('B','#11151c')}));
  map.addObject(routeGrp);omRoute();
- if(!nav.on)map.getViewModel().setLookAtData({bounds:routeGrp.getBoundingBox(),tilt:0,heading:0});
+ if(!nav.on)map.getViewModel().setLookAtData({bounds:routeGrp.getBoundingBox(),tilt:0,heading:180});
 };
 /* radares (OpenStreetMap) e a lei de cada país sobre avisos de radar
    exact = pode avisar o local exato; zone = só "zona de perigo" sem local exato; drive = proibido durante a condução; off = proibido */
@@ -645,6 +650,7 @@ const omImport=async file=>{if(!navigator.storage?.getDirectory){$('omMsg').text
 $('omImpBtn').onclick=()=>$('omFile').click();$('omFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)omImport(f)};
 $('omList').onclick=async e=>{const n=e.target.dataset.omdel;if(!n)return;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tocar outra vez';return}
  try{await (await omDir()).removeEntry(n)}catch{}omReady=null;if(omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}omRender();omUpdate()};
+$('s3d').onchange=e=>{b3d=e.target.checked;store.set('b3d',b3d);apply3d();toast(b3d?'Edifícios em 3D ligados':'Edifícios em 3D desligados')};
 $('sOmForce').onchange=e=>{omForce=e.target.checked;store.set('omForce',omForce);omUpdate()};
 addEventListener('offline',omUpdate);addEventListener('online',omUpdate);
 
@@ -809,7 +815,7 @@ const camStep=t=>{cam.raf=0;if(!nav.on||!cam.tgt)return;
  const k=Math.min(1,(t-cam.t0)/cam.dur),f=cam.from,g=cam.tgt;
  const c=cam.cur={lat:f.lat+(g.lat-f.lat)*k,lng:f.lng+(g.lng-f.lng)*k,h:lerpH(f.h,g.h,Math.min(1,k*1.6))};
  truckM.setGeometry(c);
- if(follow)map.getViewModel().setLookAtData({position:c,zoom:17,tilt:55,heading:c.h},false);
+ if(follow)map.getViewModel().setLookAtData({position:c,zoom:17,tilt:45,heading:(c.h+180)%360},false);
  omFollow(c,c.h);
  if(k<1)cam.raf=requestAnimationFrame(camStep)};
 /* camada azul: rede principal usada pelos pesados (autoestradas e vias principais, classes 1 e 2 da HERE)
@@ -1065,7 +1071,7 @@ const stopNav=()=>{
  try{nav.lock?.release()}catch{}
  $('stop').hidden=$('center').hidden=true;$('start').hidden=$('sim').hidden=false;$('then').style.display='none';
  truckM.setVisibility(false);map.getViewPort().setPadding(60,60,160,440);
- if(routeGrp)map.getViewModel().setLookAtData({bounds:routeGrp.getBoundingBox(),tilt:0,heading:0});
+ if(routeGrp)map.getViewModel().setLookAtData({bounds:routeGrp.getBoundingBox(),tilt:0,heading:180});
 };
 $('start').onclick=()=>startNav(false);
 $('sim').onclick=()=>startNav(true);
@@ -1077,7 +1083,7 @@ const locate2=async(quiet)=>{
  $('locBtn').classList.add('on');
  try{const p=await here();lastGps=p;
   if(!locMk){locMk=new H.map.Marker(p,{icon:new H.map.Icon('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#2563ff" opacity=".18"/><circle cx="22" cy="22" r="10" fill="#fff"/><circle cx="22" cy="22" r="7" fill="#2563ff"/></svg>',{anchor:{x:22,y:22}}),zIndex:11});map.addObject(locMk)}else locMk.setGeometry(p);
-  map.getViewModel().setLookAtData({position:p,zoom:15,tilt:0,heading:0});
+  map.getViewModel().setLookAtData({position:p,zoom:15,tilt:0,heading:180});
   if(omOn&&omap)omap.jumpTo({center:[p.lng,p.lat],zoom:14,bearing:0,pitch:0});
  }catch(e){if(quiet!==true)toast(e.message)}finally{setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
 $('locBtn').onclick=()=>locate2();
@@ -1334,7 +1340,7 @@ $('voice').onclick=listenOnce;
 /* menu */
 const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showVoice();
 $('menuBtn').onclick=()=>$('menuDlg').showModal();
-const openSet=()=>{omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
+const openSet=()=>{$('s3d').checked=b3d;omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
 $('setBtn').onclick=openSet;
 $('sToll').onchange=e=>setToll(e.target.checked);
 const setAv=(k,v)=>{avoidX[k]=v;store.set('avoidX',avoidX);toast((v?'A evitar ':'A permitir ')+(k==='ferry'?'ferries':'túneis'));replan()};
