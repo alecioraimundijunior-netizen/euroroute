@@ -73,6 +73,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .actRow{display:flex;gap:10px}.actRow button{flex:1;min-height:64px;border:3px solid transparent;border-radius:16px;color:#fff;font:800 18px Figtree,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px}.actRow button small{font-size:13px;font-weight:600;opacity:.9}.actRow button.sel{border-color:var(--ink);box-shadow:0 0 0 3px var(--panel) inset}
 .stopAsk{position:absolute;left:50%;bottom:116px;transform:translateX(-50%);z-index:6;width:min(520px,92%);padding:14px 16px;display:none;flex-direction:column;gap:10px}.stopAsk.on{display:flex}.stopAsk b{font-size:18px}.sa-hint{font-size:13px;color:var(--mute)}
 .lyBar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(560px,92%);padding:12px 14px;display:none;flex-direction:column;gap:8px}.mapw.lyEdit .lyBar{display:flex}
+.hm{display:flex;align-items:center;gap:8px;font-weight:700;margin-top:6px}.hm input{width:78px;font:800 24px Figtree,sans-serif;text-align:center;padding:8px;border-radius:12px;border:2px solid var(--line);background:var(--soft);color:var(--ink)}
 .lySide{display:flex;align-items:center;gap:8px;font:700 13px Figtree,sans-serif}.lySide button{width:30px;height:30px;border-radius:50%;border:2px solid var(--route);background:transparent;color:var(--route);font:800 17px/1 Figtree,sans-serif;cursor:pointer;padding:0}.lySide b{min-width:48px;text-align:center}
 .lyChips{display:flex;flex-wrap:wrap;gap:6px}.lyChips button{flex:none;border-radius:16px;padding:6px 12px;border:2px solid var(--route);font:700 13px Figtree,sans-serif;background:var(--route);color:#fff;cursor:pointer}.lyChips button.off{background:transparent;color:var(--mute);border-color:var(--line);text-decoration:line-through}
 .lyBox{position:absolute;z-index:8;border:3px dashed var(--route);border-radius:14px;background:#2563ff22;touch-action:none;cursor:move;display:none}.mapw.lyEdit .lyBox{display:block}.lyBox.off{display:none!important}
@@ -286,6 +287,16 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="row"><button class="btn" value="">Fechar</button></div>
 </form></dialog>
 
+<dialog id="drvDlg"><form method="dialog" id="drvForm">
+ <h2 id="drvT">Ajustar condução</h2>
+ <p class="hint" id="drvH" style="margin:0 0 10px">Acerte com o que o tacógrafo do camião mostra.</p>
+ <label style="font-weight:700">Condução restante até à pausa de 45 min</label>
+ <div class="hm"><input type="number" id="drvRh" min="0" max="4" inputmode="numeric"> h <input type="number" id="drvRm" min="0" max="59" inputmode="numeric"> min</div>
+ <div class="chips" id="drvQuick" style="margin:6px 0 12px"><button type="button" data-r="270">4 h 30 (descansado)</button><button type="button" data-r="180">3 h</button><button type="button" data-r="120">2 h</button><button type="button" data-r="60">1 h</button></div>
+ <label style="font-weight:700">Condução de hoje (opcional)</label>
+ <div class="hm"><input type="number" id="drvDh" min="0" max="10" inputmode="numeric"> h <input type="number" id="drvDm" min="0" max="59" inputmode="numeric"> min</div>
+ <div class="row" style="margin-top:14px"><button class="btn" value="ok" id="drvOk">Guardar</button><button class="btn ghost" value="">Cancelar</button></div>
+</form></dialog>
 <dialog id="rtAsk"><form method="dialog"><h2>Rota guardada</h2><p id="rtAskT"></p><div class="row"><button class="btn" value="yes">Usar a rota guardada</button><button class="btn ghost" value="no">Não, rota normal</button></div></form></dialog>
 <dialog id="nrDlg" class="big"><form method="dialog">
  <div class="dh"><h2>Nova rota para…</h2><button class="x" value="" aria-label="Fechar">✕</button></div>
@@ -359,6 +370,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="leg"><span><b class="a-drive"></b>Condução</span><span><b class="a-work"></b>Trabalho</span><span><b class="a-avail"></b>Disponibilidade</span><span><b class="a-rest"></b>Pausa/descanso</span></div>
  <p id="tSrc" style="margin-top:10px"></p>
  <div style="font-weight:700;margin:6px 0">Agora estou em</div>
+ <button type="button" class="btn" id="tAdj" style="width:100%;margin-bottom:10px;min-height:52px;font-size:17px">⏱ Ajustar condução restante</button>
  <div class="actRow" id="tAct" style="margin-bottom:12px"><button type="button" data-a="rest" class="a-rest">Pausa</button><button type="button" data-a="work" class="a-work">Trabalho<small>martelos</small></button><button type="button" data-a="avail" class="a-avail">Disponibilidade</button></div>
  <div class="row" style="margin-bottom:10px">
   <button class="btn sm" type="button" id="tFileBtn">Carregar cartão (.ddd)</button><input class="file" type="file" id="tFile" accept=".ddd,.DDD,.c1b,.C1B,.tgd,.TGD,.esm,.ESM,application/octet-stream">
@@ -1032,6 +1044,10 @@ $('lyGrip').onpointerdown=e=>{const g=$('lyGrip'),b=$('lyBar');g.setPointerCaptu
  g.onpointermove=m=>{b._x=m.clientX-sx;b._y=m.clientY-sy;b.style.translate=`${b._x}px ${b._y}px`};g.onpointerup=g.onpointercancel=()=>{g.onpointermove=g.onpointerup=null}};
 const lySide=d=>{const c=lay.side=lay.side||{};c.w=Math.max(200,Math.min(420,(c.w||280)+d));lySave()};$('lySideM').onclick=()=>lySide(-20);$('lySideP').onclick=()=>lySide(20);
 $('arrPark').onclick=()=>parkNear();$('arrNo').onclick=()=>$('arrAsk').classList.remove('on');
+$('tAdj').onclick=()=>{$('tachoDlg').close();openDrv(false)};
+$('drvQuick').onclick=e=>{const r=+e.target.dataset.r;if(!r)return;$('drvRh').value=Math.floor(r/60);$('drvRm').value=r%60};
+$('drvDlg').addEventListener('close',()=>{if($('drvDlg').returnValue!=='ok')return;const rem=(+$('drvRh').value||0)*3600+(+$('drvRm').value||0)*60;
+ const dh=$('drvDh').value,dm=$('drvDm').value,day=dh===''&&dm===''?null:(+dh||0)*3600+(+dm||0)*60;setDriven(Math.max(0,Math.min(4.5*3600,4.5*3600-rem)),day);$('drvDlg').returnValue='';toast(`Condução restante: ${hm(driveLeft())}`)});
 $('lyEdit').onclick=lyOpen;$('lyReset').onclick=lyReset;$('lyBarReset').onclick=lyReset;$('lyDone').onclick=lyClose;
 $('lyChips').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const c=lay[b.dataset.k]=lay[b.dataset.k]||{};c.hide=!c.hide;lyChips();lySave()};
 addEventListener('resize',()=>{LY.forEach(lyClamp);lyApply()});setTimeout(lyApply,0);
@@ -1051,7 +1067,11 @@ const segs=(from=0)=>{const now=Date.now(),out=[];for(let i=0;i<tlog.length;i++)
 /* ajuste manual do tempo de condução (por voz ou IA): a partir desse momento soma só a condução nova; uma pausa válida volta a zerar */
 let drvSet=store.get('drvSet',null);
 const tachoMini=()=>{const tl=driveLeft();$('left').textContent=hm(tl);$('barI').style.width=Math.min(100,(4.5*3600-tl)/(4.5*3600)*100)+'%';$('tachoP').textContent=`${hm(driven)} de 4 h 30 conduzidas.`};
-const setDriven=sec=>{drvSet={at:Date.now(),since:Math.max(0,Math.round(sec))};store.set('drvSet',drvSet);driven=drvSet.since;if(rt)panel(nav.along,true);else tachoMini()};
+const openDrv=(start)=>{const tl=driveLeft(),T=tacho();$('drvT').textContent=start?'Antes de arrancar':'Ajustar condução';
+ $('drvH').textContent=start?'A app não sabe o que conduziu desde a última viagem. Quanto tempo de condução lhe resta até à pausa? (veja no tacógrafo do camião)':'Acerte com o que o tacógrafo do camião mostra.';
+ $('drvRh').value=Math.floor(tl/3600);$('drvRm').value=Math.floor(tl%3600/60);$('drvDh').value='';$('drvDm').value='';$('drvDh').placeholder=Math.floor(T.day/3600);$('drvDm').placeholder=Math.floor(T.day%3600/60);
+ $('drvOk').textContent=start?'Está certo':'Guardar';if(!$('drvDlg').open)$('drvDlg').showModal()};
+const setDriven=(sec,day)=>{drvSet={at:Date.now(),since:Math.max(0,Math.round(sec)),...(day!=null?{day:Math.max(0,Math.round(day))}:{})};store.set('drvSet',drvSet);driven=drvSet.since;if(rt)panel(nav.along,true);else tachoMini()};
 const tacho=()=>{
  const now=Date.now(),all=segs();
  let since=0,p15=false,day=0,lastRestEnd=null;
@@ -1062,7 +1082,7 @@ const tacho=()=>{
  const sum=(a,b)=>segs(a).filter(g=>g.a==='drive'&&g.s<b).reduce((t,g)=>t+(Math.min(g.e,b)-g.s)/1000,0);
  const week=sum(+mon,now),prev=sum(+mon-7*864e5,+mon);
  const restDue=lastRestEnd?lastRestEnd+24*3600e3-11*3600e3:null;
- if(drvSet&&now-drvSet.at<16*3600e3){let s2=drvSet.since,q15=false;segs(drvSet.at).forEach(g=>{const d=(g.e-g.s)/1000;if(g.a==='drive')s2+=d;else if(g.a==='rest'){if(d>=2700||(d>=1800&&q15)){s2=0;q15=false}else if(d>=900)q15=true}});since=s2;return{since,day,week,prev,restDue,has:true}}
+ if(drvSet&&now-drvSet.at<16*3600e3){let s2=drvSet.since,q15=false;segs(drvSet.at).forEach(g=>{const d=(g.e-g.s)/1000;if(g.a==='drive')s2+=d;else if(g.a==='rest'){if(d>=2700||(d>=1800&&q15)){s2=0;q15=false}else if(d>=900)q15=true}});since=s2;if(drvSet.day!=null){let d2=drvSet.day;segs(drvSet.at).forEach(g=>{const d=(g.e-g.s)/1000;if(g.a==='drive')d2+=d;else if(g.a==='rest'&&d>=9*3600)d2=0});day=d2}return{since,day,week,prev,restDue,has:true}}
  return{since,day,week,prev,restDue,has:tlog.length>0};
 };
 const driveLeft=()=>{const T=tacho();if(!T.has&&!nav.sim)return Math.max(0,4.5*3600-driven);
@@ -1271,6 +1291,7 @@ const tripStart=()=>{if(!dest||!rt)return;trips=[{t:Date.now(),from:(origin?.add
 const tripEnd=()=>{const tr=nav.trip;if(!tr||!nav.on)return;nav.trip=null;tr.dur=Math.round((Date.now()-tr.t)/1000);tr.km=Math.max(0,Math.round((nav.along||0)-tr.a0));tr.done=dest&&rt&&rt.dist-(nav.along||0)<300?1:0;delete tr.a0;
  if(tr.dur<120&&tr.km<200)trips=trips.filter(x=>x!==tr);store.set('trips',trips)};
 const startNav=async sim=>{
+ if(!sim){const l=tlog[tlog.length-1],gap=!l||Date.now()-l.t>20*60000;if(gap&&!(drvSet&&Date.now()-drvSet.at<20*60000))setTimeout(()=>openDrv(true),1200)}
  if(!sim)tripStart();nav.on=true;nav.sim=sim;nav.cc=undefined;nav.last=0;nav.off=0;follow=true;nav.said={};nav.warned={};nav.mult=4;
  $('start').hidden=$('sim').hidden=true;$('stop').hidden=false;$('center').hidden=true;$('search').style.display='none';
  map.getViewPort().setPadding(260,40,40,40);
@@ -1698,7 +1719,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04n';
+const BUILD='2026-12-04o';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
