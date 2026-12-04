@@ -1049,16 +1049,16 @@ $('start').onclick=()=>startNav(false);
 $('sim').onclick=()=>startNav(true);
 $('stop').onclick=()=>{stopNav();say('Navegação terminada.')};
 /* botão "a minha localização": durante a viagem volta a seguir o camião; fora dela mostra onde estou */
-let locMk=null;
-const locate2=async()=>{
+let locMk=null,lastGps=store.get('lastGps',null);
+const locate2=async(quiet)=>{
  if(nav.on){follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos);return}
  $('locBtn').classList.add('on');
- try{const p=await here();
+ try{const p=await here();lastGps={lat:p.lat,lng:p.lng};store.set('lastGps',lastGps);
   if(!locMk){locMk=new H.map.Marker(p,{icon:new H.map.Icon('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#2563ff" opacity=".18"/><circle cx="22" cy="22" r="10" fill="#fff"/><circle cx="22" cy="22" r="7" fill="#2563ff"/></svg>',{anchor:{x:22,y:22}}),zIndex:11});map.addObject(locMk)}else locMk.setGeometry(p);
   map.getViewModel().setLookAtData({position:p,zoom:15,tilt:0,heading:0});
   if(omOn&&omap)omap.jumpTo({center:[p.lng,p.lat],zoom:14,bearing:0,pitch:0});
- }catch(e){toast(e.message)}finally{setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
-$('locBtn').onclick=locate2;
+ }catch(e){if(quiet!==true)toast(e.message)}finally{setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
+$('locBtn').onclick=()=>locate2();
 $('center').onclick=()=>{follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos)};
 
 const go=async()=>{
@@ -1146,11 +1146,11 @@ $('savedList').onclick=e=>{const i=e.target.closest('[data-si]')?.dataset.si;if(
 /* menu "Nova rota para…": morada, locais, pontos guardados, pesquisa online, histórico, rotas guardadas, coordenadas */
 let pinFrom=null,sKind='addr',sFor='to',sT=null,sCat='park',sItems=[],savedRoutes=store.get('routes',[]);
 const fromShow=()=>$('fromLbl').textContent=$('from').value||'A minha localização';
-const openNR=()=>{$('menuDlg').open&&$('menuDlg').close();fromShow();sFor='to';if(!$('nrDlg').open)$('nrDlg').showModal()};
+const openNR=()=>{if(!nav.on)here().then(p=>{lastGps={lat:p.lat,lng:p.lng};store.set('lastGps',lastGps)}).catch(()=>{});$('menuDlg').open&&$('menuDlg').close();fromShow();sFor='to';if(!$('nrDlg').open)$('nrDlg').showModal()};
 $('nrDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();if(!v){$('nrDlg').close();return}$('nrDlg').close();openS(v,'to')});
 $('nrBtn').onclick=openNR;
 $('fromChg').onclick=()=>{$('nrDlg').close();openS('addr','from')};
-const herePos=()=>nav.pos||(map?map.getCenter():{lat:39.6,lng:-8.4});
+const herePos=()=>nav.pos||lastGps||(map?map.getCenter():{lat:39.6,lng:-8.4});
 const distTxt=p=>{const h=nav.pos||locMk?.getGeometry?.();return h&&p?km(hav(h,p)):''};
 const STI={addr:'Morada',places:'Locais',saved:'Localização guardada',online:'Pesquisar online',hist:'Histórico',routes:'Rotas guardadas',coord:'Coordenadas'};
 const openS=(k,forWhat)=>{sKind=k;sFor=forWhat||'to';$('sT').textContent=sFor==='from'?'Partida: '+STI[k]:STI[k];$('sIn').value='';$('sHint').textContent='';sItems=[];
@@ -1329,7 +1329,7 @@ const menuAct=v=>{
 $('menuDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();$('menuDlg').close();menuAct(v)});
 window.__er={openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
-(async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
+(async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 }
 </script>
 </body>
