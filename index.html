@@ -789,10 +789,10 @@ const restrShow=()=>{const el=$('restrBox');if(!el)return;const now=rt?.restr&&n
   el.innerHTML=now.slice(0,3).map(x=>{const p=P(),bad=x.k==='h'?p.h>x.v:p.w>x.v;return`<div class="rsg${bad?' bad':''}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="#fff" stroke="#d71920" stroke-width="10"/>${x.k==='h'?'<path d="M50 14l-9 10h18zM50 86l-9-10h18z" fill="#111"/>':''}<text x="50" y="${x.k==='h'?60:62}" text-anchor="middle" font-family="Arial" font-weight="800" font-size="${String(x.v).length>3?24:28}" fill="#111">${String(x.v).replace('.',',')}${x.k==='h'?'m':'t'}</text></svg></div>`}).join('');
   now.forEach(x=>{const id='r'+x.k+x.v+Math.round(x.a);if(nav.warned[id])return;nav.warned[id]=1;const p=P(),bad=x.k==='h'?p.h>x.v:p.w>x.v;
    say((x.k==='h'?`Altura máxima ${String(x.v).replace('.',' vírgula ')} metros`:`Peso máximo ${String(x.v).replace('.',' vírgula ')} toneladas`)+(bad?'. Atenção, o seu camião não passa.':'.'))})}
- const ov=$('noOvt'),jv=$('jv');el.style.top=((jv.style.display==='block'?jv.offsetHeight+28:16)+(ov.classList.contains('on')?96:0)+(parseFloat(getComputedStyle(jv.parentElement).getPropertyValue('--sgH'))||0))+'px'};
+ const ov=$('noOvt');el.style.top=(jvBot()+(ov.classList.contains('on')?ov.getBoundingClientRect().height+12:0))+'px'};
 const ovtShow=()=>{const el=$('noOvt');if(!el)return;const on=!!(rt?.ovt&&nav.on&&rt.ovt.some(([a,b])=>nav.along>=a-30&&nav.along<=b));
  if(on!==ovtShow.on){ovtShow.on=on;el.classList.toggle('on',on);if(on&&!nav.warned.ovt){nav.warned.ovt=1;toast('Proibido ultrapassar para pesados')}if(!on)nav.warned.ovt=0}
- const jv=$('jv');el.style.top=((jv.style.display==='block'?jv.offsetHeight+28:16)+(parseFloat(getComputedStyle(jv.parentElement).getPropertyValue('--sgH'))||0))+'px'};
+ el.style.top=jvBot()/uiZ()+'px'};
 /* o que a lei deixa mostrar, agora: exatos, zonas de perigo juntas, ou nada */
 /* apito ao passar no radar (só onde a lei deixa avisar o local exato; nas "zonas de perigo" não apita) */
 let beepOn=store.get('camBeep',true),actx=null;
@@ -1033,7 +1033,15 @@ const alerts=(delay)=>{
  $('alerts').innerHTML=al;alerts.delay=delay;
 };
 const spanAt=i=>{if(!rt)return null;let s=null;for(const x of rt.spans){if(x.idx>i)break;s=x}return s};
-const layout=()=>{const sg=parseFloat(getComputedStyle($('map').parentElement).getPropertyValue('--sgH'))||0,top=sg+($('man').style.display==='block'?$('man').offsetHeight+20:12);$('then').style.top=top+'px';const t2=top+($('then').style.display==='block'?$('then').offsetHeight+8:0);$('alerts').style.setProperty('--at',t2+'px')};
+/* caixas de cima arrumadas sem se taparem: placas → manobra → "logo a seguir" → avisos; desenho da saída à direita ou, se não couber ao lado, por baixo.
+   Contas em pixels reais do ecrã e divididas pelo zoom da interface (--uiz), que também escala o "top" das caixas */
+const uiZ=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uiz'))||1;
+const boxB=(e,wr)=>{if(!e||getComputedStyle(e).display==='none'||!e.offsetWidth)return null;const r=e.getBoundingClientRect();return{t:r.top-wr.top,b:r.bottom-wr.top,l:r.left-wr.left,r:r.right-wr.left}};
+const jvBot=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),j=boxB($('jv'),wr);return j?j.b+12:(parseFloat(W.style.getPropertyValue('--sgH'))||0)+16};
+const layout=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),z=uiZ(),sgE=$('sgBar'),sg=sgE.classList.contains('on')?sgE.getBoundingClientRect().bottom-wr.top+8:0;
+ const man=$('man'),th=$('then'),jv=$('jv');man.style.top=(sg+12)/z+'px';const m=boxB(man,wr);let y=m?m.b+8:sg+12;
+ th.style.top=y/z+'px';const t=boxB(th,wr);if(t)y=t.b+8;$('alerts').style.setProperty('--at',y/z+'px');
+ jv.style.top=(sg+16)/z+'px';const j=boxB(jv,wr);if(j){const hit=[m,t].some(b=>b&&b.r>j.l-6);if(hit)jv.style.top=(y+4)/z+'px'}}
 
 /* calcular, recalcular, ou comparar com o trânsito */
 const adopt=nr=>{
@@ -1060,7 +1068,11 @@ const showMan=(a,dist)=>{if(!a)return;$('man').style.display='block';$('manA').i
 /* imagem da saída: desenho da autoestrada com a placa e as vias, feito a partir dos dados da placa da HERE */
 const JVA=['exit','keep','ramp','enterHighway'];
 const jvWant=a=>a&&JVA.includes(a.action)&&(a.sign?.length||a.exitNo)&&(a.direction==='left'||a.direction==='right');
+/* saída da via → só o desenho da saída (à direita); a via divide-se (bifurcação) → só as placas azuis em cima. Nunca os dois */
+const isSplit=a=>a&&a.action==='keep'&&!a.exitNo;
 const badge=(t,x,y)=>{const c=/^E\d/.test(t)?['#1f8a4c','#fff']:/^(A|M|AP|AG|IP|IC|R)\d/.test(t)?['#d42e2e','#fff']:['#f2c230','#111'];const w=12+t.length*11;return[`<rect x="${x}" y="${y}" width="${w}" height="24" rx="5" fill="${c[0]}" stroke="#fff" stroke-width="2"/><text x="${x+w/2}" y="${y+18}" text-anchor="middle" font-family="Arial" font-weight="700" font-size="16" fill="${c[1]}">${esc(t)}</text>`,w]};
+/* faixas da saída: uma só fonte para o desenho e para as placas (faixas reais do OpenStreetMap ou, sem elas, 3 em frente + 1 para a saída) */
+const jvLanes=a=>{const o=a.osm||{};if(o.lanes)return o.lanes;const N=Math.max(1,Math.min(6,o.n||3)),M=Math.max(1,Math.min(3,o.m||1)),ln=[...Array(N).fill(['s',0]),...Array(M).fill(['x',1])];return a.direction==='left'?ln.reverse():ln};
 const jvSvg=(a,dist)=>{
  const L=a.direction==='left',W=470,nt=night,lab=a.sign||[];
  const nums=[...new Set(lab.filter(x=>x.routeNumber).map(x=>x.routeNumber.value))].slice(0,3),names=lab.filter(x=>x.name).map(x=>x.name.value).slice(0,2);
@@ -1085,7 +1097,7 @@ const jvSvg=(a,dist)=>{
  sg+=`<path d="${L?`M${sx+196},${names.length?84:46} l-14,-14 M${sx+182},${names.length?70:32} v12 M${sx+182},${names.length?70:32} h12`:`M${sx+182},${names.length?84:46} l14,-14 M${sx+196},${names.length?70:32} v12 M${sx+196},${names.length?70:32} h-12`}" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>`;
  // vias em baixo
  const up='M0,12 V-12 M-8,-4 0,-12 8,-4',diag=L?'M6,12 -6,-10 M-8,0 -6,-10 4,-12':'M-6,12 6,-10 M8,0 6,-10 -4,-12';
- let ln=o.lanes||null;if(!ln){ln=[...Array(N).fill(['s',0]),...Array(M).fill(['x',1])];if(L)ln.reverse()}
+ const ln=jvLanes(a);
  let lanes=`<rect x="0" y="222" width="${W}" height="48" fill="#0b0e13" opacity=".82"/>`;
  const gl={s:up,x:diag,sr:'M-6,12 L-6,7 L5,-10 M-3,-10 5,-10 5,-2',sl:'M6,12 L6,7 L-5,-10 M3,-10 -5,-10 -5,-2',srb:'M0,4 L9,-8 M2,-8 9,-8 9,-1',slb:'M0,4 L-9,-8 M-2,-8 -9,-8 -9,-1',r:'M-6,12 V-2 Q-6,-8 0,-8 H8 M3,-13 8,-8 3,-3',l:'M6,12 V-2 Q6,-8 0,-8 H-8 M-3,-13 -8,-8 -3,-3'},sp=Math.min(44,330/ln.length);
  ln.forEach(([t,on],i)=>lanes+=`<g transform="translate(${30+i*sp},246)">${String(t).split(',').map((g,_,A)=>A.length>1&&A.includes('s')&&(g==='sr'||g==='sl')?g+'b':g).map(g=>`<path d="${gl[g]||up}" stroke="${on?'#fff':'#6b7380'}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</g>`);
@@ -1115,25 +1127,25 @@ const jvFetch=async a=>{if(a.osmT)return;a.osmT=1;const r=rt;
   if(!lanes){lanes=Array.from({length:T},(_,i)=>{const on=L?i<m:i>=T-m;return[on?(L?'sl':'sr'):'s',on?1:0]})}
   a.osm={n:Math.max(1,T-m),m,lanes};if(showJV.k===a)showJV.k=null}};
 /* placas de direção em cima nas bifurcações: uma placa por ramo, o ramo a seguir destacado */
-const sgPanels=(a,cur)=>{const L=a.direction==='left',g=a.sgn||{},ln=a.osm?.lanes||null,lab=a.sign||[];
+const sgPanels=(a,cur)=>{const L=a.direction==='left',g=a.sgn||{},ln=jvLanes(a),lab=a.sign||[];
  const sp=v=>String(v||'').split(';').map(x=>x.trim()).filter(Boolean);
  const dl=g.dl?g.dl.split('|'):null,drl=g.drl?g.drl.split('|'):null;
- if(dl&&ln&&dl.length===ln.length){const out=[];dl.forEach((d,i)=>{const k=d+'#'+(drl?.[i]||''),l=out[out.length-1];if(l&&l.k===k){l.ar.push(ln[i][0]);l.on=l.on||!!ln[i][1]}else out.push({k,names:sp(d),refs:sp(drl?.[i]),ar:[ln[i][0]],on:!!ln[i][1]})});if(out.length>1&&out.some(x=>x.on))return out}
+ if(dl&&a.osm?.lanes&&dl.length===ln.length){const out=[];dl.forEach((d,i)=>{const k=d+'#'+(drl?.[i]||''),l=out[out.length-1];if(l&&l.k===k){l.ar.push(ln[i][0]);l.on=l.on||!!ln[i][1]}else out.push({k,names:sp(d),refs:sp(drl?.[i]),ar:[ln[i][0]],on:!!ln[i][1]})});if(out.length>1&&out.some(x=>x.on))return out}
  const nums=[...new Set(lab.filter(x=>x.routeNumber).map(x=>x.routeNumber.value))],names=lab.filter(x=>x.name).map(x=>x.name.value);
- const nOn=ln?ln.filter(x=>x[1]).length:1,nOff=ln?ln.length-nOn:2;
+ const nOn=ln.filter(x=>x[1]).length,nOff=ln.length-nOn;
  const take={names:names.length?names:sp(g.takeDest),refs:nums.length?nums:sp(g.takeRef).concat(a.next?[a.next]:[]).filter((x,i,A)=>A.indexOf(x)===i),ar:Array(Math.max(1,nOn)).fill(L?'sl':'sr'),on:true};
- const oth={names:sp(g.otherDest),refs:sp(g.otherRef),ar:Array(Math.max(1,Math.min(4,nOff))).fill('s'),on:false};
+ const oth={names:sp(g.otherDest),refs:sp(g.otherRef),ar:Array(Math.max(1,Math.min(5,nOff))).fill('s'),on:false};
  if(!oth.names.length&&!oth.refs.length){const m=String(cur||'').match(/^[A-Z]{1,3}\d+[A-Z]?/);if(m)oth.refs=[m[0]];oth.names=['Em frente']}
  return L?[take,oth]:[oth,take]};
 const sgArrow={s:'M0,12 V-12 M-7,-5 0,-12 7,-5',sr:'M-5,12 L-5,6 L5,-10 M-3,-10 5,-10 5,-2',sl:'M5,12 L5,6 L-5,-10 M3,-10 -5,-10 -5,-2',r:'M-6,12 V-2 Q-6,-8 0,-8 H8 M3,-13 8,-8 3,-3',l:'M6,12 V-2 Q6,-8 0,-8 H-8 M-3,-13 -8,-8 -3,-3'};
 const refBadge=t=>{const c=/^E\d/.test(t)?'e':/^(A|M|AP|AG|IP|IC|R)\d/i.test(t)?'a':'n';return`<i class="rb-${c}">${esc(t)}</i>`};
-const showSG=(a,dist,cur)=>{const el=$('sgBar');const on=nav.on&&jvWant(a)&&dist<2000&&dist>5;
+const showSG=(a,dist,cur)=>{const el=$('sgBar');const on=nav.on&&jvWant(a)&&isSplit(a)&&dist<2000&&dist>5;
  if(!on){if(el.classList.contains('on')){el.classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px');layout()}return}
  const key=a.off+'|'+!!a.sgn+'|'+!!a.osm;if(showSG.k!==key){showSG.k=key;const P=sgPanels(a,cur);
   el.innerHTML=P.map(p=>`<div class="sgp${p.on?' on':''}"><div class="sgr">${p.refs.slice(0,3).map(refBadge).join('')}</div><div class="sgn">${esc(p.names.slice(0,2).join('  ·  ')||'')}</div><div class="sga">${p.ar.slice(0,5).map(t=>`<svg viewBox="-12 -14 24 28"><path d="${String(t).split(',').map(x=>sgArrow[x]||sgArrow.s).join(' ')}"/></svg>`).join('')}</div></div>`).join('');
-  el.classList.add('on');requestAnimationFrame(()=>{$('map').parentElement.style.setProperty('--sgH',(el.offsetHeight+8)+'px');layout()})}};
-const showJV=(a,dist)=>{if(jvWant(a)&&dist<3500&&navigator.onLine)jvFetch(a);const el=$('jv');if(!nav.on||!jvWant(a)||dist>1500||dist<8){if(el.style.display!=='none'){el.style.display='none';showJV.k=null}return}
- if(showJV.k!==a||showJV.n!==night){el.innerHTML=jvSvg(a,dist);showJV.k=a;showJV.n=night}else{const d=$('jvD');if(d)d.textContent=km(dist)}el.style.display='block'};
+  el.classList.add('on')}requestAnimationFrame(()=>{$('map').parentElement.style.setProperty('--sgH',(el.offsetHeight+8)+'px');layout()})};
+const showJV=(a,dist)=>{if(jvWant(a)&&dist<3500&&navigator.onLine)jvFetch(a);const el=$('jv');if(!nav.on||!jvWant(a)||isSplit(a)||dist>1500||dist<8){if(el.style.display!=='none'){el.style.display='none';showJV.k=null;layout()}return}
+ if(showJV.k!==a||showJV.n!==night){el.innerHTML=jvSvg(a,dist);showJV.k=a;showJV.n=night}else{const d=$('jvD');if(d)d.textContent=km(dist)}if(el.style.display!=='block'){el.style.display='block'}layout()};
 
 /* navegação ao vivo */
 const onPos=p=>{
@@ -2061,7 +2073,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-05y',VER='v1.93';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-05z',VER='v1.94';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
