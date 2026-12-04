@@ -1490,7 +1490,7 @@ const stopNav=()=>{$('roadNm')?.classList.remove('on');
 $('start').onclick=()=>startNav(false);
 $('sim').onclick=()=>startNav(true);
 $('mSim').onclick=()=>{if(!rt){toast('Calcule primeiro uma rota');return}$('setDlg').close();if(!nav.on)startNav(true)};
-$('stop').onclick=()=>{stopNav();say('Navegação terminada.')};
+$('stop').onclick=()=>{delRoute(true);say('Navegação terminada.');toast('Navegação terminada')};
 /* botão "a minha localização": durante a viagem volta a seguir o camião; fora dela mostra onde estou */
 let locMk=null,lastGps=store.get('lastGps',null);
 const locate2=async(quiet)=>{
@@ -1700,7 +1700,9 @@ const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;dest=nul
  if(routeGrp){map.removeObject(routeGrp);routeGrp=null}if(poiGrp){map.removeObject(poiGrp);poiGrp=null}omRoute();
  $('man').style.display='none';$('then').style.display='none';$('jv').style.display='none';$('alerts').innerHTML='';$('start').hidden=$('sim').hidden=true;$('nrBtn').hidden=false;
  $('eta').innerHTML='--:--<small>chegada</small>';$('dur').textContent='–';$('dist').textContent='–';$('dest').textContent='Escolha o destino no menu: Nova rota';showToll();
- $('stops').innerHTML='<div class="empty">Aqui aparecem os postos, perigos e avisos da rota.</div>';if(quiet!==true)toast('Rota apagada')};
+ $('stops').innerHTML='<div class="empty">Aqui aparecem os postos, perigos e avisos da rota.</div>';
+ pinDest=null;$('to').value='';$('restrBox').innerHTML='';restrShow.k=null;$('noOvt').classList.remove('on');ovtShow.on=false;$('roadNm').classList.remove('on');if(pinMk){map.removeObject(pinMk);pinMk=null}try{omPois()}catch{}
+ if(quiet!==true)toast('Rota apagada')};
 /* desvios e alternativas */
 const openAlts=async()=>{if(!rt||!dest){toast('Calcule primeiro uma rota');return}$('altSum').textContent='A procurar outras rotas…';$('altList').innerHTML='';$('altDlg').showModal();
  try{const from=nav.on?nav.pos:origin.position,list=await fetchRoute(from,nav.on?nav.pos?.head:null,3);const cur=remTime(nav.along||0);openAlts.list=list;
@@ -1768,7 +1770,7 @@ const cmdFixed=async raw=>{
  if(/transito|fila|engarrafamento|acidente|perigo/.test(t)){
   if(!rt)return answer('Ainda não há rota.');const d=alerts.delay||0,hz=rt.inc.find(x=>x.along>nav.along);
   return answer((d>60?`O trânsito acrescenta ${Math.round(d/60)} minutos.`:'O trânsito está normal.')+(hz?` Próximo aviso: ${hz.nm} a ${km(hz.along-nav.along)}.`:' Sem avisos à frente.'))}
- if(/\b(para|parar|termina|terminar|cancela|cancelar)\b.*(navegacao|rota|viagem)|^(parar|cancelar)$/.test(t)){if(nav.on){stopNav();return answer('Navegação terminada.')}return answer('Não há navegação a decorrer.')}
+ if(/\b(para|parar|termina|terminar|cancela|cancelar)\b.*(navegacao|rota|viagem)|^(parar|cancelar)$/.test(t)){if(nav.on||rt){delRoute(true);return answer('Navegação terminada.')}return answer('Não há navegação a decorrer.')}
  if(/\b(inicia|iniciar|comeca|comecar|arranca|arrancar)\b/.test(t)){if(!rt)return answer('Primeiro diga para onde quer ir.');startNav(false);return}
  if(/simula/.test(t)){if(!rt)return answer('Primeiro diga para onde quer ir.');startNav(true);return}
  if(/modo noite|modo dia|escuro|claro/.test(t)){if(/noite|escuro/.test(t)!==night)setNight();return answer(night?'Modo noite.':'Modo dia.')}
@@ -1838,7 +1840,7 @@ const aiRun=async(n,a)=>{a=a||{};const wait=()=>new Promise(r=>{const w=()=>nav.
  case 'portagens':await setToll(!!a.evitar);return{ok:true,evitar:!!a.evitar,custo_eur:rt?.toll||0};
  case 'ajustar_conducao':{let sec=a.conduzido_min!=null?a.conduzido_min*60:a.restante_min!=null?4.5*3600-a.restante_min*60:null;if(sec==null||sec<0||sec>4.5*3600+600)return{erro:'valor fora do intervalo (0 a 4 h 30 conduzidas)'};setDriven(sec);return{ok:true,conduzido:hm(sec),restante:hm(driveLeft())}}
  case 'atividade':{const m={pausa:'rest',trabalho:'work',disponibilidade:'avail'}[a.tipo];setAct(m);return{ok:true}}
- case 'navegacao':if(a.acao==='iniciar'){if(!rt)return{erro:'sem rota'};if(!nav.on)startNav(false);return{ok:true}}if(a.acao==='terminar'){if(nav.on)stopNav();return{ok:true}}delRoute();return{ok:true};
+ case 'navegacao':if(a.acao==='iniciar'){if(!rt)return{erro:'sem rota'};if(!nav.on)startNav(false);return{ok:true}}if(a.acao==='terminar'){delRoute(true);return{ok:true}}delRoute();return{ok:true};
  case 'tempo_meteo':{let pos,nm;if(a.local){const g=await geocode(a.local);pos=g.position;nm=g.address.label}else if(dest){pos=dest.position;nm=dest.address.label}else if(nav.pos||lastGps){pos=nav.pos||lastGps;nm='aqui'}else return{erro:'sem local'};
   const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.lat.toFixed(3)}&longitude=${pos.lng.toFixed(3)}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max&forecast_days=3&timezone=auto`).then(r=>r.json());
   return{local:nm,agora:{temp_c:r.current?.temperature_2m,ceu:WMO[r.current?.weather_code]||'',vento_kmh:r.current?.wind_speed_10m,rajadas_kmh:r.current?.wind_gusts_10m,chuva_mm:r.current?.precipitation},dias:(r.daily?.time||[]).map((d,i)=>({dia:d,ceu:WMO[r.daily.weather_code[i]]||'',max:r.daily.temperature_2m_max[i],min:r.daily.temperature_2m_min[i],chuva_mm:r.daily.precipitation_sum[i],rajadas_kmh:r.daily.wind_gusts_10m_max[i]}))}}
@@ -1962,7 +1964,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-05k',VER='v1.79';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-05l',VER='v1.80';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
