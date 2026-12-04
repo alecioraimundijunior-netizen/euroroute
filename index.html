@@ -261,6 +261,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div id="vList"></div>
  <div class="row" style="margin-top:6px"><button class="btn ghost sm" type="button" id="vTest">Ouvir exemplo</button></div>
  <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
+ <label class="chk"><input type="checkbox" id="sBeep"><span><b>Apito no radar</b><br>Pi-pi-pi ao passar num radar fixo (mais rápido se for acima do limite). Não apita onde a lei não deixa.</span></label>
  <label class="chk"><input type="checkbox" id="s3d"><span><b>Edifícios em 3D</b><br>Deixa o mapa mais pesado. Desligado, o mapa fica mais fluido.</span></label>
  <div class="menu">
   <button class="btn ghost" type="button" data-v="voice" id="mVoice">Voz: sim</button>
@@ -617,6 +618,11 @@ const ovtShow=()=>{const el=$('noOvt');if(!el)return;const on=!!(rt?.ovt&&nav.on
  if(on!==ovtShow.on){ovtShow.on=on;el.classList.toggle('on',on);if(on&&!nav.warned.ovt){nav.warned.ovt=1;toast('Proibido ultrapassar para pesados')}if(!on)nav.warned.ovt=0}
  const jv=$('jv');el.style.top=(jv.style.display==='block'?jv.offsetHeight+28:16)+'px'};
 /* o que a lei deixa mostrar, agora: exatos, zonas de perigo juntas, ou nada */
+/* apito ao passar no radar (só onde a lei deixa avisar o local exato; nas "zonas de perigo" não apita) */
+let beepOn=store.get('camBeep',true),actx=null;
+const beep=(n=3,fast)=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t0=actx.currentTime+.02,gap=fast?.13:.2;
+ for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=fast?1500:1250;g.gain.setValueAtTime(0,t0+i*gap);g.gain.linearRampToValueAtTime(.25,t0+i*gap+.01);g.gain.setValueAtTime(.25,t0+i*gap+gap*.55);g.gain.linearRampToValueAtTime(0,t0+i*gap+gap*.6);o.connect(g).connect(actx.destination);o.start(t0+i*gap);o.stop(t0+i*gap+gap*.65)}}catch{}};
+addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch{}},{once:true});
 const camItems=()=>{
  if(!rt)return[];const out=[];
  rt.cams.forEach(c=>{const l=law(c.cc);
@@ -719,6 +725,7 @@ $('vSeg').onclick=e=>{const g=e.target.dataset.g;if(!g)return;vGender=g;vName=''
 $('vList').onclick=e=>{const t=e.target.dataset.vt,u=e.target.dataset.vu;if(t!=null){const keep=ptVoice;ptVoice=ptVoices[+t];vSample();ptVoice=keep}if(u!=null){ptVoice=ptVoices[+u];vName=ptVoice.name;store.set('vName',vName);renderVoices();vSample()}};
 $('vTest').onclick=vSample;
 $('sAz').onchange=e=>{azOn=e.target.checked;store.set('autoZoom',azOn)};
+$('sBeep').checked=beepOn;$('sBeep').onchange=e=>{beepOn=e.target.checked;store.set('camBeep',beepOn);if(beepOn)beep(3)};
 $('s3d').onchange=e=>{b3d=e.target.checked;store.set('b3d',b3d);apply3d();toast(b3d?'Edifícios em 3D ligados':'Edifícios em 3D desligados')};
 $('sOmForce').onchange=e=>{omForce=e.target.checked;store.set('omForce',omForce);omUpdate()};
 addEventListener('offline',omUpdate);addEventListener('online',omUpdate);
@@ -857,6 +864,8 @@ const onPos=p=>{
  const cc=spanAt(nav.i)?.cc;if(cc&&cc!==nav.cc){const prev=nav.cc;nav.cc=cc;const l=law(cc);
   if(prev!==undefined)welcome(cc);
   if(prev!==undefined||l!=='exact'){const m=l==='off'?`Avisos de radar desligados ${CNAME[cc]}: a lei não os permite.`:l==='drive'?`Avisos de radar desligados ${CNAME[cc]} durante a condução, como manda a lei.`:l==='zone'?`${CNAME[cc][0].toUpperCase()+CNAME[cc].slice(1)} só posso avisar zonas de perigo, sem o local dos radares.`:'';if(m){toast(m);say(m)}drawPois()}}
+ {const cb=beepOn&&camItems().find(x=>!x.zone&&x.along>nav.along-20&&x.along-nav.along<150&&!nav.warned['b'+x.id]);
+  if(cb){nav.warned['b'+cb.id]=1;const v=(nav.pos?.speed||0)*3.6,lim=cb.lim?Math.min(cb.lim,truckCap()):null;beep(lim&&v>lim+2?6:3,lim&&v>lim+2)}}
  const ci=camItems().find(x=>x.along>nav.along&&x.along-nav.along<(x.zone?1500:1000)&&!nav.warned[x.id]);
  if(ci){nav.warned[ci.id]=1;const dm=Math.round((ci.along-nav.along)/100)*100;say(ci.zone?'Zona de perigo. Atenção à velocidade.':`Radar a ${dm} metros.`+(ci.lim?` Limite ${Math.min(ci.lim,truckCap())}.`:''));
   $('alerts').insertAdjacentHTML('afterbegin',`<div class="card alert no"><span class="ic">${esc(ci.zone?'!':ci.lim||'R')}</span><div><strong>${ci.zone?'Zona de perigo':'Radar fixo a '+esc(km(ci.along-nav.along))}</strong><em>${esc(ci.sub)}</em></div></div>`);setTimeout(()=>alerts(alerts.delay||0),30000)}
@@ -1504,7 +1513,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04b';
+const BUILD='2026-12-04c';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
