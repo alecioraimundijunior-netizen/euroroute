@@ -259,6 +259,11 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <h3 class="sh">Ecrã</h3>
  <p class="hint" style="margin:0 0 8px">Escolha o que aparece no mapa, mude o tamanho e arraste cada caixa para onde quiser.</p>
  <div class="row" style="margin-bottom:6px"><button class="btn sm" type="button" id="lyEdit">Personalizar ecrã</button><button class="btn ghost sm" type="button" id="lyReset">Repor ecrã original</button></div>
+ <h3 class="sh">Assistente de IA</h3>
+ <p class="hint" style="margin:0 0 8px">Com uma chave da Anthropic (Claude), o “Ei GPS” percebe conversa livre: pedir destinos, acertar o tacógrafo, perguntar o tempo… A chave fica só neste tablet. Sem chave ou sem rede, usa as frases fixas.</p>
+ <div class="inrow" style="margin-bottom:6px"><input id="aiKeyIn" type="password" placeholder="Chave da Anthropic (sk-ant-…)" autocomplete="off"><button type="button" class="btn sm" id="aiKeySave">Guardar</button></div>
+ <div class="seg" id="aiSeg" style="margin-bottom:6px"><button type="button" data-m="claude-haiku-5-5">Rápido e barato</button><button type="button" data-m="claude-opus-5-5">Mais inteligente</button></div>
+ <div class="row" style="margin-bottom:6px"><button type="button" class="btn ghost sm" id="aiTest">Experimentar</button><button type="button" class="btn ghost sm" id="aiDel">Apagar chave</button></div>
  <h3 class="sh">Voz</h3>
  <div class="seg" id="vSeg"><button type="button" data-g="f">Feminina (suave)</button><button type="button" data-g="m">Masculina</button></div>
  <div id="vList"></div>
@@ -414,6 +419,7 @@ const tick=()=>$('clock').textContent=clock(new Date());setInterval(tick,10000);
 /* voz */
 /* voz: feminina (suave) ou masculina; o navegador não diz o género das vozes, por isso adivinha-se pelo nome
    e, se o tablet só tiver uma voz portuguesa, muda-se o tom (mais grave para a masculina, mais suave para a feminina) */
+let aiKey=store.get('aiKey',''),aiModel=store.get('aiModel','claude-haiku-5-5'),aiHist=[],aiLast=0,aiBusy=false;
 let voiceOn=store.get('voice',true),ptVoice=null,vGender=store.get('vGender','f'),vName=store.get('vName',''),ptVoices=[];
 const FEM=/joana|raquel|luciana|francisca|helena|maria|fernanda|ines|inês|catarina|ana\b|female|feminin|mulher|thalita|leila|vit[oó]ria|camila|brenda|elza|giovanna|yara|manuela|leticia|let[ií]cia/i;
 const MAS=/duarte|cristiano|daniel|ricardo|antonio|ant[oó]nio|humberto|julio|j[uú]lio|nicolau|valerio|male\b|masculin|homem|donato|fabio|f[aá]bio/i;
@@ -737,6 +743,11 @@ $('vSeg').onclick=e=>{const g=e.target.dataset.g;if(!g)return;vGender=g;vName=''
 $('vList').onclick=e=>{const t=e.target.dataset.vt,u=e.target.dataset.vu;if(t!=null){const keep=ptVoice;ptVoice=ptVoices[+t];vSample();ptVoice=keep}if(u!=null){ptVoice=ptVoices[+u];vName=ptVoice.name;store.set('vName',vName);renderVoices();vSample()}};
 $('vTest').onclick=vSample;
 $('sAz').onchange=e=>{azOn=e.target.checked;store.set('autoZoom',azOn)};
+const aiShow=()=>{$('aiKeyIn').value='';$('aiKeyIn').placeholder=aiKey?'Chave guardada ('+aiKey.slice(0,10)+'…)':'Chave da Anthropic (sk-ant-…)';[...$('aiSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.m===aiModel))};aiShow();
+$('aiKeySave').onclick=()=>{const v=$('aiKeyIn').value.trim();if(!v)return;aiKey=v;store.set('aiKey',v);aiHist=[];aiShow();toast('Chave da IA guardada neste tablet')};
+$('aiDel').onclick=()=>{aiKey='';store.set('aiKey','');aiHist=[];aiShow();toast('Chave da IA apagada')};
+$('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.set('aiModel',m);aiHist=[];aiShow()};
+$('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
 $('sBeep').checked=beepOn;$('sBeep').onchange=e=>{beepOn=e.target.checked;store.set('camBeep',beepOn);if(beepOn)beep(3)};
 $('s3d').onchange=e=>{b3d=e.target.checked;store.set('b3d',b3d);apply3d();toast(b3d?'Edifícios em 3D ligados':'Edifícios em 3D desligados')};
 $('sOmForce').onchange=e=>{omForce=e.target.checked;store.set('omForce',omForce);omUpdate()};
@@ -995,6 +1006,10 @@ const setAct=a=>{const l=tlog[tlog.length-1];if(l&&l.a==='drive'&&nav.on&&!nav.s
  toast(a==='rest'?'A contar pausa':a==='work'?'A contar trabalho (martelos)':'A contar disponibilidade')};
 document.querySelectorAll('.actRow button').forEach(b=>b.onclick=()=>{setAct(b.dataset.a);if(b.closest('#stopAsk'))hideAsk();else openTacho()});
 const segs=(from=0)=>{const now=Date.now(),out=[];for(let i=0;i<tlog.length;i++){const a=tlog[i],e=i+1<tlog.length?tlog[i+1].t:now;if(e<=from)continue;out.push({a:a.a,s:Math.max(a.t,from),e})}return out};
+/* ajuste manual do tempo de condução (por voz ou IA): a partir desse momento soma só a condução nova; uma pausa válida volta a zerar */
+let drvSet=store.get('drvSet',null);
+const tachoMini=()=>{const tl=driveLeft();$('left').textContent=hm(tl);$('barI').style.width=Math.min(100,(4.5*3600-tl)/(4.5*3600)*100)+'%';$('tachoP').textContent=`${hm(driven)} de 4 h 30 conduzidas.`};
+const setDriven=sec=>{drvSet={at:Date.now(),since:Math.max(0,Math.round(sec))};store.set('drvSet',drvSet);driven=drvSet.since;if(rt)panel(nav.along,true);else tachoMini()};
 const tacho=()=>{
  const now=Date.now(),all=segs();
  let since=0,p15=false,day=0,lastRestEnd=null;
@@ -1005,11 +1020,13 @@ const tacho=()=>{
  const sum=(a,b)=>segs(a).filter(g=>g.a==='drive'&&g.s<b).reduce((t,g)=>t+(Math.min(g.e,b)-g.s)/1000,0);
  const week=sum(+mon,now),prev=sum(+mon-7*864e5,+mon);
  const restDue=lastRestEnd?lastRestEnd+24*3600e3-11*3600e3:null;
+ if(drvSet&&now-drvSet.at<16*3600e3){let s2=drvSet.since,q15=false;segs(drvSet.at).forEach(g=>{const d=(g.e-g.s)/1000;if(g.a==='drive')s2+=d;else if(g.a==='rest'){if(d>=2700||(d>=1800&&q15)){s2=0;q15=false}else if(d>=900)q15=true}});since=s2;return{since,day,week,prev,restDue,has:true}}
  return{since,day,week,prev,restDue,has:tlog.length>0};
 };
 const driveLeft=()=>{const T=tacho();if(!T.has&&!nav.sim)return Math.max(0,4.5*3600-driven);
  const s=nav.sim?driven:T.since;return Math.max(0,Math.min(4.5*3600-s,9*3600-T.day,56*3600-T.week,90*3600-T.week-T.prev))};
 const syncDriven=()=>{const T=tacho();if(T.has&&!nav.sim)driven=T.since};
+if(drvSet&&Date.now()-drvSet.at<16*3600e3)syncDriven();
 setInterval(()=>{syncDriven();if(rt)panel(nav.along,true)},60000);
 const meter=(lbl,used,lim,extra)=>{const pc=Math.min(100,used/lim*100),cls=used>=lim?'over':pc>80?'warn':'';
  return`<div class="tm ${cls}"><div class="h">${esc(lbl)}<span>${esc(hm(used))} de ${esc(hm(lim))}${extra?' · '+esc(extra):''}</span></div><div class="bar"><i style="width:${pc}%"></i></div></div>`};
@@ -1425,7 +1442,7 @@ const WAKE=/\b(ei|hei|hey|e|oi|ola)\s*(g\s*p\s*s|gps|jipiesse|gepeesse|g p s)\b/
 const showListen=(h,t)=>{$('listen').style.display=h?'block':'none';$('listenH').textContent=h||'';$('listenT').textContent=t||''};
 const answer=(t,show)=>{say(t);showListen('EuroRoute',show||t);clearTimeout(answer.h);answer.h=setTimeout(()=>showListen(),7000)};
 const nextOf=f=>rt?.fuel.find(x=>f(x)&&x.along>nav.along+100);
-const command=async raw=>{
+const cmdFixed=async raw=>{
  const t=norm(raw);if(!t)return;
  let m;
  if((m=t.match(/\b(?:usa|usar|abre|abrir|carrega|carregar|escolhe|escolher)\b(?: a)? rota (?:guardada )?(?:chamada |do |da |de |para )?(.+)/))){const q=m[1].trim(),ws=q.split(' ').filter(w=>w.length>1);
@@ -1466,6 +1483,84 @@ const command=async raw=>{
  if(/perfil|camiao/.test(t)){const p=P();return answer(`Perfil ${p.name}: ${p.w} toneladas, ${p.h} metros de altura, ${p.l} metros de comprimento.`)}
  answer('Não percebi. Pode dizer, por exemplo: leva-me para Madrid, procura um parque, a que horas chego, ou repete a última rota.',`Não percebi “${raw}”.`);
 };
+/* assistente de IA (Claude) com acesso às funções da app; a chave fica só neste tablet. Sem chave ou sem rede usa as frases fixas */
+const AI_SYS=`És o assistente de voz do EuroRoute, um GPS para camionistas na Europa. Falas português de Portugal, como um colega simpático e direto.
+As tuas respostas são lidas em voz alta a um motorista a conduzir: responde em 1 ou 2 frases curtas, sem listas, sem markdown, sem emojis, números escritos de forma fácil de ouvir.
+Usa as ferramentas para agir na app e para saber o estado da viagem; nunca inventes dados da rota, do tacógrafo ou do tempo: pergunta à ferramenta.
+Se o pedido for ambíguo e for arriscado adivinhar (por exemplo, um destino que pode ser em vários países), pergunta numa frase.
+Para tempos de condução, segue o Regulamento (CE) 561/2006. Não dês conselhos para fugir às regras ou aos limites.`;
+const AI_TOOLS=[
+ {name:'estado_viagem',description:'Estado atual: destino, km e tempo que faltam, hora de chegada, condução restante até à pausa, velocidade, estrada, país, portagens, próximos avisos, parques e postos à frente.',input_schema:{type:'object',properties:{},additionalProperties:false}},
+ {name:'definir_destino',description:'Calcula a rota de camião para um destino (morada, cidade, empresa ou nome de uma rota guardada) e opcionalmente inicia a navegação.',input_schema:{type:'object',properties:{destino:{type:'string'},iniciar:{type:'boolean'}},required:['destino'],additionalProperties:false}},
+ {name:'adicionar_paragem',description:'Acrescenta um ponto de passagem à rota atual.',input_schema:{type:'object',properties:{local:{type:'string'}},required:['local'],additionalProperties:false}},
+ {name:'tirar_paragens',description:'Remove todos os pontos de passagem.',input_schema:{type:'object',properties:{},additionalProperties:false}},
+ {name:'procurar_parque',description:'Mostra os parques de camiões ao alcance do tempo de condução e devolve os melhores.',input_schema:{type:'object',properties:{},additionalProperties:false}},
+ {name:'ir_para_parque',description:'Põe o melhor parque (ou o indicado pelo nome) como pausa na rota.',input_schema:{type:'object',properties:{nome:{type:'string'}},additionalProperties:false}},
+ {name:'portagens',description:'Liga ou desliga evitar portagens e recalcula.',input_schema:{type:'object',properties:{evitar:{type:'boolean'}},required:['evitar'],additionalProperties:false}},
+ {name:'ajustar_conducao',description:'Acerta o tacógrafo da app: tempo já conduzido desde a última pausa válida, ou tempo que ainda resta até à pausa de 45 min. Dê um dos dois em minutos.',input_schema:{type:'object',properties:{conduzido_min:{type:'number'},restante_min:{type:'number'}},additionalProperties:false}},
+ {name:'atividade',description:'Muda a atividade atual do tacógrafo da app (só com o camião parado).',input_schema:{type:'object',properties:{tipo:{type:'string',enum:['pausa','trabalho','disponibilidade']}},required:['tipo'],additionalProperties:false}},
+ {name:'navegacao',description:'Inicia ou termina a navegação, ou apaga a rota.',input_schema:{type:'object',properties:{acao:{type:'string',enum:['iniciar','terminar','apagar_rota']}},required:['acao'],additionalProperties:false}},
+ {name:'tempo_meteo',description:'Previsão do tempo (agora e próximos dias) para um local; se não indicar local, usa o destino da rota.',input_schema:{type:'object',properties:{local:{type:'string'}},additionalProperties:false}},
+ {name:'definicoes',description:'Muda definições: modo noite, voz feminina ou masculina, voz ligada, apito no radar, zoom automático.',input_schema:{type:'object',properties:{modo_noite:{type:'boolean'},voz:{type:'string',enum:['feminina','masculina']},voz_ligada:{type:'boolean'},apito_radar:{type:'boolean'},zoom_auto:{type:'boolean'}},additionalProperties:false}},
+ {name:'rota_a_frente',description:'O que vem nos próximos quilómetros da rota: cidades por onde passa (com km e hora prevista), estradas e saídas, parques e postos, avisos de trânsito e mudanças de país.',input_schema:{type:'object',properties:{km:{type:'number',description:'Quantos km à frente (por omissão até ao destino, máx. 1500)'}},additionalProperties:false}},
+ {name:'rotas_guardadas',description:'Lista as rotas guardadas e as últimas viagens feitas.',input_schema:{type:'object',properties:{},additionalProperties:false}}
+];
+const WMO={0:'céu limpo',1:'pouco nublado',2:'parcialmente nublado',3:'nublado',45:'nevoeiro',48:'nevoeiro com geada',51:'chuvisco fraco',53:'chuvisco',55:'chuvisco forte',56:'chuvisco gelado',57:'chuvisco gelado',61:'chuva fraca',63:'chuva',65:'chuva forte',66:'chuva gelada',67:'chuva gelada forte',71:'neve fraca',73:'neve',75:'neve forte',77:'grãos de neve',80:'aguaceiros fracos',81:'aguaceiros',82:'aguaceiros fortes',85:'aguaceiros de neve',86:'aguaceiros de neve fortes',95:'trovoada',96:'trovoada com granizo',99:'trovoada com granizo forte'};
+const aiRun=async(n,a)=>{a=a||{};const wait=()=>new Promise(r=>{const w=()=>nav.busy?setTimeout(w,300):r();setTimeout(w,300)});
+ switch(n){
+ case 'estado_viagem':{const o={hora:clock(new Date()),navegacao:nav.on?(nav.sim?'simulação':'ativa'):'parada',conducao_restante_ate_pausa:hm(driveLeft()),perfil_camiao:(()=>{const p=P();return`${p.w} t, ${p.h} m alto, ${p.l} m comprido`})(),portagens:noToll?'evitar':'permitidas'};
+  if(nav.pos)o.velocidade_kmh=Math.round((nav.pos.speed||0)*3.6);if(nav.on){o.estrada=spanAt(nav.i)?.road||'';o.pais=spanAt(nav.i)?.cc||''}
+  if(rt&&dest){const rem=remTime(nav.along||0);Object.assign(o,{destino:dest.address.label,km_restantes:Math.round((rt.dist-(nav.along||0))/1000),tempo_restante:hm(rem),chegada:clock(new Date(Date.now()+rem*1000)),atraso_transito_min:Math.round((alerts.delay||0)/60),custo_portagens_eur:rt.toll||0,paragens:wps.map(w=>w.nm),
+   avisos:rt.inc.filter(x=>x.along>(nav.along||0)).slice(0,3).map(x=>`${x.nm} a ${km(x.along-(nav.along||0))}`),
+   parques:bestParks().slice(0,3).map(b=>`${b.nm} a ${km(b.dist)}, chega às ${clock(new Date(Date.now()+b.drive*1000))}${b.ok?'':' (depois do limite)'}`),
+   proximo_posto:(()=>{const f=nextOf(x=>x.fuel&&x.good)||nextOf(x=>x.fuel);return f?`${f.nm} a ${km(f.along-(nav.along||0))}`:''})()})}else o.rota='sem rota';
+  return o}
+ case 'definir_destino':{const q=String(a.destino||'').trim();if(!q)return{erro:'destino vazio'};await toDest(q,!!a.iniciar);await wait();return rt&&dest?{ok:true,destino:dest.address.label,km:Math.round(rt.dist/1000),duracao:hm(rt.dur)}:{erro:'não consegui calcular a rota'}}
+ case 'adicionar_paragem':{const g=await geocode(a.local);addWp({pos:g.position,nm:g.address.label});await wait();return{ok:true,local:g.address.label,com_destino:!!dest}}
+ case 'tirar_paragens':wps=[];renderWps();replan();return{ok:true};
+ case 'procurar_parque':{if(!rt)return{erro:'sem rota'};openParks();return{parques:bestParks().slice(0,4).map(b=>({nome:b.nm,distancia:km(b.dist),chegada:clock(new Date(Date.now()+b.drive*1000)),dentro_do_tempo:b.ok}))}}
+ case 'ir_para_parque':{if(!rt)return{erro:'sem rota'};const ps=bestParks();const b=a.nome?ps.find(x=>norm(x.nm).includes(norm(a.nome)))||ps[0]:ps[0];if(!b)return{erro:'sem parques'};
+  openParks();const row=[...document.querySelectorAll('#parkList .pk')].find(r=>r.querySelector('strong')?.textContent===b.nm),btn=row?.querySelector('[data-go]');if(btn){btn.click();await wait();return{ok:true,parque:b.nm}}addWp({pos:b.parkPos||b.pos,nm:b.nm});await wait();return{ok:true,parque:b.nm,como:'ponto de passagem'}}
+ case 'portagens':await setToll(!!a.evitar);return{ok:true,evitar:!!a.evitar,custo_eur:rt?.toll||0};
+ case 'ajustar_conducao':{let sec=a.conduzido_min!=null?a.conduzido_min*60:a.restante_min!=null?4.5*3600-a.restante_min*60:null;if(sec==null||sec<0||sec>4.5*3600+600)return{erro:'valor fora do intervalo (0 a 4 h 30 conduzidas)'};setDriven(sec);return{ok:true,conduzido:hm(sec),restante:hm(driveLeft())}}
+ case 'atividade':{const m={pausa:'rest',trabalho:'work',disponibilidade:'avail'}[a.tipo];setAct(m);return{ok:true}}
+ case 'navegacao':if(a.acao==='iniciar'){if(!rt)return{erro:'sem rota'};if(!nav.on)startNav(false);return{ok:true}}if(a.acao==='terminar'){if(nav.on)stopNav();return{ok:true}}delRoute();return{ok:true};
+ case 'tempo_meteo':{let pos,nm;if(a.local){const g=await geocode(a.local);pos=g.position;nm=g.address.label}else if(dest){pos=dest.position;nm=dest.address.label}else if(nav.pos||lastGps){pos=nav.pos||lastGps;nm='aqui'}else return{erro:'sem local'};
+  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.lat.toFixed(3)}&longitude=${pos.lng.toFixed(3)}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max&forecast_days=3&timezone=auto`).then(r=>r.json());
+  return{local:nm,agora:{temp_c:r.current?.temperature_2m,ceu:WMO[r.current?.weather_code]||'',vento_kmh:r.current?.wind_speed_10m,rajadas_kmh:r.current?.wind_gusts_10m,chuva_mm:r.current?.precipitation},dias:(r.daily?.time||[]).map((d,i)=>({dia:d,ceu:WMO[r.daily.weather_code[i]]||'',max:r.daily.temperature_2m_max[i],min:r.daily.temperature_2m_min[i],chuva_mm:r.daily.precipitation_sum[i],rajadas_kmh:r.daily.wind_gusts_10m_max[i]}))}}
+ case 'definicoes':{if(a.modo_noite!=null&&a.modo_noite!==night)setNight();if(a.voz){vGender=a.voz==='masculina'?'m':'f';vName='';store.set('vGender',vGender);store.set('vName','');pickVoice();renderVoices()}
+  if(a.voz_ligada!=null){voiceOn=a.voz_ligada;store.set('voice',voiceOn);showVoice()}if(a.apito_radar!=null){beepOn=a.apito_radar;store.set('camBeep',beepOn);$('sBeep').checked=beepOn}if(a.zoom_auto!=null){azOn=a.zoom_auto;store.set('autoZoom',azOn);if($('sAz'))$('sAz').checked=azOn}return{ok:true}}
+ case 'rota_a_frente':{if(!rt)return{erro:'sem rota'};const a0=nav.along||0,lenM=Math.min(rt.dist-a0,Math.max(5,Math.min(1500,a.km||1e9))*1000),a1=a0+lenM,eta=al=>clock(new Date(Date.now()+(remTime(a0)-remTime(al))*1000));
+  const posAt=al=>{const i=Math.max(0,rt.cum.findIndex(c=>c>=al));return rt.pts[i]||rt.pts[rt.pts.length-1]};
+  const n=Math.min(10,Math.max(3,Math.round(lenM/40000))),cities=[];
+  await Promise.all(Array.from({length:n},(_,k)=>a0+lenM*(k+1)/n).map(async al=>{try{const p=posAt(al),d=await api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${p.lat.toFixed(5)},${p.lng.toFixed(5)}&lang=pt-PT&limit=1&types=city`);const ad=d.items?.[0]?.address;if(ad?.city)cities.push({al,c:ad.city+(ad.countryCode?' ('+ad.countryCode+')':'')})}catch{}}));
+  cities.sort((x,y)=>x.al-y.al);const seen=new Set();
+  const roads=[];let last='';rt.spans.forEach(sp=>{const al=rt.cum[sp.idx]||0;if(al<a0||al>a1||!sp.road||sp.road===last)return;last=sp.road;roads.push(`${sp.road} a ${km(al-a0)}`)});
+  return{ate:km(lenM),chegada_ao_fim_do_troco:eta(a1),cidades:cities.filter(x=>!seen.has(x.c)&&seen.add(x.c)).map(x=>`${x.c}: a ${km(x.al-a0)}, por volta das ${eta(x.al)}`),
+   estradas:roads.slice(0,12),manobras:rt.acts.filter(x=>x.instruction&&x.off>a0&&x.off<a1&&x.action!=='continue').slice(0,10).map(x=>`a ${km(x.off-a0)}: ${short(x.instruction)}`),
+   parques:rt.fuel.filter(x=>x.park&&x.along>a0&&x.along<a1&&(x.good||x.mine)).slice(0,8).map(x=>`${x.nm} a ${km(x.along-a0)}`),postos:rt.fuel.filter(x=>x.fuel&&x.good&&x.along>a0&&x.along<a1).slice(0,6).map(x=>`${x.nm} a ${km(x.along-a0)}`),
+   avisos:rt.inc.filter(x=>x.along>a0&&x.along<a1).slice(0,6).map(x=>`${x.nm} a ${km(x.along-a0)}`),atraso_transito_min:Math.round((alerts.delay||0)/60),
+   paises:(()=>{const o=[];let pc=spanAt(nav.i||0)?.cc;rt.spans.forEach(sp=>{const al=rt.cum[sp.idx]||0;if(al>a0&&al<a1&&sp.cc&&sp.cc!==pc){o.push(`${(WNAME[sp.cc]||[sp.cc])[0]} a ${km(al-a0)}`);pc=sp.cc}});return o})()}}
+ case 'rotas_guardadas':return{rotas:savedRoutes.map(r=>r.nm),ultimas_viagens:trips.slice(0,5).map(t=>`${new Date(t.t).toLocaleDateString('pt-PT')}: ${t.from||'?'} para ${t.to}`)};
+ }return{erro:'ferramenta desconhecida'}};
+const aiAsk=async raw=>{if(Date.now()-aiLast>10*60000||aiHist.length>30)aiHist=[];aiLast=Date.now();showListen('EuroRoute','A pensar…');
+ aiHist.push({role:'user',content:raw});
+ for(let k=0;k<6;k++){
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json','x-api-key':aiKey,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'},
+   body:JSON.stringify({model:aiModel,max_tokens:2048,system:AI_SYS,tools:AI_TOOLS,output_config:{effort:'low'},messages:aiHist})}).finally(()=>clearTimeout(tm));
+  const d=await res.json().catch(()=>({}));
+  if(!res.ok){aiHist.pop();const m=d?.error?.message||res.status;throw new Error(res.status===401?'Chave da IA inválida':res.status===402||/credit/i.test(m)?'Sem crédito na conta da IA':'IA: '+m)}
+  if(d.stop_reason==='refusal'){aiHist=[];return answer('Desculpe, não posso ajudar com isso.')}
+  aiHist.push({role:'assistant',content:d.content});
+  const uses=(d.content||[]).filter(b=>b.type==='tool_use');
+  if(d.stop_reason!=='tool_use'||!uses.length){const txt=(d.content||[]).filter(b=>b.type==='text').map(b=>b.text).join(' ').trim();return answer(txt||'Feito.')}
+  const out=[];for(const u of uses){let r;try{r=await aiRun(u.name,u.input)}catch(e){r={erro:e.message||String(e)}}out.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(r),...(r&&r.erro?{is_error:true}:{})})}
+  aiHist.push({role:'user',content:out})}
+ return answer('Feito.')};
+const command=async raw=>{const t=(raw||'').trim();if(!t)return;
+ if(aiKey&&navigator.onLine&&!aiBusy){aiBusy=true;try{await aiAsk(t);return}catch(e){toast(e.message+' · uso as frases fixas')}finally{aiBusy=false}}
+ return cmdFixed(t)};
 const toDest=async(q,startIt)=>{
  const mq=q.match(/^(?:o meu |meu )?(?:ponto|parque|parq)\s+(.+)/);if(mq){const f=poiFind(mq[1]);if(f)q=f.nm}
  {const nq=norm(q),sr=nq.length>2&&savedRoutes.find(r=>norm(r.nm).includes(nq)||norm(r.dest?.address?.label||'').split(',')[0]===nq.split(',')[0]&&(r.wps||[]).length);if(sr){answer(`Tenho a rota guardada ${sr.nm}. Vou usá-la.`);useRoute(sr);if(startIt)setTimeout(()=>{if(rt&&!nav.on)startNav(false)},6000);return}}
@@ -1532,7 +1627,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04e';
+const BUILD='2026-12-04f';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
