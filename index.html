@@ -156,7 +156,7 @@ body.small .toast{top:auto;bottom:84px}
 .empty{color:var(--mute);font-size:15px;padding:12px 4px}
 dialog.big{width:min(560px,94vw);max-height:90vh;padding:0;overflow:auto}dialog.big form{padding:0 0 10px}
 .dh{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:3px solid var(--org);position:sticky;top:0;background:var(--panel);z-index:1}.dh h2{flex:1;margin:0}
-.xa{position:sticky;top:0;float:right;margin:-10px -10px 0 10px;z-index:2;box-shadow:0 2px 8px #0002}.x{border:0;background:var(--line);color:var(--ink);width:40px;height:40px;border-radius:12px;font:700 18px Figtree,sans-serif;cursor:pointer}.x.back{font-size:28px;line-height:1}
+.xa{position:sticky;top:0;float:right;margin:-10px -10px 0 10px;z-index:2;box-shadow:0 2px 8px #0002}.cbox{display:flex;flex-direction:column;gap:12px;padding:14px 20px 4px}.cbox label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:15px}.cbox input{font:700 24px Figtree,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}.cbox input:focus{border-color:var(--route);outline:0}.x{border:0;background:var(--line);color:var(--ink);width:40px;height:40px;border-radius:12px;font:700 18px Figtree,sans-serif;cursor:pointer}.x.back{font-size:28px;line-height:1}
 .mlist{display:grid}.mi{display:flex;align-items:center;gap:16px;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:14px 20px;text-align:left;cursor:pointer;font:600 19px Figtree,sans-serif}
 .mi:hover,.mi:focus-visible{background:var(--soft)}.mic{width:44px;height:44px;border-radius:12px;background:var(--line);display:grid;place-items:center;color:var(--route);flex:none}.mi.danger .mic{color:var(--red)}
 .ml small{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-top:2px}.msep{height:8px;background:var(--line)}
@@ -1556,9 +1556,18 @@ const STI={addr:'Morada',places:'Locais',saved:'Localização guardada',online:'
 const openS=(k,forWhat)=>{sKind=k;sFor=forWhat||'to';$('sT').textContent=sFor==='from'?'Partida: '+STI[k]:STI[k];$('sIn').value='';$('sHint').textContent='';sItems=[];
  const ph={addr:'Rua, cidade, código postal…',places:'Filtrar por nome (opcional)',saved:'Procurar nos seus pontos',online:'Nome da empresa, armazém, cliente…',hist:'Filtrar',routes:'Filtrar',trips:'Filtrar',coord:'Ex.: 39.36386, -9.09560'};$('sIn').placeholder=ph[k];
  $('sTop').innerHTML=k==='places'?`<div class="chips" id="chips">${[['park','Parques de camiões'],['fuel','Postos'],['sa','Áreas de serviço'],['svc','Serviços camionistas']].map(([c,l])=>`<button type="button" data-c="${c}" class="${c===sCat?'on':''}">${l}</button>`).join('')}</div>`
-  :k==='routes'&&rt&&dest?`<div class="inrow" style="margin-bottom:8px"><input id="rName" placeholder="Nome da rota (ex.: Casa → Armazém Maia)" value="${esc(routeName())}"><button type="button" id="saveRoute" class="btn sm">Guardar a rota atual</button></div>`:k==='addr'&&sFor==='from'?'<div class="chips"><button type="button" id="useGps" class="on">Usar a minha localização (GPS)</button></div>':'';
- if(k==='coord')$('sHint').textContent='Aceita graus decimais, graus e minutos, ou graus, minutos e segundos (N/S, E/W/O).';
- if(!$('sDlg').open)$('sDlg').showModal();setTimeout(()=>$('sIn').focus(),60);sSearch()};
+  :k==='routes'&&rt&&dest?`<div class="inrow" style="margin-bottom:8px"><input id="rName" placeholder="Nome da rota (ex.: Casa → Armazém Maia)" value="${esc(routeName())}"><button type="button" id="saveRoute" class="btn sm">Guardar a rota atual</button></div>`:k==='addr'&&sFor==='from'?'<div class="chips"><button type="button" id="useGps" class="on">Usar a minha localização (GPS)</button></div>'
+  :k==='coord'?(()=>{const c=herePos();return`<div class="cbox"><label>1. Latitude (Norte)<input id="cLat" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${c.lat.toFixed(5)}"></label><label>2. Longitude (Este / Oeste: com − à frente é Oeste)<input id="cLng" inputmode="decimal" enterkeyhint="go" autocomplete="off" value="${c.lng.toFixed(5)}"></label><button type="button" class="btn" id="cGo">Ir para estas coordenadas</button></div>`})():'';
+ $('sIn').style.display=k==='coord'?'none':'';
+ if(k==='coord'){$('sHint').textContent='Já vêm com a sua posição atual: mude só os números que precisar. Também aceita graus, minutos e segundos (N/S, E/W/O).';
+  const sync=()=>{const f=v=>v.trim().replace(/^(-?\d+),(\d+)$/,'$1.$2');$('sIn').value=`${f($('cLat').value)}, ${f($('cLng').value)}`;clearTimeout(sT);sT=setTimeout(sSearch,80)};
+  const end=el=>{el.focus();const n=el.value.length;try{el.setSelectionRange(n,n)}catch{}};
+  $('cLat').oninput=$('cLng').oninput=sync;sync();
+  $('cLat').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();end($('cLng'))}};
+  $('cLng').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('cGo').click()}};
+  $('cGo').onclick=async()=>{sync();clearTimeout(sT);await sSearch();if(sItems[0])pickS(0);else $('sHint').textContent='Coordenadas não reconhecidas. Confira os números.'};
+  setTimeout(()=>end($('cLat')),80)}
+ if(!$('sDlg').open)$('sDlg').showModal();if(k!=='coord')setTimeout(()=>$('sIn').focus(),60);sSearch()};
 $('sBack').onclick=()=>{$('sDlg').close();openNR()};
 $('sForm').addEventListener('submit',async e=>{e.preventDefault();if(e.submitter?.value===''){$('sDlg').close();return}clearTimeout(sT);if(!sItems[0])await sSearch();if(sItems[0])pickS(0)});
 $('sTop').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){sCat=c;[...$('chips').children].forEach(b=>b.classList.toggle('on',b.dataset.c===c));sSearch()}
@@ -1861,7 +1870,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-05b';
+const BUILD='2026-12-05c';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
