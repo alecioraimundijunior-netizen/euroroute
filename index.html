@@ -75,6 +75,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .listen b{display:block;font-size:13px;color:var(--mute);font-weight:600;margin-bottom:4px}
 @media(prefers-reduced-motion:reduce){.voice.on .mic{animation:none}}
 .voice .mic{width:44px;height:44px;border-radius:50%;background:var(--route);display:grid;place-items:center}
+.rb.loc{position:absolute;right:16px;bottom:96px;z-index:4;width:62px;padding:0;color:var(--route)}.rb.loc.on{background:var(--route);color:#fff}
 .rb{min-width:62px;height:62px;border-radius:31px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--panel);color:var(--ink);font:800 16px Figtree;padding:0 18px;box-shadow:0 10px 24px -12px #0006}
 .rb.go{background:var(--route);color:#fff}.rb.park{background:var(--org);color:#fff;font-size:26px}
 .pk{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -160,6 +161,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <div class="card spd" id="spdC"><b id="spd">–</b><span>km/h</span></div>
    <div><button class="card prof" id="profBtn" title="Mudar perfil do camião" hidden></button><div class="lim" id="lim">90</div></div>
   </div>
+  <button class="rb loc" id="locBtn" title="A minha localização" aria-label="A minha localização"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M24 4 4 12.5l8.5 3 3 8.5z" fill="currentColor"/></svg></button>
   <div class="dock">
    <button class="rb go" id="start" hidden>Iniciar</button>
    <button class="rb" id="sim" hidden>Simular viagem</button>
@@ -998,6 +1000,17 @@ const stopNav=()=>{
 $('start').onclick=()=>startNav(false);
 $('sim').onclick=()=>startNav(true);
 $('stop').onclick=()=>{stopNav();say('Navegação terminada.')};
+/* botão "a minha localização": durante a viagem volta a seguir o camião; fora dela mostra onde estou */
+let locMk=null;
+const locate2=async()=>{
+ if(nav.on){follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos);return}
+ $('locBtn').classList.add('on');
+ try{const p=await here();
+  if(!locMk){locMk=new H.map.Marker(p,{icon:new H.map.Icon('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#2563ff" opacity=".18"/><circle cx="22" cy="22" r="10" fill="#fff"/><circle cx="22" cy="22" r="7" fill="#2563ff"/></svg>',{anchor:{x:22,y:22}}),zIndex:11});map.addObject(locMk)}else locMk.setGeometry(p);
+  map.getViewModel().setLookAtData({position:p,zoom:15,tilt:0,heading:0});
+  if(omOn&&omap)omap.jumpTo({center:[p.lng,p.lat],zoom:14,bearing:0,pitch:0});
+ }catch(e){toast(e.message)}finally{setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
+$('locBtn').onclick=locate2;
 $('center').onclick=()=>{follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos)};
 
 const go=async()=>{
