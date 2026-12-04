@@ -300,6 +300,11 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="row" style="margin-top:6px"><button class="btn ghost sm" type="button" id="vTest">Ouvir exemplo</button></div>
  <p class="hint" style="margin:4px 0 8px">Só aparecem as vozes em português que o tablet tem. Para ter mais vozes: Definições do Android → Gestão geral → Texto para voz → Google → Instalar dados de voz → Português, e escolha outra voz lá.</p>
  <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
+ <h3 class="sh">Estilo do mapa</h3>
+ <p class="hint" style="margin:0 0 6px">Mapa online (HERE). Toque para experimentar; muda logo.</p>
+ <div class="chips" id="mapSty" style="padding:0 0 8px"><button type="button" data-s="vector">Normal</button><button type="button" data-s="logistics">Camionista</button><button type="button" data-s="lite">Simples</button><button type="button" data-s="explore">Detalhado</button><button type="button" data-s="topo">Relevo</button></div>
+ <p class="hint" style="margin:0 0 6px">Mapa do tablet (sem rede):</p>
+ <div class="chips" id="omSty" style="padding:0 0 8px"><button type="button" data-f="light">Claro</button><button type="button" data-f="white">Branco</button><button type="button" data-f="grayscale">Cinzento</button></div>
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
  <label class="chk"><input type="checkbox" id="sAmb"><span><b>Postos e parques grandes no mapa</b><br>Mesmo sem rota: parques de camiões, áreas de serviço e postos de pesados. Os pequenos não aparecem.</span></label>
  <label class="chk"><input type="checkbox" id="sLimChg"><span><b>Som quando o limite muda</b><br>Duas notas suaves e o sinal do limite pisca.</span></label>
@@ -555,6 +560,7 @@ const start=()=>{
  if(layers.vector.normal.truck)map.addLayer(layers.vector.normal.truck);apply3d();
  /* trânsito dentro do mapa base (fica por baixo dos nomes das estradas); só no modo noite vai por cima */
  if(!layers.vector.normal.traffic)map.addLayer(layers.vector.traffic.map);
+ if(mapSty!=='vector')setTimeout(applyBase,0);
  blueGrp=new H.map.Group({zIndex:1});map.addObject(blueGrp);
  map.addEventListener('mapviewchangestart',()=>{if(!liteOn||nav.on)return;blueGrp?.setVisibility(false);ambGrp?.setVisibility(false)});
  map.addEventListener('mapviewchangeend',()=>{clearTimeout(blueT);blueT=setTimeout(loadBlue,liteOn?1200:700);mineVis();clearTimeout(ambT);ambT=setTimeout(()=>{loadAmb();if(ambGrp)ambGrp.setVisibility(ambOn&&map.getZoom()>=(liteOn?10:9))},liteOn?1200:900)});
@@ -573,8 +579,17 @@ const apply3d=()=>{try{const st=(map.getBaseLayer()?.getProvider?.()||layers.vec
  if(st.getState()===H.map.Style.State.READY)go();else st.addEventListener('change',function f(){if(st.getState()===H.map.Style.State.READY){st.removeEventListener('change',f);go()}})}catch{}};
 /* noite: fundo sem nomes + trânsito + só os nomes por cima (igual ao dia: nomes sempre por cima do trânsito) */
 const hereRaster=res=>new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:2,max:20,tileSize:256,getURL:(x,y,z)=>`https://maps.hereapi.com/v3/${res}/mc/${z}/${x}/${y}/png?style=logistics.night&size=256&lang=pt&apiKey=${encodeURIComponent(key)}`}));
-let nightL=null,nightLbl=null;const nightLayer=()=>nightL||(nightL=hereRaster('background'));const nightLabels=()=>nightLbl||(nightLbl=hereRaster('label'));
-const setNight=()=>{night=!night;document.body.classList.toggle('night',night);$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';if(map){const tl=layers.vector.normal.traffic;map.setBaseLayer(night?nightLayer():(tl||layers.vector.normal.map));try{map.removeLayer(nightLabels())}catch{}if(tl){try{night?map.addLayer(layers.vector.traffic.map):map.removeLayer(layers.vector.traffic.map)}catch{}}if(night){try{map.addLayer(nightLabels())}catch{}}}if(omap)omap.setStyle(omStyle())};
+let mapSty=store.get('mapSty','vector'),omFl=store.get('omFl','light');const rCache={};
+const hereR=(res,sty)=>rCache[res+sty]||(rCache[res+sty]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:2,max:20,tileSize:256,getURL:(x,y,z)=>`https://maps.hereapi.com/v3/${res}/mc/${z}/${x}/${y}/png?style=${sty}&size=256&lang=pt&apiKey=${encodeURIComponent(key)}`})));
+/* mapa base: vetorial da HERE (trânsito já por baixo dos nomes) ou estilos de imagem: fundo + trânsito + só os nomes por cima */
+const applyBase=()=>{if(!map)return;const tl=layers.vector.normal.traffic,tr=layers.vector.traffic.map;
+ Object.values(rCache).forEach(l=>{try{map.removeLayer(l)}catch{}});try{map.removeLayer(tr)}catch{}
+ if(!night&&mapSty==='vector'){map.setBaseLayer(tl||layers.vector.normal.map);if(!tl)map.addLayer(tr);return}
+ const sty=(mapSty==='vector'?'logistics':mapSty)+(night?'.night':'.day');map.setBaseLayer(hereR('background',sty));try{map.addLayer(tr)}catch{}try{map.addLayer(hereR('label',sty))}catch{}};
+const styMark=()=>{[...$('mapSty').children].forEach(b=>b.classList.toggle('on',b.dataset.s===mapSty));[...$('omSty').children].forEach(b=>b.classList.toggle('on',b.dataset.f===omFl))};styMark();
+$('mapSty').onclick=e=>{const v=e.target.dataset.s;if(!v)return;mapSty=v;store.set('mapSty',v);styMark();applyBase();toast('Estilo do mapa: '+e.target.textContent)};
+$('omSty').onclick=e=>{const v=e.target.dataset.f;if(!v)return;omFl=v;store.set('omFl',v);styMark();if(omap)omap.setStyle(omStyle());toast('Mapa do tablet: '+e.target.textContent)};
+const setNight=()=>{night=!night;document.body.classList.toggle('night',night);$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';applyBase();if(omap)omap.setStyle(omStyle())};
 $('night').onclick=setNight;
 
 /* HERE */
@@ -829,7 +844,7 @@ const roadLbl=bl=>{const k=1.45,sc=v=>typeof v==='number'?+(v*k).toFixed(1):Arra
   L.layout['text-size']=sc(l.layout?.['text-size']??12);if(l.id==='roads_shields'){if(l.layout?.['icon-size']!=null)L.layout['icon-size']=sc(l.layout['icon-size']);else L.layout['icon-size']=k;L.layout['text-font']=['Noto Sans Medium']}
   else{L.paint['text-color']=night?'#ffffff':'#11151c';L.paint['text-halo-color']=night?'#000000':'#ffffff';L.paint['text-halo-width']=2.6;L.layout['text-font']=['Noto Sans Medium']}
   return L})};
-const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':'light');const base=new URL('vendor/',location.href).href;
+const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':(typeof omFl==='string'?omFl:'light'));const base=new URL('vendor/',location.href).href;
  return{version:8,glyphs:base+'fonts/{fontstack}/{range}.pbf',sprite:base+'sprites/'+(night?'dark':'light'),
   sources:{protomaps:{type:'vector',tiles:['offline://{z}/{x}/{y}'],maxzoom:Math.max(14,...omArch.map(a=>a.h.maxZoom)),attribution:'© OpenStreetMap'},
    route:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
@@ -1968,7 +1983,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-05m',VER='v1.81';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-05n',VER='v1.82';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
