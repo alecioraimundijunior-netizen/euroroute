@@ -25,7 +25,7 @@ body.night{--panel:#141920;--ink:#eef2f7;--mute:#93a0b0;--line:#232a35;--soft:#2
 html,body{margin:0;height:100%}
 body{font:16px/1.4 Figtree,system-ui,sans-serif;color:var(--ink);background:#05070a;overflow:hidden}
 b,.n{font-weight:800;font-variant-numeric:tabular-nums}
-.app{display:flex;height:100vh;height:100dvh}
+.app{display:flex;height:100vh;height:100dvh;position:relative}
 .mapw{position:relative;flex:1}
 #map{position:absolute;inset:0}
 #omap{position:absolute;inset:0;display:none;z-index:1;background:#e8e6e1}#omap.on{display:block}body.night #omap{background:#1c2129}
@@ -123,6 +123,12 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .eta .toll{font-size:15px;color:var(--mute);margin-top:4px;cursor:pointer}.eta .toll b{color:var(--ink)}
 .eta .sub{display:flex;gap:16px;font-size:20px;margin-top:6px}
 .eta .to{font-size:14px;color:var(--mute);margin-top:2px}
+.sideTog{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;font:700 14px Figtree,sans-serif;padding:7px 0;cursor:pointer}
+body.sideMin #tachoBox,body.sideMin #stops{display:none!important}
+@media(min-width:901px){body.sideMin .side{position:absolute;right:12px;top:12px;width:240px!important;height:auto;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 34px -14px #000a;z-index:6}
+ body.sideMin .eta{border-bottom:0;padding:6px 14px 12px}body.sideMin .stat{padding:10px 14px 0}body.sideMin .eta .big{font-size:40px}body.sideMin .eta .sub{font-size:17px}
+ body.sideMin .jv,body.sideMin .noOvt{right:266px}body.sideMin .jv{width:min(470px,calc(100% - 300px))}}
+@media(max-width:900px){body.sideMin .side{height:auto}}
 .tacho{margin:14px 16px 6px;padding:12px 14px;border-radius:14px;background:var(--soft)}
 .tacho .h{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
 .tacho .h b{font-size:22px;color:var(--org)}
@@ -223,6 +229,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <div class="sub"><span id="dur">–</span><span id="dist">–</span></div>
    <div class="toll" id="toll" role="button" tabindex="0" title="Com ou sem portagens"></div>
    <div class="to" id="dest">Toque em “Nova rota” para escolher o destino</div>
+   <button type="button" class="sideTog" id="sideTog"></button>
   </div>
   <div class="tacho" id="tachoBox" role="button" tabindex="0" title="Abrir o tacógrafo" style="cursor:pointer">
    <div class="h"><span>Condução restante</span><b class="n" id="left">4 h 30</b></div>
@@ -1413,7 +1420,12 @@ const locate2=async(quiet)=>{
 $('locBtn').onclick=()=>locate2();
 /* se os botões de baixo não cabem numa linha, o "Ei GPS" fica só com o microfone */
 const fitDock=()=>{const w=document.querySelector('.mapw');if(!w)return;const d=document.querySelector('.dock'),need=()=>{const k=[...d.children].filter(c=>c.offsetParent);return k.reduce((a,c)=>a+c.offsetWidth,0)+10*Math.max(0,k.length-1)};w.classList.remove('narrow','tight');if(need()>d.clientWidth)w.classList.add('narrow');if(need()>d.clientWidth)w.classList.add('tight')};
-addEventListener('resize',fitDock);new MutationObserver(fitDock).observe(document.querySelector('.dock'),{attributes:true,subtree:true,attributeFilter:['hidden']});setTimeout(fitDock,500);
+addEventListener('resize',fitDock);
+/* painel da direita: só a chegada fica fixa; o resto recolhe e abre com um toque */
+let sideMin=store.get('sideMin',false);
+const sideSet=v=>{sideMin=v;store.set('sideMin',v);document.body.classList.toggle('sideMin',v);$('sideTog').innerHTML=v?'Mostrar detalhes ▾':'Esconder detalhes ▴';
+ requestAnimationFrame(()=>{try{map?.getViewPort().resize()}catch{}try{omap?.resize()}catch{}fitDock()})};
+$('sideTog').onclick=()=>sideSet(!sideMin);sideSet(sideMin);new MutationObserver(fitDock).observe(document.querySelector('.dock'),{attributes:true,subtree:true,attributeFilter:['hidden']});setTimeout(fitDock,500);
 $('center').onclick=()=>{follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos)};
 
 const go=async()=>{
@@ -1814,7 +1826,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04x';
+const BUILD='2026-12-04y';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
