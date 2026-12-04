@@ -237,6 +237,10 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="bar2" id="omBar" hidden><i id="omBarI"></i></div><div class="msg" id="omMsg"></div>
  <label class="chk"><input type="checkbox" id="sOmForce"><span><b>Usar sempre o mapa sem rede</b><br>Para experimentar com rede.</span></label>
  <h3 class="sh">Aplicação</h3>
+ <h3 class="sh">Voz</h3>
+ <div class="seg" id="vSeg"><button type="button" data-g="f">Feminina (suave)</button><button type="button" data-g="m">Masculina</button></div>
+ <div id="vList"></div>
+ <div class="row" style="margin-top:6px"><button class="btn ghost sm" type="button" id="vTest">Ouvir exemplo</button></div>
  <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
  <label class="chk"><input type="checkbox" id="s3d"><span><b>Edifícios em 3D</b><br>Deixa o mapa mais pesado. Desligado, o mapa fica mais fluido.</span></label>
  <div class="menu">
@@ -382,10 +386,19 @@ const toast=t=>{$('toast').textContent=t;$('toast').style.display='block';clearT
 const tick=()=>$('clock').textContent=clock(new Date());setInterval(tick,10000);tick();
 
 /* voz */
-let voiceOn=store.get('voice',true),ptVoice=null;
-const pickVoice=()=>{const v=window.speechSynthesis?.getVoices?.()||[];ptVoice=v.find(x=>x.lang==='pt-PT')||v.find(x=>x.lang?.startsWith('pt'))||null};
+/* voz: feminina (suave) ou masculina; o navegador não diz o género das vozes, por isso adivinha-se pelo nome
+   e, se o tablet só tiver uma voz portuguesa, muda-se o tom (mais grave para a masculina, mais suave para a feminina) */
+let voiceOn=store.get('voice',true),ptVoice=null,vGender=store.get('vGender','f'),vName=store.get('vName',''),ptVoices=[];
+const FEM=/joana|raquel|luciana|francisca|helena|maria|fernanda|ines|inês|catarina|ana\b|female|feminin|mulher|thalita|leila|vit[oó]ria|camila|brenda|elza|giovanna|yara|manuela|leticia|let[ií]cia/i;
+const MAS=/duarte|cristiano|daniel|ricardo|antonio|ant[oó]nio|humberto|julio|j[uú]lio|nicolau|valerio|male\b|masculin|homem|donato|fabio|f[aá]bio/i;
+const vg=v=>FEM.test(v.name+' '+v.voiceURI)?'f':MAS.test(v.name+' '+v.voiceURI)&&!/female/i.test(v.name)?'m':'?';
+const pickVoice=()=>{const v=window.speechSynthesis?.getVoices?.()||[];ptVoices=v.filter(x=>x.lang?.toLowerCase().startsWith('pt')).sort((a,b)=>(b.lang==='pt-PT')-(a.lang==='pt-PT')||(b.localService-a.localService));
+ ptVoice=ptVoices.find(x=>x.name===vName)||ptVoices.find(x=>x.lang==='pt-PT'&&vg(x)===vGender)||ptVoices.find(x=>vg(x)===vGender)||ptVoices.find(x=>x.lang==='pt-PT')||ptVoices[0]||null;if($('vList'))renderVoices()};
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch{}
-const say=t=>{if(!voiceOn)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='pt-PT';if(ptVoice)u.voice=ptVoice;speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}};
+const vTone=()=>{const g=ptVoice?vg(ptVoice):'?';if(vGender==='f')return g==='m'?{p:1.35,r:.95}:{p:1.08,r:.93};return g==='f'||g==='?'&&ptVoices.length<2?{p:.72,r:.98}:{p:.95,r:1}};
+const say=t=>{if(!voiceOn)return;try{const u=new SpeechSynthesisUtterance(t);u.lang=ptVoice?.lang||'pt-PT';if(ptVoice)u.voice=ptVoice;const k=vTone();u.pitch=k.p;u.rate=k.r;speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}};
+const renderVoices=()=>{if(!$('vList'))return;[...$('vSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.g===vGender));
+ $('vList').innerHTML=ptVoices.length?ptVoices.map((v,i)=>`<div class="mrow"><div><b>${esc(v.name.replace(/^(Google|Microsoft|Samsung)\s*/,''))}</b><br><span>${esc(v.lang)}${vg(v)==='f'?' · feminina':vg(v)==='m'?' · masculina':''}${v===ptVoice?' · em uso':''}</span></div><div class="row"><button class="btn ghost sm" type="button" data-vt="${i}">Ouvir</button><button class="btn sm" type="button" data-vu="${i}" ${v===ptVoice?'disabled':''}>Usar</button></div></div>`).join(''):'<div class="empty">O tablet não tem vozes portuguesas instaladas. Instale-as em Definições → Idioma → Conversão de texto em voz.</div>'};
 
 /* perfis */
 let profiles=store.get('profiles',[{name:'Meu camião 40 t',w:40,h:4,wi:2.55,l:16.5,a:5,t:1,drv:'0:00'}]);
@@ -651,6 +664,10 @@ const omImport=async file=>{if(!navigator.storage?.getDirectory){$('omMsg').text
 $('omImpBtn').onclick=()=>$('omFile').click();$('omFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)omImport(f)};
 $('omList').onclick=async e=>{const n=e.target.dataset.omdel;if(!n)return;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tocar outra vez';return}
  try{await (await omDir()).removeEntry(n)}catch{}omReady=null;if(omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}omRender();omUpdate()};
+const vSample=()=>{const v=voiceOn;voiceOn=true;say('Daqui a 500 metros, saia à direita em direção ao Porto.');voiceOn=v};
+$('vSeg').onclick=e=>{const g=e.target.dataset.g;if(!g)return;vGender=g;vName='';store.set('vGender',g);store.set('vName','');pickVoice();renderVoices();vSample()};
+$('vList').onclick=e=>{const t=e.target.dataset.vt,u=e.target.dataset.vu;if(t!=null){const keep=ptVoice;ptVoice=ptVoices[+t];vSample();ptVoice=keep}if(u!=null){ptVoice=ptVoices[+u];vName=ptVoice.name;store.set('vName',vName);renderVoices();vSample()}};
+$('vTest').onclick=vSample;
 $('sAz').onchange=e=>{azOn=e.target.checked;store.set('autoZoom',azOn)};
 $('s3d').onchange=e=>{b3d=e.target.checked;store.set('b3d',b3d);apply3d();toast(b3d?'Edifícios em 3D ligados':'Edifícios em 3D desligados')};
 $('sOmForce').onchange=e=>{omForce=e.target.checked;store.set('omForce',omForce);omUpdate()};
@@ -1349,7 +1366,7 @@ $('voice').onclick=listenOnce;
 /* menu */
 const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showVoice();
 $('menuBtn').onclick=()=>$('menuDlg').showModal();
-const openSet=()=>{$('s3d').checked=b3d;$('sAz').checked=azOn;omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
+const openSet=()=>{pickVoice();renderVoices();$('s3d').checked=b3d;$('sAz').checked=azOn;omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
 $('setBtn').onclick=openSet;
 $('sToll').onchange=e=>setToll(e.target.checked);
 const setAv=(k,v)=>{avoidX[k]=v;store.set('avoidX',avoidX);toast((v?'A evitar ':'A permitir ')+(k==='ferry'?'ferries':'túneis'));replan()};
