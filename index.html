@@ -156,7 +156,7 @@ body.small .toast{top:auto;bottom:84px}
 .empty{color:var(--mute);font-size:15px;padding:12px 4px}
 dialog.big{width:min(560px,94vw);max-height:90vh;padding:0;overflow:auto}dialog.big form{padding:0 0 10px}
 .dh{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:3px solid var(--org);position:sticky;top:0;background:var(--panel);z-index:1}.dh h2{flex:1;margin:0}
-.x{border:0;background:var(--line);color:var(--ink);width:40px;height:40px;border-radius:12px;font:700 18px Figtree,sans-serif;cursor:pointer}.x.back{font-size:28px;line-height:1}
+.xa{position:sticky;top:0;float:right;margin:-10px -10px 0 10px;z-index:2;box-shadow:0 2px 8px #0002}.x{border:0;background:var(--line);color:var(--ink);width:40px;height:40px;border-radius:12px;font:700 18px Figtree,sans-serif;cursor:pointer}.x.back{font-size:28px;line-height:1}
 .mlist{display:grid}.mi{display:flex;align-items:center;gap:16px;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:14px 20px;text-align:left;cursor:pointer;font:600 19px Figtree,sans-serif}
 .mi:hover,.mi:focus-visible{background:var(--soft)}.mic{width:44px;height:44px;border-radius:12px;background:var(--line);display:grid;place-items:center;color:var(--route);flex:none}.mi.danger .mic{color:var(--red)}
 .ml small{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-top:2px}.msep{height:8px;background:var(--line)}
@@ -1857,7 +1857,11 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-05a';
+/* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
+document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
+ let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
+ d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
+const BUILD='2026-12-05b';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
