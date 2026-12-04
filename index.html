@@ -70,6 +70,8 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .prof[hidden]{display:none!important}.prof{padding:8px 12px;font-size:14px;font-weight:600;display:flex;gap:10px;cursor:pointer;border:0;font-family:inherit}
 .prof span+span{border-left:1px solid var(--line);padding-left:10px}
 .dock{position:absolute;left:236px;right:16px;bottom:16px;display:flex;gap:10px;z-index:4;flex-wrap:nowrap;justify-content:flex-end;align-items:flex-end}.dock>*{flex:none}
+.actRow{display:flex;gap:10px}.actRow button{flex:1;min-height:64px;border:3px solid transparent;border-radius:16px;color:#fff;font:800 18px Figtree,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px}.actRow button small{font-size:13px;font-weight:600;opacity:.9}.actRow button.sel{border-color:var(--ink);box-shadow:0 0 0 3px var(--panel) inset}
+.stopAsk{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);z-index:6;width:min(520px,92%);padding:14px 16px;display:none;flex-direction:column;gap:10px}.stopAsk.on{display:flex}.stopAsk b{font-size:18px}.sa-hint{font-size:13px;color:var(--mute)}
 .welc{position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);z-index:6;background:var(--blue,#1d4ed8);color:#fff;font:700 22px/1.2 Figtree,sans-serif;padding:12px 22px;border-radius:14px;box-shadow:0 6px 20px #0004;pointer-events:none;opacity:0;white-space:nowrap}.welc.on{animation:welc 6s ease forwards}@keyframes welc{0%{opacity:0;transform:translate(-50%,-140%)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-140%)}}
 .mapw.tight .rb{padding-left:12px;padding-right:12px;font-size:15px}.mapw.tight #center{font-size:0}.mapw.tight #center::after{content:'⌖';font-size:24px}.mapw.narrow .vt{display:none}.mapw.narrow .voice{padding:0 9px}.mapw.narrow #sim{font-size:0}.mapw.narrow #sim::after{content:'Simular';font-size:16px}
 .voice{display:flex;align-items:center;gap:12px;height:62px;padding:0 22px 0 9px;border-radius:31px;background:var(--ink);color:var(--panel);font:700 19px Figtree,sans-serif;border:0;cursor:pointer}
@@ -193,6 +195,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <button class="rb" id="menuBtn" title="Menu"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   </div>
   <div class="welc" id="welc"></div>
+  <div class="card stopAsk" id="stopAsk"><b>Camião parado. O que está a fazer?</b><div class="actRow"><button type="button" data-a="rest" class="a-rest">Pausa</button><button type="button" data-a="work" class="a-work">Trabalho<small>martelos</small></button><button type="button" data-a="avail" class="a-avail">Disponibilidade</button></div><span class="sa-hint">Se não tocar, conta como pausa.</span></div>
   <div class="card toast" id="toast"></div>
   <div class="card busy" id="busy" hidden><span class="spin"></span><b id="busyT">A calcular a rota…</b></div>
   <div class="card listen" id="listen" aria-live="polite"><b id="listenH">A ouvir…</b><span id="listenT"></span></div>
@@ -328,9 +331,10 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="day" id="tDay"></div>
  <div class="leg"><span><b class="a-drive"></b>Condução</span><span><b class="a-work"></b>Trabalho</span><span><b class="a-avail"></b>Disponibilidade</span><span><b class="a-rest"></b>Pausa/descanso</span></div>
  <p id="tSrc" style="margin-top:10px"></p>
+ <div style="font-weight:700;margin:6px 0">Agora estou em</div>
+ <div class="actRow" id="tAct" style="margin-bottom:12px"><button type="button" data-a="rest" class="a-rest">Pausa</button><button type="button" data-a="work" class="a-work">Trabalho<small>martelos</small></button><button type="button" data-a="avail" class="a-avail">Disponibilidade</button></div>
  <div class="row" style="margin-bottom:10px">
   <button class="btn sm" type="button" id="tFileBtn">Carregar cartão (.ddd)</button><input class="file" type="file" id="tFile" accept=".ddd,.DDD,.c1b,.C1B,.tgd,.TGD,.esm,.ESM,application/octet-stream">
-  <button class="btn ghost sm" type="button" id="tBreak">Começar pausa</button>
   <button class="btn ghost sm" type="button" id="tBt">Tacógrafo Bluetooth</button>
  </div>
  <div class="row"><button class="btn ghost sm" type="button" id="tClear">Apagar registo</button><button class="btn" value="">Fechar</button></div>
@@ -874,8 +878,17 @@ const setBlue=on=>{blueOn=on;store.set('blue',on);$('mBlue').textContent='Camada
 let tlog=store.get('tacho',[]),tsrc=store.get('tachoSrc','');
 const saveLog=()=>{const cut=Date.now()-28*864e5;tlog=tlog.filter((x,i)=>x.t>cut||i===tlog.length-1);store.set('tacho',tlog)};
 const logAct=(a,t=Date.now())=>{const l=tlog[tlog.length-1];if(l&&l.a===a)return;if(l&&t-l.t<20000)l.a=a;else tlog.push({t,a});saveLog()};
-let stillSince=0;
-const logMotion=(sp,now)=>{if(sp>1.5){stillSince=0;logAct('drive',now)}else{if(!stillSince)stillSince=now;if(now-stillSince>60000)logAct('rest',stillSince)}};
+let stillSince=0,stillAct='rest',askT=0;
+/* camião parado mais de 1 min: conta pausa e pergunta se é pausa, trabalho (martelos) ou disponibilidade; ao arrancar volta a condução */
+const logMotion=(sp,now)=>{if(sp>1.5){if(stillSince&&$('stopAsk').classList.contains('on'))hideAsk();stillSince=0;stillAct='rest';logAct('drive',now)}
+ else{if(!stillSince)stillSince=now;if(now-stillSince>60000){const was=tlog[tlog.length-1]?.a;logAct(stillAct,stillSince);if(was==='drive')showAsk()}}};
+const markAct=()=>{const a=tlog[tlog.length-1]?.a;document.querySelectorAll('.actRow button').forEach(b=>b.classList.toggle('sel',b.dataset.a===a))};
+const showAsk=()=>{markAct();$('stopAsk').classList.add('on');clearTimeout(askT);askT=setTimeout(hideAsk,180000)};
+const hideAsk=()=>{clearTimeout(askT);$('stopAsk').classList.remove('on')};
+const setAct=a=>{const l=tlog[tlog.length-1];if(l&&l.a==='drive'&&nav.on&&!nav.sim&&!stillSince){toast('Em andamento conta como condução');return}
+ stillAct=a;const t=stillSince||Date.now();if(l&&l.a!=='drive'&&l.t>=t-1000)l.a=a;else logAct(a,t);saveLog();markAct();syncDriven();if(rt)panel(nav.along,true);
+ toast(a==='rest'?'A contar pausa':a==='work'?'A contar trabalho (martelos)':'A contar disponibilidade')};
+document.querySelectorAll('.actRow button').forEach(b=>b.onclick=()=>{setAct(b.dataset.a);if(b.closest('#stopAsk'))hideAsk();else openTacho()});
 const segs=(from=0)=>{const now=Date.now(),out=[];for(let i=0;i<tlog.length;i++){const a=tlog[i],e=i+1<tlog.length?tlog[i+1].t:now;if(e<=from)continue;out.push({a:a.a,s:Math.max(a.t,from),e})}return out};
 const tacho=()=>{
  const now=Date.now(),all=segs();
@@ -901,11 +914,10 @@ const openTacho=()=>{
  const d0=new Date();d0.setHours(0,0,0,0);const st=+d0,en=st+864e5;
  $('tDay').innerHTML=segs(st).map(g=>`<i class="a-${g.a}" style="width:${(Math.min(g.e,en)-g.s)/864e5*100}%;margin-left:${g===segs(st)[0]?(g.s-st)/864e5*100:0}%" title="${esc(clock(new Date(g.s)))}"></i>`).join('');
  $('tSrc').textContent=(T.restDue?`Descanso diário de 11 h deve começar até às ${clock(new Date(T.restDue))}. `:'')+(tsrc?`Dados: ${tsrc}.`:T.has?'Dados registados por esta app enquanto navega.':'Ainda sem registo. Carregue o ficheiro do cartão ou navegue com a app.');
- const l=tlog[tlog.length-1];$('tBreak').textContent=l&&l.a==='rest'?'Terminar pausa':'Começar pausa';
+ markAct();
  if(!$('tachoDlg').open)$('tachoDlg').showModal();
 };
 $('tachoBox').onclick=openTacho;$('tachoBox').onkeydown=e=>{if(e.key==='Enter')openTacho()};
-$('tBreak').onclick=()=>{const l=tlog[tlog.length-1];logAct(l&&l.a==='rest'?'work':'rest');openTacho();if(rt)panel(nav.along,true)};
 $('tClear').onclick=()=>{tlog=[];tsrc='';store.set('tacho',[]);store.set('tachoSrc','');openTacho()};
 $('tBt').onclick=()=>toast('A ligação Bluetooth ao tacógrafo inteligente precisa do acordo com o fabricante (VDO, Stoneridge). Por agora use o ficheiro do cartão.');
 $('tFileBtn').onclick=()=>$('tFile').click();
