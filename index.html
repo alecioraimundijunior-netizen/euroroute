@@ -483,7 +483,7 @@ const start=()=>{
  layers=platform.createDefaultLayers({lg:'por'});
  map=new H.Map($('map'),layers.vector.normal.map,{center:{lat:39.6,lng:-8.4},zoom:7,pixelRatio:Math.min(window.devicePixelRatio||1,1.5),padding:{top:60,left:440,bottom:160,right:60}});
  new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
- const ui=H.ui.UI.createDefault(map,layers,'pt-PT');ui.getControl('mapsettings')?.setAlignment('top-right');
+ const ui=H.ui.UI.createDefault(map,layers,'pt-PT');ui.getControl('mapsettings')?.setAlignment('top-right');try{const zc=ui.getControl('zoom');zc.setAlignment('right-middle');const ze=zc.getElement();if(ze)ze.id='zoomCtl';setTimeout(()=>{try{lyApply()}catch{}},300)}catch{}
  if(layers.vector.normal.truck)map.addLayer(layers.vector.normal.truck);apply3d();
  map.addLayer(layers.vector.traffic.map);
  blueGrp=new H.map.Group({zIndex:1});map.addObject(blueGrp);
@@ -987,7 +987,7 @@ const stopCheck=async t0=>{const p=nav.pos;
  stillAct='work';const l=tlog[tlog.length-1];if(l&&l.a!=='drive'&&l.t>=t0-1000){l.a='work';saveLog()}else logAct('work',t0);syncDriven();if(rt)panel(nav.along,true);workShow(t0);
  toast('Parado no trânsito: condução em pausa, a contar martelos');setTimeout(()=>{if(stillSince===t0&&!$('stopAsk').classList.contains('on'))showAsk()},540000)};
 /* ecrã personalizável: cada grupo pode ser arrastado, mudado de tamanho ou escondido; guardado no tablet (er.layout) */
-const LY=[{k:'man',nm:'Manobra e avisos',sel:['#man','#then','#alerts']},{k:'jv',nm:'Imagem das saídas',sel:['#jv']},{k:'speed',nm:'Velocidade e limite',sel:['.speed']},{k:'dock',nm:'Botões',sel:['.dock']},{k:'loc',nm:'Seta da localização',sel:['#locBtn']},{k:'ovt',nm:'Proibido ultrapassar',sel:['#noOvt']},{k:'work',nm:'Martelos parado',sel:['#workBox']},{k:'side',nm:'Painel da direita',sel:['.side'],fixed:1}];
+const LY=[{k:'man',nm:'Manobra e avisos',sel:['#man','#then','#alerts']},{k:'jv',nm:'Imagem das saídas',sel:['#jv']},{k:'speed',nm:'Velocidade e limite',sel:['.speed']},{k:'dock',nm:'Botões',sel:['.dock']},{k:'loc',nm:'Seta da localização',sel:['#locBtn']},{k:'ovt',nm:'Proibido ultrapassar',sel:['#noOvt']},{k:'work',nm:'Martelos parado',sel:['#workBox']},{k:'zoom',nm:'Zoom + −',sel:['#zoomCtl']},{k:'side',nm:'Painel da direita',sel:['.side'],fixed:1}];
 let lay=store.get('layout',{});
 const lyEls=g=>g.sel.map(q=>document.querySelector(q)).filter(Boolean);
 const lyApply=()=>{const sd=document.querySelector('.side');if(sd){sd.style.width=lay.side?.w&&innerWidth>900?lay.side.w+'px':'';if($('lySideW'))$('lySideW').textContent=(lay.side?.w||280)+' px'}LY.forEach(g=>{const c=lay[g.k]||{};lyEls(g).forEach(el=>{el.classList.toggle('lhide',!!c.hide);if(g.fixed)return;el.style.translate=c.dx||c.dy?`${c.dx||0}px ${c.dy||0}px`:'';el.style.scale=c.s&&c.s!==1?String(c.s):'';el.style.transformOrigin=g.k==='ovt'?'right top':g.k==='dock'?'right bottom':g.k==='speed'?'left bottom':g.k==='loc'?'right bottom':'left top'})});
@@ -1681,7 +1681,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04l';
+const BUILD='2026-12-04m';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
