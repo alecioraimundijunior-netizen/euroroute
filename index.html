@@ -270,10 +270,11 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="row"><button class="btn" value="">Fechar</button></div>
 </form></dialog>
 
+<dialog id="rtAsk"><form method="dialog"><h2>Rota guardada</h2><p id="rtAskT"></p><div class="row"><button class="btn" value="yes">Usar a rota guardada</button><button class="btn ghost" value="no">Não, rota normal</button></div></form></dialog>
 <dialog id="nrDlg" class="big"><form method="dialog">
  <div class="dh"><h2>Nova rota para…</h2><button class="x" value="" aria-label="Fechar">✕</button></div>
  <div class="from"><span>Partida</span><b id="fromLbl">A minha localização</b><button class="btn sm" type="button" id="fromChg">Mudar partida</button></div>
- <div class="mlist"><button class="mi" value="addr"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M11 21V3M11 5h8l2 2.5L19 10h-8M11 12H5l-2 2.5L5 17h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></span><span class="ml">Morada<small>Rua, cidade, código postal</small></span></button><button class="mi" value="places"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-7-7-12a7 7 0 0 1 14 0c0 5-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--panel)"/></svg></span><span class="ml">Locais<small>Parques, postos e áreas de serviço</small></span></button><button class="mi" value="saved"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/></svg></span><span class="ml">Localização guardada<small>Os seus pontos e parques guardados</small></span></button><button class="mi" value="online"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l6 6M3 10h14M10 3c-2.5 3-2.5 11 0 14M10 3c2.5 3 2.5 11 0 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="ml">Pesquisar online<small>Empresas, armazéns, clientes</small></span></button><button class="mi" value="hist"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ml">Histórico</span></button><button class="mi" value="routes"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 17v-4a2 2 0 0 1 2-2h3M13 9l2 2-2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ml">Rotas guardadas</span></button><button class="mi" value="coord"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 8h16M4 16h16M8 4v16M16 4v16" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></span><span class="ml">Coordenadas</span></button></div>
+ <div class="mlist"><button class="mi" value="addr"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M11 21V3M11 5h8l2 2.5L19 10h-8M11 12H5l-2 2.5L5 17h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></span><span class="ml">Morada<small>Rua, cidade, código postal</small></span></button><button class="mi" value="places"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-7-7-12a7 7 0 0 1 14 0c0 5-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--panel)"/></svg></span><span class="ml">Locais<small>Parques, postos e áreas de serviço</small></span></button><button class="mi" value="saved"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/></svg></span><span class="ml">Localização guardada<small>Os seus pontos e parques guardados</small></span></button><button class="mi" value="online"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l6 6M3 10h14M10 3c-2.5 3-2.5 11 0 14M10 3c2.5 3 2.5 11 0 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="ml">Pesquisar online<small>Empresas, armazéns, clientes</small></span></button><button class="mi" value="hist"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ml">Histórico</span></button><button class="mi" value="routes"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 17v-4a2 2 0 0 1 2-2h3M13 9l2 2-2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ml">Rotas guardadas</span></button><button class="mi" value="trips"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span class="ml">Viagens feitas</span></button><button class="mi" value="coord"><span class="mic"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 8h16M4 16h16M8 4v16M16 4v16" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></span><span class="ml">Coordenadas</span></button></div>
 </form></dialog>
 
 <dialog id="sDlg" class="big"><form method="dialog" id="sForm">
@@ -1096,7 +1097,10 @@ $('pinDlg').querySelector('form').addEventListener('submit',async e=>{const v=e.
  const x=pinP;pinP=null;if(!x)return;
  if(v==='wp')addWp({pos:x.pos,nm:x.nm});
  else if(v==='go')goPlace(x.pos,x.nm)});
-const goPlace=async(pos,nm)=>{pinDest={position:pos,address:{label:nm}};$('to').value=nm;const wasNav=nav.on,sim=nav.sim;
+const useRoute=r=>{wps=(r.wps||[]).map(w=>({...w}));renderWps();goPlace(r.dest.position,r.dest.address.label,true)};
+const routeFor=pos=>savedRoutes.find(r=>r.dest?.position&&hav(r.dest.position,pos)<300&&(r.wps||[]).length);
+const askRoute=r=>new Promise(res=>{const d=$('rtAsk');$('rtAskT').textContent=`Tem uma rota guardada para aqui: “${r.nm}”${r.wps?.length?` (passa por ${r.wps.map(w=>w.nm).join(', ')})`:''}. Quer usá-la?`;d.onclose=()=>res(d.returnValue==='yes');d.returnValue='';d.showModal()});
+const goPlace=async(pos,nm,fromSaved)=>{if(!fromSaved&&!wps.length){const r=routeFor(pos);if(r&&await askRoute(r)){useRoute(r);return}}pinDest={position:pos,address:{label:nm}};$('to').value=nm;const wasNav=nav.on,sim=nav.sim;
  if(wasNav){stopNav();$('from').value='A minha localização'}if(!$('from').value.trim())$('from').value='A minha localização';
  const ok=await go();if(ok){say('Rota para '+nm);if(wasNav)startNav(sim)}};
 /* ficha de um local tocado no mapa: posto, parque, radar, aviso ou um dos meus pontos */
@@ -1148,8 +1152,12 @@ const openParks=()=>{
 };
 $('parkBtn').onclick=openParks;
 $('parkDlg').querySelector('form').addEventListener('submit',e=>{if(e.submitter?.value==='clear'){via=null;toast('Paragem retirada');plan(nav.on?nav.pos:null,'parque')}});
+/* histórico de viagens: só um resumo por viagem (data, de, para, km, tempo, paragens), máx. 100 */
+const tripStart=()=>{if(!dest||!rt)return;trips=[{t:Date.now(),from:(origin?.address?.label||$('from').value||'').split(',')[0].slice(0,60),to:dest.address.label.slice(0,90),pos:dest.position,wps:wps.map(w=>({pos:w.pos,nm:w.nm})),km:null,dur:null,a0:nav.along||0,done:0},...trips].slice(0,100);store.set('trips',trips);nav.trip=trips[0]};
+const tripEnd=()=>{const tr=nav.trip;if(!tr||!nav.on)return;nav.trip=null;tr.dur=Math.round((Date.now()-tr.t)/1000);tr.km=Math.max(0,Math.round((nav.along||0)-tr.a0));tr.done=dest&&rt&&rt.dist-(nav.along||0)<300?1:0;delete tr.a0;
+ if(tr.dur<120&&tr.km<200)trips=trips.filter(x=>x!==tr);store.set('trips',trips)};
 const startNav=async sim=>{
- nav.on=true;nav.sim=sim;nav.cc=undefined;nav.last=0;nav.off=0;follow=true;nav.said={};nav.warned={};nav.mult=4;
+ if(!sim)tripStart();nav.on=true;nav.sim=sim;nav.cc=undefined;nav.last=0;nav.off=0;follow=true;nav.said={};nav.warned={};nav.mult=4;
  $('start').hidden=$('sim').hidden=true;$('stop').hidden=false;$('center').hidden=true;$('search').style.display='none';
  map.getViewPort().setPadding(260,40,40,40);
  try{nav.lock=await navigator.wakeLock?.request('screen')}catch{}
@@ -1163,7 +1171,7 @@ const startNav=async sim=>{
  }
 };
 const stopNav=()=>{
- nav.on=false;cam.cur=cam.tgt=null;cam.z=17;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
+ tripEnd();nav.on=false;cam.cur=cam.tgt=null;cam.z=17;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
  try{nav.lock?.release()}catch{}
  $('stop').hidden=$('center').hidden=true;$('start').hidden=$('sim').hidden=false;$('then').style.display='none';
  truckM.setVisibility(false);map.getViewPort().setPadding(60,60,160,440);
@@ -1280,20 +1288,22 @@ $('nrBtn').onclick=openNR;
 $('fromChg').onclick=()=>{$('nrDlg').close();openS('addr','from')};
 const herePos=()=>nav.pos||lastGps||(map?map.getCenter():{lat:39.6,lng:-8.4});
 const distTxt=p=>{const h=nav.pos||locMk?.getGeometry?.();return h&&p?km(hav(h,p)):''};
-const STI={addr:'Morada',places:'Locais',saved:'Localização guardada',online:'Pesquisar online',hist:'Histórico',routes:'Rotas guardadas',coord:'Coordenadas'};
+const routeName=()=>dest?(dest.address.label.split(',')[0]+(wps.length?` (+${wps.length} paragens)`:'')).slice(0,60):'';
+let trips=store.get('trips',[]);
+const STI={addr:'Morada',places:'Locais',saved:'Localização guardada',online:'Pesquisar online',hist:'Histórico',routes:'Rotas guardadas',coord:'Coordenadas',trips:'Viagens feitas'};
 const openS=(k,forWhat)=>{sKind=k;sFor=forWhat||'to';$('sT').textContent=sFor==='from'?'Partida: '+STI[k]:STI[k];$('sIn').value='';$('sHint').textContent='';sItems=[];
- const ph={addr:'Rua, cidade, código postal…',places:'Filtrar por nome (opcional)',saved:'Procurar nos seus pontos',online:'Nome da empresa, armazém, cliente…',hist:'Filtrar',routes:'Filtrar',coord:'Ex.: 39.36386, -9.09560'};$('sIn').placeholder=ph[k];
+ const ph={addr:'Rua, cidade, código postal…',places:'Filtrar por nome (opcional)',saved:'Procurar nos seus pontos',online:'Nome da empresa, armazém, cliente…',hist:'Filtrar',routes:'Filtrar',trips:'Filtrar',coord:'Ex.: 39.36386, -9.09560'};$('sIn').placeholder=ph[k];
  $('sTop').innerHTML=k==='places'?`<div class="chips" id="chips">${[['park','Parques de camiões'],['fuel','Postos'],['sa','Áreas de serviço'],['svc','Serviços camionistas']].map(([c,l])=>`<button type="button" data-c="${c}" class="${c===sCat?'on':''}">${l}</button>`).join('')}</div>`
-  :k==='routes'&&rt&&dest?'<div class="chips"><button type="button" id="saveRoute" class="on">Guardar a rota atual</button></div>':k==='addr'&&sFor==='from'?'<div class="chips"><button type="button" id="useGps" class="on">Usar a minha localização (GPS)</button></div>':'';
+  :k==='routes'&&rt&&dest?`<div class="inrow" style="margin-bottom:8px"><input id="rName" placeholder="Nome da rota (ex.: Casa → Armazém Maia)" value="${esc(routeName())}"><button type="button" id="saveRoute" class="btn sm">Guardar a rota atual</button></div>`:k==='addr'&&sFor==='from'?'<div class="chips"><button type="button" id="useGps" class="on">Usar a minha localização (GPS)</button></div>':'';
  if(k==='coord')$('sHint').textContent='Aceita graus decimais, graus e minutos, ou graus, minutos e segundos (N/S, E/W/O).';
  if(!$('sDlg').open)$('sDlg').showModal();setTimeout(()=>$('sIn').focus(),60);sSearch()};
 $('sBack').onclick=()=>{$('sDlg').close();openNR()};
 $('sForm').addEventListener('submit',async e=>{e.preventDefault();if(e.submitter?.value===''){$('sDlg').close();return}clearTimeout(sT);if(!sItems[0])await sSearch();if(sItems[0])pickS(0)});
 $('sTop').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){sCat=c;[...$('chips').children].forEach(b=>b.classList.toggle('on',b.dataset.c===c));sSearch()}
- if(e.target.id==='saveRoute'){const nm=(dest.address.label.split(',')[0]+(wps.length?` (+${wps.length} paragens)`:'')).slice(0,60);savedRoutes=[{nm,from:$('from').value,dest:{position:dest.position,address:{label:dest.address.label}},wps:wps.map(w=>({pos:w.pos,nm:w.nm})),t:Date.now()},...savedRoutes.filter(r=>r.nm!==nm)].slice(0,30);store.set('routes',savedRoutes);toast('Rota guardada: '+nm);sSearch()}
+ if(e.target.id==='saveRoute'){const nm=($('rName').value.trim()||routeName()).slice(0,60);savedRoutes=[{nm,from:$('from').value,dest:{position:dest.position,address:{label:dest.address.label}},wps:wps.map(w=>({pos:w.pos,nm:w.nm})),t:Date.now()},...savedRoutes.filter(r=>r.nm!==nm)].slice(0,30);store.set('routes',savedRoutes);toast('Rota guardada: '+nm);sSearch()}
  if(e.target.id==='useGps'){$('from').value='A minha localização';pinFrom=null;fromShow();$('sDlg').close();openNR()}});
 $('sIn').addEventListener('input',()=>{clearTimeout(sT);sT=setTimeout(sSearch,sKind==='addr'||sKind==='online'?350:80)});
-const sRender=()=>{$('sList').innerHTML=sItems.length?sItems.map((x,i)=>`<div data-i="${i}">${x.k?`<span class="k">${esc(x.k)}</span>`:''}${esc(x.nm)}<span>${esc(x.sub||'')}</span></div>`).join(''):`<div style="cursor:default;color:var(--mute)">${esc(sRender.empty||'Nada encontrado.')}</div>`};
+const sRender=()=>{$('sList').innerHTML=sItems.length?sItems.map((x,i)=>`<div data-i="${i}">${x.del?`<button type="button" class="k sdel" data-del="${i}" title="Apagar" style="border:0;background:none;color:var(--red);font-size:18px;cursor:pointer">✕</button>`:''}${x.k?`<span class="k">${esc(x.k)}</span>`:''}${esc(x.nm)}<span>${esc(x.sub||'')}</span></div>`).join(''):`<div style="cursor:default;color:var(--mute)">${esc(sRender.empty||'Nada encontrado.')}</div>`};
 const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ').filter(Boolean),f=x=>w.every(y=>norm(x.nm+' '+(x.sub||'')).includes(y));sRender.empty='Nada encontrado.';
  try{
  if(sKind==='addr'||sKind==='online'){if(q.length<3){sItems=[];sRender.empty=sKind==='addr'?'Escreva pelo menos 3 letras.':'Escreva o nome do sítio.';return sRender()}
@@ -1305,13 +1315,14 @@ const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ')
   sItems=sItems.filter(f)}
  else if(sKind==='saved'){sItems=[...favs.map(x=>({nm:x.nm,sub:'Parque guardado'+(x.city?' · '+x.city:''),pos:x.pos})),...myPois.map(m=>({nm:m.nm,sub:'★ '+(PCAT[m.cat]||PCAT.other)[2],pos:{lat:m.lat,lng:m.lng}}))].filter(f);sItems.forEach(x=>x.k=distTxt(x.pos));sRender.empty=myPois.length||favs.length?'Nada encontrado.':'Ainda não tem pontos guardados. Importe-os em Configurações.'}
  else if(sKind==='hist'){sItems=recent.map(r=>({nm:r.label,sub:r.q&&r.q!==r.label?r.q:'',pos:r.pos,q:r.q})).filter(f);sRender.empty='Ainda não há destinos no histórico.'}
- else if(sKind==='routes'){sItems=savedRoutes.map(r=>({nm:r.nm,sub:[r.wps?.length&&r.wps.length+' paragens',new Date(r.t).toLocaleDateString('pt-PT')].filter(Boolean).join(' · '),route:r})).filter(f);sRender.empty='Ainda não há rotas guardadas. Calcule uma rota e guarde-a aqui.'}
+ else if(sKind==='trips'){sItems=trips.map(r=>({nm:r.to,sub:[new Date(r.t).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}),r.from&&'de '+r.from,r.km!=null&&km(r.km),r.dur!=null&&hm(r.dur),r.done?'chegou':''].filter(Boolean).join(' · '),route:{nm:r.to,dest:{position:r.pos,address:{label:r.to}},wps:r.wps||[]},trip:r})).filter(f);sRender.empty='Ainda não há viagens. Ficam aqui as últimas 100 viagens feitas com navegação.'}
+ else if(sKind==='routes'){sItems=savedRoutes.map(r=>({nm:r.nm,del:r.nm,sub:[r.wps?.length&&r.wps.length+' paragens',new Date(r.t).toLocaleDateString('pt-PT')].filter(Boolean).join(' · '),route:r})).filter(f);sRender.empty='Ainda não há rotas guardadas. Calcule uma rota e guarde-a aqui.'}
  else if(sKind==='coord'){const p=parseCoord(q);sItems=p?[{nm:`${p.lat}, ${p.lng}`,sub:'Toque para usar estas coordenadas',pos:p,coord:1}]:[];sRender.empty=q?'Coordenadas não reconhecidas.':'Escreva as coordenadas.'}
  }catch(e){sItems=[];sRender.empty=e.message}
  sRender()};
-$('sList').onclick=e=>{const i=e.target.closest('[data-i]')?.dataset.i;if(i!=null)pickS(+i)};
+$('sList').onclick=e=>{const d=e.target.closest('[data-del]');if(d){const x=sItems[+d.dataset.del];if(d.dataset.sure){savedRoutes=savedRoutes.filter(r=>r.nm!==x.del);store.set('routes',savedRoutes);toast('Rota apagada: '+x.del);sSearch()}else{d.dataset.sure=1;d.textContent='Apagar?';d.style.fontSize='14px'}return}const i=e.target.closest('[data-i]')?.dataset.i;if(i!=null)pickS(+i)};
 const pickS=async i=>{const x=sItems[i];if(!x)return;$('sDlg').close();
- if(x.route){const r=x.route;wps=(r.wps||[]).map(w=>({...w}));renderWps();goPlace(r.dest.position,r.dest.address.label);return}
+ if(x.route){useRoute(x.route);return}
  let pos=x.pos,nm=x.nm;if(x.coord){const pl=await coordPlace(`${pos.lat}, ${pos.lng}`);nm=pl.address.label}
  if(sFor==='from'){pinFrom={position:pos,address:{label:nm}};$('from').value=nm;fromShow();openNR();return}
  if(!pos&&x.q){pinDest=null;$('to').value=x.q;const wasNav=nav.on,sim=nav.sim;if(wasNav)stopNav();if(await go()&&wasNav)startNav(sim);return}
@@ -1361,6 +1372,10 @@ const nextOf=f=>rt?.fuel.find(x=>f(x)&&x.along>nav.along+100);
 const command=async raw=>{
  const t=norm(raw);if(!t)return;
  let m;
+ if((m=t.match(/\b(?:usa|usar|abre|abrir|carrega|carregar|escolhe|escolher)\b(?: a)? rota (?:guardada )?(?:chamada |do |da |de |para )?(.+)/))){const q=m[1].trim(),ws=q.split(' ').filter(w=>w.length>1);
+  const r=savedRoutes.map(r=>({r,sc:ws.filter(w=>norm(r.nm).includes(w)).length})).filter(x=>x.sc).sort((a,b)=>b.sc-a.sc)[0]?.r;
+  if(!r)return answer(savedRoutes.length?`Não encontrei a rota ${q}. Tenho: ${savedRoutes.slice(0,4).map(r=>r.nm).join(', ')}.`:'Ainda não tem rotas guardadas.');
+  answer("A abrir a rota "+r.nm);useRoute(r);return}
  if(/\b(ultima|mesma|anterior) (rota|viagem)|repet\w* (a )?(rota|viagem)|outra vez (a )?(rota|viagem)/.test(t)){
   const r=recent[0];if(!r)return answer('Ainda não tenho nenhuma rota guardada.');
   return toDest(r.label,true)}
@@ -1397,6 +1412,7 @@ const command=async raw=>{
 };
 const toDest=async(q,startIt)=>{
  const mq=q.match(/^(?:o meu |meu )?(?:ponto|parque|parq)\s+(.+)/);if(mq){const f=poiFind(mq[1]);if(f)q=f.nm}
+ {const nq=norm(q),sr=nq.length>2&&savedRoutes.find(r=>norm(r.nm).includes(nq)||norm(r.dest?.address?.label||'').split(',')[0]===nq.split(',')[0]&&(r.wps||[]).length);if(sr){answer(`Tenho a rota guardada ${sr.nm}. Vou usá-la.`);useRoute(sr);if(startIt)setTimeout(()=>{if(rt&&!nav.on)startNav(false)},6000);return}}
  answer(`A calcular a rota para ${q}.`);
  try{$('to').value=q;let gpsOk=true;
   try{await here()}catch{gpsOk=false}
