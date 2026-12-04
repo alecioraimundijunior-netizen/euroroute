@@ -1529,7 +1529,7 @@ $('search').onsubmit=e=>{e.preventDefault();go()};
 
 /* "Ei GPS": assistente por voz (reconhecimento de fala do navegador, regras simples em português) */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,listening=false,wakeOn=(()=>{if(!store.get('wake2',0)){store.set('wake',true);store.set('wake2',1)}return store.get('wake',true)})(),awaiting=false,lastHeard=0;
+let rec=null,listening=false,wakeOn=(()=>{if(!store.get('wake3',0)){store.set('wake',false);store.set('wake3',1)}return store.get('wake',false)})(),convT=0,awaiting=false,lastHeard=0;
 const norm=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[-.,!?¿¡]/g,' ').replace(/\s+/g,' ').trim();
 const WAKE=/(?:^|\b)(?:(?:ei|hei|hey|he|e|oi|ola|a|ai)\s*)?(?:g\s*p\s*s|gps|jipiesse|jipies|gepeesse|gepes|gepe s|jipi s|egps|agps|ei gps)\b/;
 const showListen=(h,t)=>{$('listen').style.display=h?'block':'none';$('listenH').textContent=h||'';$('listenT').textContent=t||''};
@@ -1688,16 +1688,22 @@ const toDest=async(q,startIt)=>{
  }catch(e){answer('Não consegui: '+e.message)}
 };
 const makeRec=(cont)=>{const r=new SR();r.lang='pt-PT';r.continuous=cont;r.interimResults=true;r.maxAlternatives=1;return r};
-const listenOnce=()=>{
+/* conversa: depois de um pedido, continua a ouvir durante 1 minuto (sem precisar de tocar outra vez); "obrigado" ou "chega" termina */
+const afterSpeak=fn=>{const t0=Date.now();const w=()=>{if(window.speechSynthesis?.speaking||window.speechSynthesis?.pending){if(Date.now()-t0<30000)return setTimeout(w,300)}setTimeout(fn,400)};setTimeout(w,500)};
+const convNext=()=>{if(!convT||Date.now()-convT>60000||listening||wakeOn){if(convT&&Date.now()-convT>60000){convT=0;showListen()}return}listenOnce(true)};
+const listenOnce=(cont)=>{if(cont!==true)convT=Date.now();
  if(!SR)return answer('Este navegador não reconhece voz. Use o Chrome.');
  if(wakeOn){awaiting=true;showListen('A ouvir…','Diga o que precisa');$('voice').classList.add('on');return}
- if(listening){rec?.stop();return}
+ if(listening){convT=0;rec?.stop();return}
  try{speechSynthesis.cancel()}catch{}
- rec=makeRec(false);listening=true;$('voice').classList.add('on');showListen('A ouvir…','Diga o que precisa');
+ rec=makeRec(false);listening=true;$('voice').classList.add('on');showListen(cont===true?'A ouvir… (conversa)':'A ouvir…',cont===true?'Pode continuar, ou diga “obrigado”':'Diga o que precisa');
  let final='';
  rec.onresult=e=>{let txt='';for(const r of e.results){txt+=r[0].transcript;if(r.isFinal)final=txt}$('listenT').textContent=txt};
  rec.onerror=e=>{if(e.error==='not-allowed')answer('Preciso de autorização para usar o microfone.');else if(e.error==='no-speech')showListen()};
- rec.onend=()=>{listening=false;$('voice').classList.remove('on');if(final)command(norm(final).replace(WAKE,'').trim()||final);else if($('listenH').textContent==='A ouvir…')showListen()};
+ rec.onend=async()=>{listening=false;$('voice').classList.remove('on');
+  if(final){const n=norm(final);if(/^(obrigad\w*|chega|para|pronto|e tudo|ja esta|cancela)$/.test(n)){convT=0;answer('De nada.');return}convT=Date.now();await command(n.replace(WAKE,'').trim()||final);afterSpeak(convNext)}
+  else if(convT&&Date.now()-convT<60000){setTimeout(convNext,250)}
+  else{convT=0;if($('listenH').textContent.startsWith('A ouvir'))showListen()}};
  rec.start();
 };
 /* escuta contínua: ouve sempre e só reage quando ouve "Ei GPS" */
@@ -1745,7 +1751,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04s';
+const BUILD='2026-12-04t';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
