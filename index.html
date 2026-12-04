@@ -73,6 +73,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .actRow{display:flex;gap:10px}.actRow button{flex:1;min-height:64px;border:3px solid transparent;border-radius:16px;color:#fff;font:800 18px Figtree,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px}.actRow button small{font-size:13px;font-weight:600;opacity:.9}.actRow button.sel{border-color:var(--ink);box-shadow:0 0 0 3px var(--panel) inset}
 .stopAsk{position:absolute;left:50%;bottom:116px;transform:translateX(-50%);z-index:6;width:min(520px,92%);padding:14px 16px;display:none;flex-direction:column;gap:10px}.stopAsk.on{display:flex}.stopAsk b{font-size:18px}.sa-hint{font-size:13px;color:var(--mute)}
 .lyBar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(560px,92%);padding:12px 14px;display:none;flex-direction:column;gap:8px}.mapw.lyEdit .lyBar{display:flex}
+.lim.chg{animation:limchg 1.2s ease 2}@keyframes limchg{0%,100%{transform:scale(1)}40%{transform:scale(1.18);box-shadow:0 0 0 6px #fff8}}
 .hm{display:flex;align-items:center;gap:8px;font-weight:700;margin-top:6px}.hm input{width:78px;font:800 24px Figtree,sans-serif;text-align:center;padding:8px;border-radius:12px;border:2px solid var(--line);background:var(--soft);color:var(--ink)}
 .lySide{display:flex;align-items:center;gap:8px;font:700 13px Figtree,sans-serif}.lySide button{width:30px;height:30px;border-radius:50%;border:2px solid var(--route);background:transparent;color:var(--route);font:800 17px/1 Figtree,sans-serif;cursor:pointer;padding:0}.lySide b{min-width:48px;text-align:center}
 .lyChips{display:flex;flex-wrap:wrap;gap:6px}.lyChips button{flex:none;border-radius:16px;padding:6px 12px;border:2px solid var(--route);font:700 13px Figtree,sans-serif;background:var(--route);color:#fff;cursor:pointer}.lyChips button.off{background:transparent;color:var(--mute);border-color:var(--line);text-decoration:line-through}
@@ -275,6 +276,8 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
  <label class="chk"><input type="checkbox" id="sAmb"><span><b>Postos e parques grandes no mapa</b><br>Mesmo sem rota: parques de camiões, áreas de serviço e postos de pesados. Os pequenos não aparecem.</span></label>
+ <label class="chk"><input type="checkbox" id="sLimChg"><span><b>Som quando o limite muda</b><br>Duas notas suaves e o sinal do limite pisca.</span></label>
+ <label class="chk"><input type="checkbox" id="sOver"><span><b>Aviso de excesso de velocidade</b><br>Uma vez só, com calma: “O limite aqui é …”. Não repete até baixar a velocidade ou o limite mudar.</span></label>
  <label class="chk"><input type="checkbox" id="sBeep"><span><b>Apito no radar</b><br>Pi-pi-pi ao passar num radar fixo (mais rápido se for acima do limite). Não apita onde a lei não deixa.</span></label>
  <label class="chk"><input type="checkbox" id="s3d"><span><b>Edifícios em 3D</b><br>Deixa o mapa mais pesado. Desligado, o mapa fica mais fluido.</span></label>
  <div class="menu">
@@ -661,6 +664,10 @@ let beepOn=store.get('camBeep',true),actx=null;
 const beep=(n=3,fast)=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t0=actx.currentTime+.02,gap=fast?.13:.2;
  for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=fast?1500:1250;g.gain.setValueAtTime(0,t0+i*gap);g.gain.linearRampToValueAtTime(.25,t0+i*gap+.01);g.gain.setValueAtTime(.25,t0+i*gap+gap*.55);g.gain.linearRampToValueAtTime(0,t0+i*gap+gap*.6);o.connect(g).connect(actx.destination);o.start(t0+i*gap);o.stop(t0+i*gap+gap*.65)}}catch{}};
 addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch{}},{once:true});
+/* som curto e suave (duas notas): sobe quando o limite aumenta, desce quando baixa */
+let limChime=store.get('limChime',true),overWarn=store.get('overWarn',true);
+const chime=up=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t0=actx.currentTime+.02,f=up?[660,880]:[880,660];
+ f.forEach((hz,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=hz;const t=t0+i*.16;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.34)})}catch{}};
 const camItems=()=>{
  if(!rt)return[];const out=[];
  rt.cams.forEach(c=>{const l=law(c.cc);
@@ -805,6 +812,7 @@ $('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.s
 $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
 $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.set('lite',liteOn);toast('A aplicar…');setTimeout(()=>location.reload(),600)};
 $('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
+$('sLimChg').checked=limChime;$('sLimChg').onchange=e=>{limChime=e.target.checked;store.set('limChime',limChime);if(limChime)chime(1)};$('sOver').checked=overWarn;$('sOver').onchange=e=>{overWarn=e.target.checked;store.set('overWarn',overWarn)};
 $('sBeep').checked=beepOn;$('sBeep').onchange=e=>{beepOn=e.target.checked;store.set('camBeep',beepOn);if(beepOn)beep(3)};
 $('s3d').onchange=e=>{b3d=e.target.checked;store.set('b3d',b3d);apply3d();toast(b3d?'Edifícios em 3D ligados':'Edifícios em 3D desligados')};
 $('sOmForce').onchange=e=>{omForce=e.target.checked;store.set('omForce',omForce);omUpdate()};
@@ -958,6 +966,11 @@ const onPos=p=>{
  const sp=p.speed!=null&&p.speed>=0?Math.round(p.speed*3.6):null;$('spd').textContent=sp??'–';
  const sa=spanAt(nav.i),lim=Math.min(truckCap(),sa?.lim?Math.round(sa.lim*3.6/10)*10:truckCap());$('lim').textContent=lim;
  $('spdC').classList.toggle('over',sp!=null&&sp>lim+3);
+ /* limite mudou: som curto e suave e o sinal pisca (só depois de 2 leituras iguais, para não reagir a falhas) */
+ if(lim!==nav.lim){if(nav.limC===lim)nav.limN=(nav.limN||0)+1;else{nav.limC=lim;nav.limN=1}
+  if(nav.limN>=2){const had=nav.lim!=null;nav.lim=lim;nav.over=0;nav.overT=0;if(had&&limChime){chime(lim>(nav.limPrev||lim)?1:0);const L=$('lim');L.classList.remove('chg');void L.offsetWidth;L.classList.add('chg')}nav.limPrev=lim}}
+ /* passou o limite: um aviso calmo, uma só vez, até voltar abaixo do limite ou o limite mudar */
+ if(overWarn&&sp!=null&&nav.lim){if(sp>nav.lim+5){nav.overT=nav.overT||Date.now();if(!nav.over&&Date.now()-nav.overT>4000){nav.over=1;chime(0);setTimeout(()=>say(`O limite aqui é ${nav.lim}.`),350)}}else if(sp<=nav.lim){nav.overT=0;nav.over=0}}
  const A=pts[best.i],B=pts[Math.min(pts.length-1,best.i+1)];
  const on=best.d<40,at=on?{lat:A.lat+(B.lat-A.lat)*best.t,lng:A.lng+(B.lng-A.lng)*best.t}:p;if(!nav.sim)publish(false,p);truckM.setVisibility(true);
  /* rumo: direção da estrada uns 40 m à frente (os pontos da rota podem estar colados e dar rumos errados); fora da rota usa o rumo do GPS */
@@ -1297,7 +1310,7 @@ const tripEnd=()=>{const tr=nav.trip;if(!tr||!nav.on)return;nav.trip=null;tr.dur
  if(tr.dur<120&&tr.km<200)trips=trips.filter(x=>x!==tr);store.set('trips',trips)};
 const startNav=async sim=>{
  if(!sim){const l=tlog[tlog.length-1],gap=!l||Date.now()-l.t>20*60000;if(gap&&!(drvSet&&Date.now()-drvSet.at<20*60000))setTimeout(()=>openDrv(true),1200)}
- if(!sim)tripStart();nav.on=true;nav.sim=sim;nav.cc=undefined;nav.last=0;nav.off=0;follow=true;nav.said={};nav.warned={};nav.mult=4;
+ if(!sim)tripStart();nav.on=true;nav.sim=sim;nav.cc=undefined;nav.lim=null;nav.limC=null;nav.over=0;nav.overT=0;nav.last=0;nav.off=0;follow=true;nav.said={};nav.warned={};nav.mult=4;
  $('start').hidden=$('sim').hidden=true;$('stop').hidden=false;$('center').hidden=true;$('search').style.display='none';
  map.getViewPort().setPadding(260,40,40,40);
  try{nav.lock=await navigator.wakeLock?.request('screen')}catch{}
@@ -1724,7 +1737,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04p';
+const BUILD='2026-12-04q';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
