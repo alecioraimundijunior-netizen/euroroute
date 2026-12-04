@@ -237,6 +237,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="bar2" id="omBar" hidden><i id="omBarI"></i></div><div class="msg" id="omMsg"></div>
  <label class="chk"><input type="checkbox" id="sOmForce"><span><b>Usar sempre o mapa sem rede</b><br>Para experimentar com rede.</span></label>
  <h3 class="sh">Aplicação</h3>
+ <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
  <label class="chk"><input type="checkbox" id="s3d"><span><b>Edifícios em 3D</b><br>Deixa o mapa mais pesado. Desligado, o mapa fica mais fluido.</span></label>
  <div class="menu">
   <button class="btn ghost" type="button" data-v="voice" id="mVoice">Voz: sim</button>
@@ -634,7 +635,7 @@ const omRoute=()=>{if(!omap||!omap.getSource('route'))return;omap.getSource('rou
 const omUpdate=async()=>{const fs=await omFiles();const want=fs.length&&(omForce||!navigator.onLine);
  if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){toast('Mapa sem rede: '+e.message)}}
  else if(!want&&omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove()}};
-const omFollow=(at,head,A)=>{if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(head||0).addTo(omap);if(follow)omap.jumpTo({center:[at.lng,at.lat],zoom:16,bearing:head,pitch:55})};
+const omFollow=(at,head,A)=>{if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(head||0).addTo(omap);if(follow)omap.jumpTo({center:[at.lng,at.lat],zoom:(cam.z||17)-1,bearing:head,pitch:45})};
 const omRender=async()=>{const fs=await omFiles();let est='';try{const e=await navigator.storage.estimate();est=` Espaço livre no tablet: ${(Math.max(0,e.quota-e.usage)/1e9).toFixed(1)} GB.`}catch{}
  $('omSum').textContent=(fs.length?`${fs.length} mapa${fs.length>1?'s':''} guardado${fs.length>1?'s':''}.`:'Ainda não há mapas sem rede.')+est;
  $('omList').innerHTML=fs.map((f,i)=>`<div class="mrow"><div><b>${esc(f.n.replace(/\.pmtiles$/,''))}</b><br><span>${(f.size/1e6).toFixed(0)} MB</span></div><button class="btn ghost sm" type="button" data-omdel="${esc(f.n)}">Apagar</button></div>`).join('');
@@ -650,6 +651,7 @@ const omImport=async file=>{if(!navigator.storage?.getDirectory){$('omMsg').text
 $('omImpBtn').onclick=()=>$('omFile').click();$('omFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)omImport(f)};
 $('omList').onclick=async e=>{const n=e.target.dataset.omdel;if(!n)return;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tocar outra vez';return}
  try{await (await omDir()).removeEntry(n)}catch{}omReady=null;if(omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}omRender();omUpdate()};
+$('sAz').onchange=e=>{azOn=e.target.checked;store.set('autoZoom',azOn)};
 $('s3d').onchange=e=>{b3d=e.target.checked;store.set('b3d',b3d);apply3d();toast(b3d?'Edifícios em 3D ligados':'Edifícios em 3D desligados')};
 $('sOmForce').onchange=e=>{omForce=e.target.checked;store.set('omForce',omForce);omUpdate()};
 addEventListener('offline',omUpdate);addEventListener('online',omUpdate);
@@ -775,6 +777,7 @@ const onPos=p=>{
  if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');plan(p,'desvio')}}else nav.off=0;
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
+ nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed);
  if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);
   const nx=rt.acts[k+1];if(nx&&nx.off-a.off<1500){$('then').style.display='block';$('then').innerHTML=`<span>Depois</span> <b>${esc(km(nx.off-a.off))}</b> ${esc(short(nx.instruction))}`}else $('then').style.display='none';
   const s=nav.said[k]||(nav.said[k]={});const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
@@ -805,7 +808,12 @@ const onPos=p=>{
  panel(nav.along);
 };
 /* câmara suave: entre duas posições do GPS (1 por segundo) o camião e o mapa deslizam a velocidade constante, com o mapa sempre virado para onde o camião vai */
-const cam={cur:null,from:null,tgt:null,t0:0,dur:1000,raf:0,lastFix:0};
+const cam={cur:null,from:null,tgt:null,t0:0,dur:1000,raf:0,lastFix:0,z:17,lt:0};
+/* zoom automático: longe da próxima manobra e a andar depressa o mapa afasta-se; perto da manobra volta a aproximar */
+let azOn=store.get('autoZoom',true);
+const autoZoom=(dist,spd)=>{if(!azOn)return 17;const kmh=(spd||0)*3.6;
+ const zd=dist<400?17:dist<1000?16.5:dist<2500?15.8:dist<6000?15:dist<15000?14.3:13.6;
+ const zs=kmh<25?17:kmh<50?16.3:kmh<75?15.6:15;return Math.min(17,Math.max(13.6,dist<1000?zd:Math.min(zd,zs+0.6)))};
 const lerpH=(a,b,k)=>{const d=((b-a+540)%360)-180;return(a+d*k+360)%360};
 const camTo=(at,h)=>{const now=performance.now();const c=cam.cur;
  cam.dur=cam.lastFix?Math.max(300,Math.min(1500,now-cam.lastFix)):600;cam.lastFix=now;
@@ -814,10 +822,11 @@ const camTo=(at,h)=>{const now=performance.now();const c=cam.cur;
 const camStep=t=>{cam.raf=0;if(!nav.on||!cam.tgt)return;
  const k=Math.min(1,(t-cam.t0)/cam.dur),f=cam.from,g=cam.tgt;
  const c=cam.cur={lat:f.lat+(g.lat-f.lat)*k,lng:f.lng+(g.lng-f.lng)*k,h:lerpH(f.h,g.h,Math.min(1,k*1.6))};
+ const dt=cam.lt?Math.min(.25,(t-cam.lt)/1000):.016;cam.lt=t;const zt=nav.zt||17;cam.z+=(zt-cam.z)*Math.min(1,dt/(zt>cam.z?1.2:3));const tl=cam.z>16?45:cam.z>14.8?38:30;
  truckM.setGeometry(c);
- if(follow)map.getViewModel().setLookAtData({position:c,zoom:17,tilt:45,heading:(c.h+180)%360},false);
+ if(follow)map.getViewModel().setLookAtData({position:c,zoom:cam.z,tilt:tl,heading:(c.h+180)%360},false);
  omFollow(c,c.h);
- if(k<1)cam.raf=requestAnimationFrame(camStep)};
+ if(k<1||Math.abs(zt-cam.z)>.02)cam.raf=requestAnimationFrame(camStep);else cam.lt=0};
 /* camada azul: rede principal usada pelos pesados (autoestradas e vias principais, classes 1 e 2 da HERE)
    carregada por quadrículas de 0,5° e guardada em memória; só a partir do zoom 8 */
 let blueGrp=null,blueT=null,blueOn=store.get('blue',true);const blueTiles=new Map();
@@ -1067,7 +1076,7 @@ const startNav=async sim=>{
  }
 };
 const stopNav=()=>{
- nav.on=false;cam.cur=cam.tgt=null;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
+ nav.on=false;cam.cur=cam.tgt=null;cam.z=17;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
  try{nav.lock?.release()}catch{}
  $('stop').hidden=$('center').hidden=true;$('start').hidden=$('sim').hidden=false;$('then').style.display='none';
  truckM.setVisibility(false);map.getViewPort().setPadding(60,60,160,440);
@@ -1340,7 +1349,7 @@ $('voice').onclick=listenOnce;
 /* menu */
 const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showVoice();
 $('menuBtn').onclick=()=>$('menuDlg').showModal();
-const openSet=()=>{$('s3d').checked=b3d;omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
+const openSet=()=>{$('s3d').checked=b3d;$('sAz').checked=azOn;omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
 $('setBtn').onclick=openSet;
 $('sToll').onchange=e=>setToll(e.target.checked);
 const setAv=(k,v)=>{avoidX[k]=v;store.set('avoidX',avoidX);toast((v?'A evitar ':'A permitir ')+(k==='ferry'?'ferries':'túneis'));replan()};
