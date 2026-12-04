@@ -547,7 +547,11 @@ const start=()=>{
  const dayL=layers.vector.normal.traffic||layers.vector.normal.map;
  map=new H.Map($('map'),dayL,{center:{lat:39.6,lng:-8.4},zoom:7,pixelRatio:liteOn?1:Math.min(window.devicePixelRatio||1,1.5),padding:{top:60,left:440,bottom:160,right:60}});
  new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
- const ui=H.ui.UI.createDefault(map,layers,'pt-PT');ui.getControl('mapsettings')?.setAlignment('top-right');try{const zc=ui.getControl('zoom');zc.setAlignment('right-middle');const ze=zc.getElement();if(ze)ze.id='zoomCtl';setTimeout(()=>{try{lyApply()}catch{}},300)}catch{}
+ const ui=H.ui.UI.createDefault(map,layers,'pt-PT');
+ /* menu "Vista": o mapa base já traz o trânsito por baixo dos nomes, por isso as opções são mapas base próprios */
+ try{const L=layers,bl=[{label:'Mapa com trânsito',layer:L.vector.normal.traffic},{label:'Mapa sem trânsito',layer:L.vector.normal.map},{label:'Satélite',layer:L.raster?.satellite?.map},{label:'Satélite com nomes',layer:L.raster?.hybrid?.day||L.hybrid?.day?.raster}].filter(x=>x.layer);
+  const ov=[{label:'Restrições de camiões',layer:L.vector.normal.truck},{label:'Incidentes de trânsito (HERE)',layer:L.vector.normal.trafficincidents||L.raster?.normal?.trafficincidents}].filter(x=>x.layer);
+  ui.removeControl('mapsettings');const ms=new H.ui.MapSettingsControl({baseLayers:bl,layers:ov});ms.setAlignment('top-right');ui.addControl('mapsettings',ms)}catch(e){ui.getControl('mapsettings')?.setAlignment('top-right')}try{const zc=ui.getControl('zoom');zc.setAlignment('right-middle');const ze=zc.getElement();if(ze)ze.id='zoomCtl';setTimeout(()=>{try{lyApply()}catch{}},300)}catch{}
  if(layers.vector.normal.truck)map.addLayer(layers.vector.normal.truck);apply3d();
  /* trânsito dentro do mapa base (fica por baixo dos nomes das estradas); só no modo noite vai por cima */
  if(!layers.vector.normal.traffic)map.addLayer(layers.vector.traffic.map);
@@ -1964,7 +1968,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-05l',VER='v1.80';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-05m',VER='v1.81';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
