@@ -1438,14 +1438,18 @@ const uiFit=()=>{const w=innerWidth,h=innerHeight,k=Math.max(.62,Math.min(1,w/11
  const sm=w<700||h<560;document.body.classList.toggle('small',sm);
  if(sm!==uiFit.sm){const first=uiFit.sm===undefined;uiFit.sm=sm;if(sm){uiFit.prev=sideMin;sideSet(true,1)}else if(!first)sideSet(uiFit.prev??sideMin,1)}
  try{map?.getViewPort().resize()}catch{}try{omap?.resize()}catch{}};
-sideSet(sideMin);uiFit();addEventListener('resize',uiFit);new MutationObserver(fitDock).observe(document.querySelector('.dock'),{attributes:true,subtree:true,attributeFilter:['hidden']});setTimeout(fitDock,500);
+ sideSet(sideMin);uiFit();
+/* partilhado de outra app (botão Partilhar do Android → EuroRoute) */
+{const sp=new URLSearchParams(location.search);if(sp.has('text')||sp.has('url')||sp.has('title')){const raw=[sp.get('title'),sp.get('text'),sp.get('url')].filter(Boolean).join('\n');history.replaceState(null,'',location.pathname);
+ if(raw)setTimeout(async function tryShare(n=0){if(!map&&n<20)return setTimeout(()=>tryShare(n+1),500);
+  try{const pl=await gmPlace(raw)||(parseCoord(raw)?await coordPlace(raw):await geocode(raw.split('\n')[0]));toast('Destino recebido: '+pl.address.label);goPlace(pl.position,pl.address.label)}catch(e){toast(e.message)}},800)}}addEventListener('resize',uiFit);new MutationObserver(fitDock).observe(document.querySelector('.dock'),{attributes:true,subtree:true,attributeFilter:['hidden']});setTimeout(fitDock,500);
 $('center').onclick=()=>{follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos)};
 
 const go=async()=>{
  $('msg').textContent='';$('go').disabled=true;$('busyT').textContent=$('from').value==='A minha localização'?'A obter a posição GPS e a calcular a rota…':'A calcular a rota…';$('busy').hidden=false;
  try{
   const f=$('from').value.trim();
-  const [o,b]=await Promise.all([f==='A minha localização'?here().then(p=>({position:p,address:{label:'A minha localização'}})):pinFrom&&pinFrom.address.label===f?Promise.resolve(pinFrom):parseCoord(f)?coordPlace(f):geocode(f),(pinDest&&pinDest.address.label===$('to').value.trim()?Promise.resolve(pinDest):parseCoord($('to').value)?coordPlace($('to').value):poiPlace($('to').value)?Promise.resolve(poiPlace($('to').value)):geocode($('to').value))]);
+  const [o,b]=await Promise.all([f==='A minha localização'?here().then(p=>({position:p,address:{label:'A minha localização'}})):pinFrom&&pinFrom.address.label===f?Promise.resolve(pinFrom):parseCoord(f)?coordPlace(f):geocode(f),(pinDest&&pinDest.address.label===$('to').value.trim()?Promise.resolve(pinDest):gmParse($('to').value)?gmPlace($('to').value):parseCoord($('to').value)?coordPlace($('to').value):poiPlace($('to').value)?Promise.resolve(poiPlace($('to').value)):geocode($('to').value))]);
   origin={position:o.position,label:o.address.label};dest=b;rt=null;via=null;
   await plan(null,'novo');
   if(rt){recent=[{q:$('to').value.trim(),label:b.address.label,pos:b.position},...recent.filter(r=>r.label!==b.address.label)].slice(0,8);store.set('recent',recent);showRecent()}
@@ -1508,6 +1512,19 @@ const parseCoord=str=>{let t=String(str||'').toUpperCase().trim();if(!t||!/\d/.t
  if(Math.abs(a)>90||Math.abs(b)>180||(n===2&&!/\./.test(t)&&k===1&&!let_.length&&Math.abs(a)<1&&Math.abs(b)<1))return null;
  if(n===2&&!/\./.test(String(str))&&!let_.length)return null;
  return{lat:+a.toFixed(6),lng:+b.toFixed(6)}};
+/* link ou texto partilhado do Google Maps (ou outra app de mapas): tira as coordenadas ou o nome/morada */
+const gmParse=raw=>{const t=String(raw||'').trim();if(!t)return null;const urls=t.match(/https?:\/\/\S+|geo:\S+/gi)||[];if(!urls.length&&!/google\.|goo\.gl/i.test(t))return null;
+ let u='';try{u=decodeURIComponent(urls.join(' ').replace(/\+/g,' '))}catch{u=urls.join(' ')}
+ const num='(-?\\d{1,3}\\.\\d+)',m=u.match(new RegExp('!3d'+num+'!4d'+num))||u.match(new RegExp('[?&](?:q|query|ll|destination|daddr|center)=(?:loc:)?'+num+'\\s*,\\s*'+num))||u.match(new RegExp('geo:'+num+','+num))||u.match(new RegExp('@'+num+','+num));
+ const place=(u.match(/\/place\/([^\/@?]+)/)||[])[1],qq=(u.match(/[?&](?:q|query|destination|daddr)=([^&]+)/)||[])[1];
+ const txt=t.replace(/https?:\/\/\S+|geo:\S+/gi,'').split(/\n+/).map(x=>x.trim()).filter(x=>x&&!/^(google maps|partilhado|shared)/i.test(x));
+ const nm=(place||txt[0]||(qq&&!/^-?\d/.test(qq)?qq:'')||'').trim();
+ if(m){const pos={lat:+m[1],lng:+m[2]};if(Math.abs(pos.lat)<=90&&Math.abs(pos.lng)<=180)return{pos,nm}}
+ const q=txt.length?txt.join(', '):place||(qq&&!/^-?\d/.test(qq)?qq:'');return q?{q,nm:nm||q,addr:txt.length>1?txt.slice(1).join(', '):''}:{short:1}};
+const gmPlace=async raw=>{const g=gmParse(raw);if(!g)return null;
+ if(g.pos){const nm=g.nm||await revgeo(g.pos)||`${g.pos.lat.toFixed(5)}, ${g.pos.lng.toFixed(5)}`;return{position:g.pos,address:{label:nm}}}
+ if(g.q){let r;try{r=await geocode(g.addr||g.q)}catch{r=await geocode(g.q)}return{position:r.position,address:{label:g.nm&&g.nm!==g.q?`${g.nm}, ${r.address.label}`:r.address.label}}}
+ throw new Error('Este link curto do Google Maps não traz a morada. No Google Maps toque em Partilhar e escolha o EuroRoute, ou copie a morada ou as coordenadas.')};
 const coordPlace=async str=>{const p=parseCoord(str);const nm=await revgeo(p);return{position:p,address:{label:nm?`${nm} (${p.lat.toFixed(5)}, ${p.lng.toFixed(5)})`:`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`}}};
 const savedAll=()=>[...myPois.map(m=>({nm:m.nm,pos:{lat:m.lat,lng:m.lng},sub:'★ '+(PCAT[m.cat]||PCAT.other)[2]})),...favs.map(f=>({nm:f.nm,pos:f.pos,sub:'Parque guardado'+(f.city?' · '+f.city:'')})),...recent.map(r=>({nm:r.label,q:r.q,sub:'Destino recente'}))];
 const renderSaved=()=>{if(sMode!=='saved'){$('savedList').innerHTML='';return}const q=norm($('to').value||''),w=q.split(' ').filter(Boolean);
@@ -1551,7 +1568,8 @@ $('sIn').addEventListener('input',()=>{clearTimeout(sT);sT=setTimeout(sSearch,sK
 const sRender=()=>{$('sList').innerHTML=sItems.length?sItems.map((x,i)=>`<div data-i="${i}">${x.del?`<button type="button" class="k sdel" data-del="${i}" title="Apagar" style="border:0;background:none;color:var(--red);font-size:18px;cursor:pointer">✕</button>`:''}${x.k?`<span class="k">${esc(x.k)}</span>`:''}${esc(x.nm)}<span>${esc(x.sub||'')}</span></div>`).join(''):`<div style="cursor:default;color:var(--mute)">${esc(sRender.empty||'Nada encontrado.')}</div>`};
 const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ').filter(Boolean),f=x=>w.every(y=>norm(x.nm+' '+(x.sub||'')).includes(y));sRender.empty='Nada encontrado.';
  try{
- if(sKind==='addr'||sKind==='online'){if(q.length<3){sItems=[];sRender.empty=sKind==='addr'?'Escreva pelo menos 3 letras.':'Escreva o nome do sítio.';return sRender()}
+ if((sKind==='addr'||sKind==='online')&&gmParse(q)){const pl=await gmPlace(q);sItems=[{nm:pl.address.label,sub:'Do Google Maps · toque para ir',pos:pl.position}]}
+ else if(sKind==='addr'||sKind==='online'){if(q.length<3){sItems=[];sRender.empty=sKind==='addr'?'Escreva pelo menos 3 letras.':'Escreva o nome do sítio.';return sRender()}
   const c=herePos(),u=sKind==='addr'?`https://autosuggest.search.hereapi.com/v1/autosuggest?q=${encodeURIComponent(q)}&at=${c.lat},${c.lng}&lang=pt-PT&limit=10&result_types=address,place,city,area`:`https://discover.search.hereapi.com/v1/discover?q=${encodeURIComponent(q)}&at=${c.lat},${c.lng}&lang=pt-PT&limit=15`;
   const d=await api(u);if($('sIn').value.trim()!==q)return;sItems=(d.items||[]).filter(x=>x.position).map(x=>({nm:x.title,sub:x.address?.label!==x.title?x.address?.label:(x.categories?.[0]?.name||''),pos:x.position,k:x.distance!=null?km(x.distance):''}))}
  else if(sKind==='places'){const cats={park:'700-7900-0131,700-7900-0132',fuel:'700-7600-0116',sa:'400-4300-0199',svc:'700-7900-0132'}[sCat];
@@ -1839,7 +1857,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04z';
+const BUILD='2026-12-05a';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
