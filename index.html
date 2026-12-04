@@ -69,7 +69,9 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .lim{width:72px;height:72px;border-radius:50%;background:#fff;border:8px solid var(--red);display:grid;place-items:center;font-weight:800;font-size:26px;color:#11151c;margin-top:6px}
 .prof[hidden]{display:none!important}.prof{padding:8px 12px;font-size:14px;font-weight:600;display:flex;gap:10px;cursor:pointer;border:0;font-family:inherit}
 .prof span+span{border-left:1px solid var(--line);padding-left:10px}
-.dock{position:absolute;right:16px;bottom:16px;display:flex;gap:10px;z-index:4;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 300px)}
+.dock{position:absolute;left:236px;right:16px;bottom:16px;display:flex;gap:10px;z-index:4;flex-wrap:nowrap;justify-content:flex-end;align-items:flex-end}.dock>*{flex:none}
+.welc{position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);z-index:6;background:var(--blue,#1d4ed8);color:#fff;font:700 22px/1.2 Figtree,sans-serif;padding:12px 22px;border-radius:14px;box-shadow:0 6px 20px #0004;pointer-events:none;opacity:0;white-space:nowrap}.welc.on{animation:welc 6s ease forwards}@keyframes welc{0%{opacity:0;transform:translate(-50%,-140%)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-140%)}}
+.mapw.tight .rb{padding-left:12px;padding-right:12px;font-size:15px}.mapw.tight #center{font-size:0}.mapw.tight #center::after{content:'⌖';font-size:24px}.mapw.narrow .vt{display:none}.mapw.narrow .voice{padding:0 9px}.mapw.narrow #sim{font-size:0}.mapw.narrow #sim::after{content:'Simular';font-size:16px}
 .voice{display:flex;align-items:center;gap:12px;height:62px;padding:0 22px 0 9px;border-radius:31px;background:var(--ink);color:var(--panel);font:700 19px Figtree,sans-serif;border:0;cursor:pointer}
 .voice.on .mic{background:var(--red);animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.12)}}
 .voice.wake{outline:3px solid var(--route);outline-offset:3px}
@@ -79,7 +81,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .voice .mic{width:44px;height:44px;border-radius:50%;background:var(--route);display:grid;place-items:center}
 .busy{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:8;display:flex;gap:12px;align-items:center;padding:16px 22px;font-size:18px}.busy[hidden]{display:none}.spin{width:24px;height:24px;border:3px solid var(--line);border-top-color:var(--route);border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .rb.loc{position:absolute;right:16px;bottom:96px;z-index:4;width:62px;padding:0;color:var(--route)}.rb.loc.on{background:var(--route);color:#fff}
-.rb{min-width:62px;height:62px;border-radius:31px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--panel);color:var(--ink);font:800 16px Figtree;padding:0 18px;box-shadow:0 10px 24px -12px #0006}
+.rb{min-width:62px;height:62px;border-radius:31px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--panel);color:var(--ink);font:800 16px Figtree,sans-serif;padding:0 18px;box-shadow:0 10px 24px -12px #0006}
 .rb.go{background:var(--route);color:#fff}.rb.park{background:var(--org);color:#fff;font-size:26px}
 .pk{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .pk.best{background:var(--soft);border-radius:12px;padding:12px;margin:4px 0}
@@ -154,7 +156,7 @@ dialog p{margin:0 0 12px;color:var(--mute);font-size:15px}
 .grid .w{grid-column:1/-1}
 dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);width:100%}
 .toast{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:12px 18px;z-index:6;display:none;font-weight:700;max-width:min(420px,80%)}
-@media(max-width:900px){.app{flex-direction:column}.side{width:auto;height:40vh;border-left:0}.alerts{display:none}.man,.then{width:calc(100% - 32px);max-width:none}.dock{max-width:none;bottom:150px}.spd{width:96px;height:96px}.spd b{font-size:40px}}
+@media(max-width:900px){.app{flex-direction:column}.side{width:auto;height:40vh;border-left:0}.alerts{display:none}.man,.then{width:calc(100% - 32px);max-width:none}.dock{left:200px;bottom:16px}.spd{width:96px;height:96px}.spd b{font-size:40px}}
 </style>
 </head>
 <body>
@@ -187,9 +189,10 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <button class="rb park" id="parkBtn" title="Procurar parque">P</button>
    <button class="rb stop" id="stop" hidden>Parar</button>
    <button class="rb" id="center" hidden>Recentrar</button>
-   <button class="voice" id="voice"><span class="mic"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="7" y="2" width="8" height="12" rx="4" fill="#fff"/><path d="M4 10a7 7 0 0 0 14 0M11 17v3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>“Ei GPS”</button>
+   <button class="voice" id="voice"><span class="mic"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="7" y="2" width="8" height="12" rx="4" fill="#fff"/><path d="M4 10a7 7 0 0 0 14 0M11 17v3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span><span class="vt">“Ei GPS”</span></button>
    <button class="rb" id="menuBtn" title="Menu"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   </div>
+  <div class="welc" id="welc"></div>
   <div class="card toast" id="toast"></div>
   <div class="card busy" id="busy" hidden><span class="spin"></span><b id="busyT">A calcular a rota…</b></div>
   <div class="card listen" id="listen" aria-live="polite"><b id="listenH">A ouvir…</b><span id="listenT"></span></div>
@@ -220,6 +223,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <h2>Configurações</h2>
  <h3 class="sh">Rota</h3>
  <label class="chk"><input type="checkbox" id="sToll"><span><b>Evitar portagens</b><br>A rota foge das autoestradas pagas sempre que houver alternativa.</span></label>
+ <label class="chk"><input type="checkbox" id="sTollShow"><span><b>Mostrar valor das portagens</b><br>No painel da direita, debaixo da hora de chegada.</span></label>
  <label class="chk"><input type="checkbox" id="sFerry"><span><b>Evitar ferries</b></span></label>
  <label class="chk"><input type="checkbox" id="sTunnel"><span><b>Evitar túneis</b><br>Útil com carga perigosa (ADR).</span></label>
  <h3 class="sh">Camião</h3>
@@ -562,6 +566,10 @@ const drawRoute=()=>{
 /* radares (OpenStreetMap) e a lei de cada país sobre avisos de radar
    exact = pode avisar o local exato; zone = só "zona de perigo" sem local exato; drive = proibido durante a condução; off = proibido */
 const CAMLAW={CHE:'off',LIE:'off',CYP:'off',MKD:'off',DEU:'drive',FRA:'zone',AUT:'zone',BEL:'zone'};
+/* boas-vindas ao mudar de país: só corre quando o país muda na rota, por isso não pesa */
+const WNAME={PRT:['Portugal','PT',''],ESP:['Espanha','ES','à'],FRA:['França','FR','à'],GBR:['Reino Unido','GB','ao'],IRL:['Irlanda','IE','à'],NLD:['Holanda','NL','à'],BEL:['Bélgica','BE','à'],LUX:['Luxemburgo','LU','ao'],DEU:['Alemanha','DE','à'],AUT:['Áustria','AT','à'],CHE:['Suíça','CH','à'],LIE:['Liechtenstein','LI','ao'],ITA:['Itália','IT','à'],AND:['Andorra','AD','a'],MCO:['Mónaco','MC','ao'],DNK:['Dinamarca','DK','à'],SWE:['Suécia','SE','à'],NOR:['Noruega','NO','à'],FIN:['Finlândia','FI','à'],POL:['Polónia','PL','à'],CZE:['República Checa','CZ','à'],SVK:['Eslováquia','SK','à'],HUN:['Hungria','HU','à'],SVN:['Eslovénia','SI','à'],HRV:['Croácia','HR','à'],ROU:['Roménia','RO','à'],BGR:['Bulgária','BG','à'],GRC:['Grécia','GR','à'],SRB:['Sérvia','RS','à'],LTU:['Lituânia','LT','à'],LVA:['Letónia','LV','à'],EST:['Estónia','EE','à']};
+const welcome=cc=>{const w=WNAME[cc];if(!w)return;const b=$('welc'),flag=[...w[1]].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('');
+ b.textContent=`${flag} Bem-vindo ${w[2]?w[2]+' ':'a '}${w[0]}`;b.classList.remove('on');void b.offsetWidth;b.classList.add('on');say(b.textContent.slice(flag.length+1))};
 const CNAME={CHE:'na Suíça',LIE:'no Liechtenstein',CYP:'em Chipre',MKD:'na Macedónia do Norte',DEU:'na Alemanha',FRA:'em França',AUT:'na Áustria',BEL:'na Bélgica'};
 const idxAt=along=>{let lo=0,hi=rt.cum.length-1;while(lo<hi){const m=(lo+hi)>>1;if(rt.cum[m]<along)lo=m+1;else hi=m}return lo};
 const ccAt=along=>spanAt(idxAt(along))?.cc||'';
@@ -804,6 +812,7 @@ const onPos=p=>{
   else if(dist<1200&&dist>=800&&!s.n1k){s.n1k=1;say('Daqui a 1 quilómetro, '+txt)}
  }
  const cc=spanAt(nav.i)?.cc;if(cc&&cc!==nav.cc){const prev=nav.cc;nav.cc=cc;const l=law(cc);
+  if(prev!==undefined)welcome(cc);
   if(prev!==undefined||l!=='exact'){const m=l==='off'?`Avisos de radar desligados ${CNAME[cc]}: a lei não os permite.`:l==='drive'?`Avisos de radar desligados ${CNAME[cc]} durante a condução, como manda a lei.`:l==='zone'?`${CNAME[cc][0].toUpperCase()+CNAME[cc].slice(1)} só posso avisar zonas de perigo, sem o local dos radares.`:'';if(m){toast(m);say(m)}drawPois()}}
  const ci=camItems().find(x=>x.along>nav.along&&x.along-nav.along<(x.zone?1500:1000)&&!nav.warned[x.id]);
  if(ci){nav.warned[ci.id]=1;const dm=Math.round((ci.along-nav.along)/100)*100;say(ci.zone?'Zona de perigo. Atenção à velocidade.':`Radar a ${dm} metros.`+(ci.lim?` Limite ${Math.min(ci.lim,truckCap())}.`:''));
@@ -979,9 +988,9 @@ const openFriends=async()=>{try{if(FIREBASE)await fbInit()}catch(e){toast(e.mess
 setInterval(drawFriends,60000);
 
 /* portagens: com ou sem; a escolha fica guardada e pode mudar-se em cada viagem */
-let noToll=store.get('noToll',false),avoidX=store.get('avoidX',{ferry:false,tunnel:false});
+let tollShow=store.get('tollShow',false),noToll=store.get('noToll',false),avoidX=store.get('avoidX',{ferry:false,tunnel:false});
 const eur=v=>v.toLocaleString('pt-PT',{style:'currency',currency:'EUR'});
-const showToll=()=>{const t=noToll?'Sem portagens':'Com portagens';$('sToll').checked=noToll;
+const showToll=()=>{$('toll').hidden=!tollShow;if($('sTollShow'))$('sTollShow').checked=tollShow;const t=noToll?'Sem portagens':'Com portagens';$('sToll').checked=noToll;
  $('toll').innerHTML=!rt?esc(t):noToll?(rt.toll>0?`Sem portagens não foi possível em tudo · <b>${esc(eur(rt.toll))}</b>`:'<b>Sem portagens</b> · toque para permitir'):rt.toll>0?`Portagens <b>${esc(eur(rt.toll))}</b> · toque para evitar`:'Rota sem portagens'};
 const setToll=async v=>{noToll=v;store.set('noToll',v);showToll();if(!(dest&&origin&&rt)){toast(v?'Rotas sem portagens':'Rotas com portagens');return}
  const old={dur:remTime(nav.along),toll:rt.toll};await new Promise(r=>{const w=()=>nav.busy?setTimeout(w,300):r();w()});await plan(nav.on?nav.pos:null,'portagens');if(!rt)return;
@@ -1113,6 +1122,9 @@ const locate2=async(quiet)=>{
   if(omOn&&omap)omap.jumpTo({center:[p.lng,p.lat],zoom:14,bearing:0,pitch:0});
  }catch(e){if(quiet!==true)toast(e.message)}finally{setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
 $('locBtn').onclick=()=>locate2();
+/* se os botões de baixo não cabem numa linha, o "Ei GPS" fica só com o microfone */
+const fitDock=()=>{const w=document.querySelector('.mapw');if(!w)return;const d=document.querySelector('.dock'),need=()=>{const k=[...d.children].filter(c=>c.offsetParent);return k.reduce((a,c)=>a+c.offsetWidth,0)+10*Math.max(0,k.length-1)};w.classList.remove('narrow','tight');if(need()>d.clientWidth)w.classList.add('narrow');if(need()>d.clientWidth)w.classList.add('tight')};
+addEventListener('resize',fitDock);new MutationObserver(fitDock).observe(document.querySelector('.dock'),{attributes:true,subtree:true,attributeFilter:['hidden']});setTimeout(fitDock,500);
 $('center').onclick=()=>{follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos)};
 
 const go=async()=>{
@@ -1368,6 +1380,7 @@ const showVoice=()=>$('mVoice').textContent='Voz: '+(voiceOn?'sim':'não');showV
 $('menuBtn').onclick=()=>$('menuDlg').showModal();
 const openSet=()=>{pickVoice();renderVoices();$('s3d').checked=b3d;$('sAz').checked=azOn;omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
 $('setBtn').onclick=openSet;
+$('sTollShow').onchange=e=>{tollShow=e.target.checked;store.set('tollShow',tollShow);showToll()};
 $('sToll').onchange=e=>setToll(e.target.checked);
 const setAv=(k,v)=>{avoidX[k]=v;store.set('avoidX',avoidX);toast((v?'A evitar ':'A permitir ')+(k==='ferry'?'ferries':'túneis'));replan()};
 $('sFerry').onchange=e=>setAv('ferry',e.target.checked);$('sTunnel').onchange=e=>setAv('tunnel',e.target.checked);
