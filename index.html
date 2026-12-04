@@ -206,6 +206,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <button class="rb" id="menuBtn" title="Menu"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   </div>
   <div class="welc" id="welc"></div>
+  <div class="card stopAsk" id="arrAsk"><b>Chegou ao destino 🏁</b><span>Quer uma rota para o parque de camiões mais próximo?</span><div class="row"><button type="button" class="btn" id="arrPark">Levar ao parque</button><button type="button" class="btn ghost" id="arrNo">Não, obrigado</button></div></div>
   <div class="workBox" id="workBox" title="Martelos parado"><small>Martelos</small><b id="wbNow">0:00</b><small id="wbDay"></small></div>
   <div class="lyBar card" id="lyBar"><b id="lyGrip" style="cursor:move;touch-action:none">✥ Personalizar ecrã <small style="font-weight:600;color:var(--mute)">(arraste aqui para mover este quadro)</small></b><span class="hint">Arraste as caixas. Use − e + para o tamanho. Toque nos nomes para mostrar ou esconder.</span><div class="lyChips" id="lyChips"></div><div class="lySide">Largura do painel da direita <button type="button" id="lySideM" aria-label="Mais estreito">−</button><b id="lySideW"></b><button type="button" id="lySideP" aria-label="Mais largo">+</button></div><div class="row"><button class="btn ghost sm" type="button" id="lyBarReset">Repor original</button><button class="btn sm" type="button" id="lyDone">Concluído</button></div></div>
   <div class="card stopAsk" id="stopAsk"><b>Camião parado. O que está a fazer?</b><div class="actRow"><button type="button" data-a="rest" class="a-rest">Pausa</button><button type="button" data-a="work" class="a-work">Trabalho<small>martelos</small></button><button type="button" data-a="avail" class="a-avail">Disponibilidade</button></div><span class="sa-hint">Se não tocar, conta como pausa.</span></div>
@@ -899,7 +900,7 @@ const onPos=p=>{
  if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);
   const nx=rt.acts[k+1];if(nx&&nx.off-a.off<1500){$('then').style.display='block';$('then').innerHTML=`<span>Depois</span> <b>${esc(km(nx.off-a.off))}</b> ${esc(short(nx.instruction))}`}else $('then').style.display='none';
   const s=nav.said[k]||(nav.said[k]={});const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
-  if(a.action==='arrive'&&dist<30&&!wps.length){if(!s.end){s.end=1;wps=[];say('Chegou ao destino.');toast('Chegou ao destino');clearTrip();stopNav()}}
+  if(a.action==='arrive'&&dist<30&&!wps.length){if(!s.end){s.end=1;arrived()}}
   else if(dist<60&&!s.now){s.now=s.n300=s.n1k=1;say(cut)}
   else if(dist<350&&dist>=60&&!s.n300){s.n300=s.n1k=1;say('Daqui a '+(Math.round(dist/50)*50)+' metros, '+cut)}
   else if(dist<1200&&dist>=800&&!s.n1k){s.n1k=1;say('Daqui a 1 quilómetro, '+txt)}
@@ -1011,6 +1012,7 @@ const lyReset=()=>{lay={};lySave();lyChips();toast('Ecrã original reposto')};
 $('lyGrip').onpointerdown=e=>{const g=$('lyGrip'),b=$('lyBar');g.setPointerCapture(e.pointerId);const sx=e.clientX-(b._x||0),sy=e.clientY-(b._y||0);
  g.onpointermove=m=>{b._x=m.clientX-sx;b._y=m.clientY-sy;b.style.translate=`${b._x}px ${b._y}px`};g.onpointerup=g.onpointercancel=()=>{g.onpointermove=g.onpointerup=null}};
 const lySide=d=>{const c=lay.side=lay.side||{};c.w=Math.max(200,Math.min(420,(c.w||280)+d));lySave()};$('lySideM').onclick=()=>lySide(-20);$('lySideP').onclick=()=>lySide(20);
+$('arrPark').onclick=()=>parkNear();$('arrNo').onclick=()=>$('arrAsk').classList.remove('on');
 $('lyEdit').onclick=lyOpen;$('lyReset').onclick=lyReset;$('lyBarReset').onclick=lyReset;$('lyDone').onclick=lyClose;
 $('lyChips').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const c=lay[b.dataset.k]=lay[b.dataset.k]||{};c.hide=!c.hide;lyChips();lySave()};
 addEventListener('resize',()=>{LY.forEach(lyClamp);lyApply()});setTimeout(lyApply,0);
@@ -1422,11 +1424,20 @@ const pickS=async i=>{const x=sItems[i];if(!x)return;$('sDlg').close();
  if(!pos&&x.q){pinDest=null;$('to').value=x.q;const wasNav=nav.on,sim=nav.sim;if(wasNav)stopNav();if(await go()&&wasNav)startNav(sim);return}
  goPlace(pos,nm)};
 /* apagar rota */
-const delRoute=()=>{if(nav.on)stopNav();clearInterval(timer);rt=null;dest=null;via=null;wps=[];renderWps();clearTrip();
+/* chegada: termina a navegação, apaga a rota e pergunta se quer ir para o parque mais próximo */
+const arrived=()=>{const at=nav.pos;wps=[];say('Chegou ao destino.');tripEnd();nav.trip=null;delRoute(true);$('toast').style.display='none';
+ const d=$('arrAsk');d.dataset.lat=at?.lat||'';d.dataset.lng=at?.lng||'';d.classList.add('on');clearTimeout(arrived.t);arrived.t=setTimeout(()=>d.classList.remove('on'),120000)};
+const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.dataset.lat?{lat:+d.dataset.lat,lng:+d.dataset.lng}:await here().catch(()=>null);if(!p){toast('Sem GPS');return}
+ try{const r=await api(`https://browse.search.hereapi.com/v1/browse?at=${p.lat},${p.lng}&categories=700-7900-0131,700-7900-0132&limit=10&lang=pt-PT`);
+  const mine=[...favs.map(f=>({nm:f.nm,pos:f.pos})),...myPois.filter(m=>m.cat==='park').map(m=>({nm:m.nm,pos:{lat:m.lat,lng:m.lng}}))].map(x=>({...x,d:hav(p,x.pos)})).filter(x=>x.d<30000);
+  const all=[...mine,...(r.items||[]).map(x=>({nm:x.title,pos:x.position,d:x.distance??hav(p,x.position)}))].sort((a,b)=>a.d-b.d);const b=all[0];
+  if(!b){toast('Não encontrei parques de camiões perto');say('Não encontrei parques de camiões perto.');return}
+  toast(`Parque mais próximo: ${b.nm} (${km(b.d)})`);$('from').value='A minha localização';pinFrom=null;await goPlace(b.pos,b.nm);if(rt)startNav(false)}catch(e){toast(e.message)}};
+const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;dest=null;via=null;wps=[];renderWps();clearTrip();
  if(routeGrp){map.removeObject(routeGrp);routeGrp=null}if(poiGrp){map.removeObject(poiGrp);poiGrp=null}omRoute();
  $('man').style.display='none';$('then').style.display='none';$('jv').style.display='none';$('alerts').innerHTML='';$('start').hidden=$('sim').hidden=true;$('nrBtn').hidden=false;
  $('eta').innerHTML='--:--<small>chegada</small>';$('dur').textContent='–';$('dist').textContent='–';$('dest').textContent='Escolha o destino no menu: Nova rota';showToll();
- $('stops').innerHTML='<div class="empty">Aqui aparecem os postos, perigos e avisos da rota.</div>';toast('Rota apagada')};
+ $('stops').innerHTML='<div class="empty">Aqui aparecem os postos, perigos e avisos da rota.</div>';if(quiet!==true)toast('Rota apagada')};
 /* desvios e alternativas */
 const openAlts=async()=>{if(!rt||!dest){toast('Calcule primeiro uma rota');return}$('altSum').textContent='A procurar outras rotas…';$('altList').innerHTML='';$('altDlg').showModal();
  try{const from=nav.on?nav.pos:origin.position,list=await fetchRoute(from,nav.on?nav.pos?.head:null,3);const cur=remTime(nav.along||0);openAlts.list=list;
@@ -1652,7 +1663,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04i';
+const BUILD='2026-12-04j';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
