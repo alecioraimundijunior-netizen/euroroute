@@ -77,6 +77,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .listen b{display:block;font-size:13px;color:var(--mute);font-weight:600;margin-bottom:4px}
 @media(prefers-reduced-motion:reduce){.voice.on .mic{animation:none}}
 .voice .mic{width:44px;height:44px;border-radius:50%;background:var(--route);display:grid;place-items:center}
+.busy{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:8;display:flex;gap:12px;align-items:center;padding:16px 22px;font-size:18px}.busy[hidden]{display:none}.spin{width:24px;height:24px;border:3px solid var(--line);border-top-color:var(--route);border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .rb.loc{position:absolute;right:16px;bottom:96px;z-index:4;width:62px;padding:0;color:var(--route)}.rb.loc.on{background:var(--route);color:#fff}
 .rb{min-width:62px;height:62px;border-radius:31px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--panel);color:var(--ink);font:800 16px Figtree;padding:0 18px;box-shadow:0 10px 24px -12px #0006}
 .rb.go{background:var(--route);color:#fff}.rb.park{background:var(--org);color:#fff;font-size:26px}
@@ -190,6 +191,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <button class="rb" id="menuBtn" title="Menu"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   </div>
   <div class="card toast" id="toast"></div>
+  <div class="card busy" id="busy" hidden><span class="spin"></span><b id="busyT">A calcular a rota…</b></div>
   <div class="card listen" id="listen" aria-live="polite"><b id="listenH">A ouvir…</b><span id="listenT"></span></div>
  </div>
  <aside class="side">
@@ -454,7 +456,12 @@ const api=async url=>{let r;try{r=await fetch(url+'&apiKey='+encodeURIComponent(
  if(r.status===401||r.status===403)throw new Error('A chave HERE foi recusada. Mude-a no menu.');
  if(!r.ok)throw new Error(d.title||'Erro da HERE');return d};
 const geocode=async q=>{const d=await api(`https://geocode.search.hereapi.com/v1/geocode?q=${encodeURIComponent(q)}&lang=pt-PT&limit=1`);if(!d.items?.length)throw new Error('Não encontrei: '+q);return d.items[0]};
-const here=()=>new Promise((res,rej)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading}),()=>rej(new Error('Não consegui a posição GPS. Autorize a localização.')),{enableHighAccuracy:true,timeout:15000}):rej(new Error('Este aparelho não tem GPS no navegador.')));
+const here=()=>new Promise((res,rej)=>{
+ const last=()=>{try{const g=JSON.parse(localStorage.getItem('er.lastGps')||'null');return g&&Date.now()-(g.t||0)<30*60e3?g:null}catch{return null}};
+ if(!navigator.geolocation){const g=last();return g?res(g):rej(new Error('Este aparelho não tem GPS no navegador.'))}
+ navigator.geolocation.getCurrentPosition(p=>{const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,t:Date.now()};try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}res(g)},
+  e=>{const g=last();if(g&&e.code!==1)return res(g);rej(new Error(e.code===1?'O GPS está bloqueado para o EuroRoute. Autorize a localização nas definições do navegador.':'Não consegui a posição GPS. Verifique se a localização do tablet está ligada.'))},
+  {enableHighAccuracy:true,timeout:10000,maximumAge:120000})});
 const fetchRoute=async(from,head,alts)=>{
  const p=P();const o=`${from.lat},${from.lng}`+(head!=null&&!isNaN(head)?`;course=${Math.round(head)}`:'');
  const q=new URLSearchParams({transportMode:'truck',origin:o,destination:`${dest.position.lat},${dest.position.lng}`,
@@ -1053,7 +1060,7 @@ let locMk=null,lastGps=store.get('lastGps',null);
 const locate2=async(quiet)=>{
  if(nav.on){follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos);return}
  $('locBtn').classList.add('on');
- try{const p=await here();lastGps={lat:p.lat,lng:p.lng};store.set('lastGps',lastGps);
+ try{const p=await here();lastGps=p;
   if(!locMk){locMk=new H.map.Marker(p,{icon:new H.map.Icon('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#2563ff" opacity=".18"/><circle cx="22" cy="22" r="10" fill="#fff"/><circle cx="22" cy="22" r="7" fill="#2563ff"/></svg>',{anchor:{x:22,y:22}}),zIndex:11});map.addObject(locMk)}else locMk.setGeometry(p);
   map.getViewModel().setLookAtData({position:p,zoom:15,tilt:0,heading:0});
   if(omOn&&omap)omap.jumpTo({center:[p.lng,p.lat],zoom:14,bearing:0,pitch:0});
@@ -1062,7 +1069,7 @@ $('locBtn').onclick=()=>locate2();
 $('center').onclick=()=>{follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos)};
 
 const go=async()=>{
- $('msg').textContent='';$('go').disabled=true;
+ $('msg').textContent='';$('go').disabled=true;$('busyT').textContent=$('from').value==='A minha localização'?'A obter a posição GPS e a calcular a rota…':'A calcular a rota…';$('busy').hidden=false;
  try{
   const f=$('from').value.trim();
   const [o,b]=await Promise.all([f==='A minha localização'?here().then(p=>({position:p,address:{label:'A minha localização'}})):pinFrom&&pinFrom.address.label===f?Promise.resolve(pinFrom):parseCoord(f)?coordPlace(f):geocode(f),(pinDest&&pinDest.address.label===$('to').value.trim()?Promise.resolve(pinDest):parseCoord($('to').value)?coordPlace($('to').value):poiPlace($('to').value)?Promise.resolve(poiPlace($('to').value)):geocode($('to').value))]);
@@ -1070,7 +1077,7 @@ const go=async()=>{
   await plan(null,'novo');
   if(rt){recent=[{q:$('to').value.trim(),label:b.address.label,pos:b.position},...recent.filter(r=>r.label!==b.address.label)].slice(0,8);store.set('recent',recent);showRecent()}
   return !!rt;
- }catch(e){$('msg').textContent=e.message;toast(e.message);return false}finally{$('go').disabled=false}
+ }catch(e){$('msg').textContent=e.message;toast(e.message);return false}finally{$('go').disabled=false;$('busy').hidden=true}
 };
 /* os meus pontos: lista importada (PDF do iGO, CSV, GPX ou KML), guardada só neste aparelho */
 let myPois=store.get('myPois',[]),poisShow=store.get('poisShow',true),mineGrp=null;
@@ -1146,8 +1153,9 @@ $('savedList').onclick=e=>{const i=e.target.closest('[data-si]')?.dataset.si;if(
 /* menu "Nova rota para…": morada, locais, pontos guardados, pesquisa online, histórico, rotas guardadas, coordenadas */
 let pinFrom=null,sKind='addr',sFor='to',sT=null,sCat='park',sItems=[],savedRoutes=store.get('routes',[]);
 const fromShow=()=>$('fromLbl').textContent=$('from').value||'A minha localização';
-const openNR=()=>{if(!nav.on)here().then(p=>{lastGps={lat:p.lat,lng:p.lng};store.set('lastGps',lastGps)}).catch(()=>{});$('menuDlg').open&&$('menuDlg').close();fromShow();sFor='to';if(!$('nrDlg').open)$('nrDlg').showModal()};
-$('nrDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();if(!v){$('nrDlg').close();return}$('nrDlg').close();openS(v,'to')});
+const openNR=()=>{if(!nav.on)here().then(p=>{lastGps=p}).catch(()=>{});$('menuDlg').open&&$('menuDlg').close();fromShow();sFor='to';if(!$('nrDlg').open)$('nrDlg').showModal()};
+$('nrDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
+$('nrDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();const v=b.value;$('nrDlg').close();if(v)openS(v,'to')});
 $('nrBtn').onclick=openNR;
 $('fromChg').onclick=()=>{$('nrDlg').close();openS('addr','from')};
 const herePos=()=>nav.pos||lastGps||(map?map.getCenter():{lat:39.6,lng:-8.4});
@@ -1326,7 +1334,8 @@ const menuAct=v=>{
  else if(v==='blue')setBlue(!blueOn);
  else if(v==='key')askKey().then(()=>location.reload());
 };
-$('menuDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();$('menuDlg').close();menuAct(v)});
+$('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
+$('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
 window.__er={openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
