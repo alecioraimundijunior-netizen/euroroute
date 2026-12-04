@@ -263,6 +263,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p class="hint" style="margin:0 0 8px">Com uma chave da Anthropic (Claude), o “Ei GPS” percebe conversa livre: pedir destinos, acertar o tacógrafo, perguntar o tempo… A chave fica só neste tablet. Sem chave ou sem rede, usa as frases fixas.</p>
  <div class="inrow" style="margin-bottom:6px"><input id="aiKeyIn" type="password" placeholder="Chave da Anthropic (sk-ant-…)" autocomplete="off"><button type="button" class="btn sm" id="aiKeySave">Guardar</button></div>
  <div class="seg" id="aiSeg" style="margin-bottom:6px"><button type="button" data-m="claude-haiku-5-5">Rápido e barato</button><button type="button" data-m="claude-opus-5-5">Mais inteligente</button></div>
+ <p class="hint" id="aiMsg" style="margin:0 0 6px"></p>
  <div class="row" style="margin-bottom:6px"><button type="button" class="btn ghost sm" id="aiTest">Experimentar</button><button type="button" class="btn ghost sm" id="aiDel">Apagar chave</button></div>
  <h3 class="sh">Voz</h3>
  <div class="seg" id="vSeg"><button type="button" data-g="f">Feminina (suave)</button><button type="button" data-g="m">Masculina</button></div>
@@ -760,7 +761,9 @@ $('vList').onclick=e=>{const t=e.target.dataset.vt,u=e.target.dataset.vu;if(t!=n
 $('vTest').onclick=vSample;
 $('sAz').onchange=e=>{azOn=e.target.checked;store.set('autoZoom',azOn)};
 const aiShow=()=>{$('aiKeyIn').value='';$('aiKeyIn').placeholder=aiKey?'Chave guardada ('+aiKey.slice(0,10)+'…)':'Chave da Anthropic (sk-ant-…)';[...$('aiSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.m===aiModel))};aiShow();
-$('aiKeySave').onclick=()=>{const v=$('aiKeyIn').value.trim();if(!v)return;aiKey=v;store.set('aiKey',v);aiHist=[];aiShow();toast('Chave da IA guardada neste tablet')};
+$('aiKeySave').onclick=async()=>{const v=aiClean($('aiKeyIn').value);if(!v)return;$('aiMsg').textContent='A verificar a chave…';
+ if(!/^sk-ant-/.test(v)){$('aiMsg').textContent=`Isto não parece uma chave da Anthropic: começa por “${v.slice(0,7)}…”. A chave certa começa por sk-ant-api e cria-se em platform.claude.com → API Keys.`;return}
+ try{await aiCheck(v);aiKey=v;store.set('aiKey',v);aiHist=[];aiShow();$('aiMsg').textContent='Chave válida e guardada neste tablet ✓'}catch(e){$('aiMsg').textContent=e.message+(navigator.onLine?'':' (sem rede)')}};
 $('aiDel').onclick=()=>{aiKey='';store.set('aiKey','');aiHist=[];aiShow();toast('Chave da IA apagada')};
 $('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.set('aiModel',m);aiHist=[];aiShow()};
 $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
@@ -1559,6 +1562,10 @@ const aiRun=async(n,a)=>{a=a||{};const wait=()=>new Promise(r=>{const w=()=>nav.
    paises:(()=>{const o=[];let pc=spanAt(nav.i||0)?.cc;rt.spans.forEach(sp=>{const al=rt.cum[sp.idx]||0;if(al>a0&&al<a1&&sp.cc&&sp.cc!==pc){o.push(`${(WNAME[sp.cc]||[sp.cc])[0]} a ${km(al-a0)}`);pc=sp.cc}});return o})()}}
  case 'rotas_guardadas':return{rotas:savedRoutes.map(r=>r.nm),ultimas_viagens:trips.slice(0,5).map(t=>`${new Date(t.t).toLocaleDateString('pt-PT')}: ${t.from||'?'} para ${t.to}`)};
  }return{erro:'ferramenta desconhecida'}};
+const aiErr=(st,d)=>{const m=d?.error?.message||'';return st===401?`A Anthropic recusou a chave (${m||'invalid x-api-key'}). Confirme que copiou a chave inteira (começa por sk-ant-api).`:st===403?`Chave sem permissão: ${m}`:st===400&&/credit|balance/i.test(m)?'Sem crédito na conta da Anthropic: ponha crédito em Billing.':st===429?'Muitos pedidos ou limite da conta atingido. Tente daqui a pouco.':st===529||st>=500?'Serviço da IA ocupado. Tente outra vez.':`IA (${st}): ${m||'erro'}`};
+const aiClean=v=>String(v||'').replace(/[\s"'“”‘’<>]/g,'').replace(/^(x-api-key:|bearer)/i,'');
+const aiCheck=async k=>{const r=await fetch('https://api.anthropic.com/v1/models?limit=1',{headers:{'x-api-key':k,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(aiErr(r.status,d));return true};
+if(aiKey&&aiClean(aiKey)!==aiKey){aiKey=aiClean(aiKey);store.set('aiKey',aiKey)}
 const aiAsk=async raw=>{if(Date.now()-aiLast>10*60000||aiHist.length>30)aiHist=[];aiLast=Date.now();showListen('EuroRoute','A pensar…');
  aiHist.push({role:'user',content:raw});
  for(let k=0;k<6;k++){
@@ -1566,7 +1573,7 @@ const aiAsk=async raw=>{if(Date.now()-aiLast>10*60000||aiHist.length>30)aiHist=[
   const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json','x-api-key':aiKey,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'},
    body:JSON.stringify({model:aiModel,max_tokens:2048,system:AI_SYS,tools:AI_TOOLS,output_config:{effort:'low'},messages:aiHist})}).finally(()=>clearTimeout(tm));
   const d=await res.json().catch(()=>({}));
-  if(!res.ok){aiHist.pop();const m=d?.error?.message||res.status;throw new Error(res.status===401?'Chave da IA inválida':res.status===402||/credit/i.test(m)?'Sem crédito na conta da IA':'IA: '+m)}
+  if(!res.ok){aiHist.pop();throw new Error(aiErr(res.status,d))}
   if(d.stop_reason==='refusal'){aiHist=[];return answer('Desculpe, não posso ajudar com isso.')}
   aiHist.push({role:'assistant',content:d.content});
   const uses=(d.content||[]).filter(b=>b.type==='tool_use');
@@ -1643,7 +1650,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04g';
+const BUILD='2026-12-04h';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
