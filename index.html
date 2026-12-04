@@ -79,6 +79,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .lyBox .lyT button{width:26px;height:26px;border-radius:50%;border:0;background:#fff;color:var(--route);font:800 17px/1 Figtree,sans-serif;cursor:pointer;padding:0}
 .lhide{visibility:hidden!important}.side.lhide{display:none!important}.mapw.lyEdit #man.lyDemo,.mapw.lyEdit #jv.lyDemo{display:block!important}
 .noOvt{position:absolute;right:16px;top:16px;width:84px;height:84px;z-index:5;display:none;filter:drop-shadow(0 6px 12px #0006)}.noOvt.on,.mapw.lyEdit .noOvt{display:block}
+.workBox{position:absolute;left:16px;bottom:156px;z-index:5;background:var(--route);color:#fff;border-radius:14px;padding:8px 12px;display:none;flex-direction:column;align-items:center;min-width:92px;box-shadow:0 8px 20px -10px #000a;line-height:1.15}.workBox.on,.mapw.lyEdit .workBox{display:flex}.workBox b{font-size:26px;font-weight:800}.workBox small{font-size:12px;font-weight:700;opacity:.9}
 #sim{display:none!important}
 .welc{position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);z-index:6;background:var(--blue,#1d4ed8);color:#fff;font:700 22px/1.2 Figtree,sans-serif;padding:12px 22px;border-radius:14px;box-shadow:0 6px 20px #0004;pointer-events:none;opacity:0;white-space:nowrap}.welc.on{animation:welc 6s ease forwards}@keyframes welc{0%{opacity:0;transform:translate(-50%,-140%)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-140%)}}
 .mapw.tight .rb{padding-left:12px;padding-right:12px;font-size:15px}.mapw.tight #center{font-size:0}.mapw.tight #center::after{content:'⌖';font-size:24px}.mapw.narrow .vt{display:none}.mapw.narrow .voice{padding:0 9px}.mapw.narrow #sim{font-size:0}.mapw.narrow #sim::after{content:'Simular';font-size:16px}
@@ -204,6 +205,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <button class="rb" id="menuBtn" title="Menu"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   </div>
   <div class="welc" id="welc"></div>
+  <div class="workBox" id="workBox" title="Martelos parado"><small>Martelos</small><b id="wbNow">0:00</b><small id="wbDay"></small></div>
   <div class="lyBar card" id="lyBar"><b id="lyGrip" style="cursor:move;touch-action:none">✥ Personalizar ecrã <small style="font-weight:600;color:var(--mute)">(arraste aqui para mover este quadro)</small></b><span class="hint">Arraste as caixas. Use − e + para o tamanho. Toque nos nomes para mostrar ou esconder.</span><div class="lyChips" id="lyChips"></div><div class="row"><button class="btn ghost sm" type="button" id="lyBarReset">Repor original</button><button class="btn sm" type="button" id="lyDone">Concluído</button></div></div>
   <div class="card stopAsk" id="stopAsk"><b>Camião parado. O que está a fazer?</b><div class="actRow"><button type="button" data-a="rest" class="a-rest">Pausa</button><button type="button" data-a="work" class="a-work">Trabalho<small>martelos</small></button><button type="button" data-a="avail" class="a-avail">Disponibilidade</button></div><span class="sa-hint">Se não tocar, conta como pausa.</span></div>
   <div class="card toast" id="toast"></div>
@@ -938,7 +940,7 @@ const saveLog=()=>{const cut=Date.now()-28*864e5;tlog=tlog.filter((x,i)=>x.t>cut
 const logAct=(a,t=Date.now())=>{const l=tlog[tlog.length-1];if(l&&l.a===a)return;if(l&&t-l.t<20000)l.a=a;else tlog.push({t,a});saveLog()};
 let stillSince=0,stillAct='rest',askT=0;
 /* camião parado mais de 1 min: conta pausa e pergunta se é pausa, trabalho (martelos) ou disponibilidade; ao arrancar volta a condução */
-const logMotion=(sp,now)=>{if(sp>1.5){if(stillSince&&$('stopAsk').classList.contains('on'))hideAsk();stillSince=0;stillAct='rest';logAct('drive',now)}
+const logMotion=(sp,now)=>{if(sp>1.5){workHide();if(stillSince&&$('stopAsk').classList.contains('on'))hideAsk();stillSince=0;stillAct='rest';logAct('drive',now)}
  else{if(!stillSince)stillSince=now;if(now-stillSince>60000){const was=tlog[tlog.length-1]?.a;logAct(stillAct,stillSince);if(was==='drive')stopCheck(stillSince)}}};
 /* parado no trânsito ou num local? num parque, posto, empresa, destino ou fora da estrada → pergunta.
    em cima da rota sem local perto e a HERE indica fila → não pergunta (volta a ver aos 10 min, pode ser descarga na berma) */
@@ -948,9 +950,10 @@ const stopCheck=async t0=>{const p=nav.pos;
  if(!nav.on||!p||!rt||nearPlace(p)||(nav.offD??0)>30){showAsk();return}
  const jam=await jamAt(p);if(stillSince!==t0)return;
  if(jam===false){showAsk();return}
- toast('Parado no trânsito');setTimeout(()=>{if(stillSince===t0&&!$('stopAsk').classList.contains('on'))showAsk()},540000)};
+ stillAct='work';const l=tlog[tlog.length-1];if(l&&l.a!=='drive'&&l.t>=t0-1000){l.a='work';saveLog()}else logAct('work',t0);syncDriven();if(rt)panel(nav.along,true);workShow(t0);
+ toast('Parado no trânsito: condução em pausa, a contar martelos');setTimeout(()=>{if(stillSince===t0&&!$('stopAsk').classList.contains('on'))showAsk()},540000)};
 /* ecrã personalizável: cada grupo pode ser arrastado, mudado de tamanho ou escondido; guardado no tablet (er.layout) */
-const LY=[{k:'man',nm:'Manobra e avisos',sel:['#man','#then','#alerts']},{k:'jv',nm:'Imagem das saídas',sel:['#jv']},{k:'speed',nm:'Velocidade e limite',sel:['.speed']},{k:'dock',nm:'Botões',sel:['.dock']},{k:'loc',nm:'Seta da localização',sel:['#locBtn']},{k:'ovt',nm:'Proibido ultrapassar',sel:['#noOvt']},{k:'side',nm:'Painel da direita',sel:['.side'],fixed:1}];
+const LY=[{k:'man',nm:'Manobra e avisos',sel:['#man','#then','#alerts']},{k:'jv',nm:'Imagem das saídas',sel:['#jv']},{k:'speed',nm:'Velocidade e limite',sel:['.speed']},{k:'dock',nm:'Botões',sel:['.dock']},{k:'loc',nm:'Seta da localização',sel:['#locBtn']},{k:'ovt',nm:'Proibido ultrapassar',sel:['#noOvt']},{k:'work',nm:'Martelos parado',sel:['#workBox']},{k:'side',nm:'Painel da direita',sel:['.side'],fixed:1}];
 let lay=store.get('layout',{});
 const lyEls=g=>g.sel.map(q=>document.querySelector(q)).filter(Boolean);
 const lyApply=()=>{LY.forEach(g=>{const c=lay[g.k]||{};lyEls(g).forEach(el=>{el.classList.toggle('lhide',!!c.hide);if(g.fixed)return;el.style.translate=c.dx||c.dy?`${c.dx||0}px ${c.dy||0}px`:'';el.style.scale=c.s&&c.s!==1?String(c.s):'';el.style.transformOrigin=g.k==='ovt'?'right top':g.k==='dock'?'right bottom':g.k==='speed'?'left bottom':g.k==='loc'?'right bottom':'left top'})});
@@ -981,9 +984,14 @@ $('lyChips').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return
 addEventListener('resize',()=>{LY.forEach(lyClamp);lyApply()});setTimeout(lyApply,0);
 const markAct=()=>{const a=tlog[tlog.length-1]?.a;document.querySelectorAll('.actRow button').forEach(b=>b.classList.toggle('sel',b.dataset.a===a))};
 const showAsk=()=>{markAct();$('stopAsk').classList.add('on');clearTimeout(askT);askT=setTimeout(hideAsk,180000)};
+/* quadradinho azul: tempo de martelos parado na estrada (paragem atual e total de hoje) */
+let workT=null;
+const workToday=()=>{const d0=new Date();d0.setHours(0,0,0,0);return segs(+d0).filter(g=>g.a==='work').reduce((t,g)=>t+(g.e-g.s)/1000,0)};
+const workShow=t0=>{const b=$('workBox');clearInterval(workT);const up=()=>{const s=Math.max(0,(Date.now()-t0)/1000);$('wbNow').textContent=`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;$('wbDay').textContent='hoje '+hm(workToday())};up();workT=setInterval(up,1000);b.classList.add('on')};
+const workHide=()=>{clearInterval(workT);workT=null;$('workBox').classList.remove('on')};
 const hideAsk=()=>{clearTimeout(askT);$('stopAsk').classList.remove('on')};
 const setAct=a=>{const l=tlog[tlog.length-1];if(l&&l.a==='drive'&&nav.on&&!nav.sim&&!stillSince){toast('Em andamento conta como condução');return}
- stillAct=a;const t=stillSince||Date.now();if(l&&l.a!=='drive'&&l.t>=t-1000)l.a=a;else logAct(a,t);saveLog();markAct();syncDriven();if(rt)panel(nav.along,true);
+ stillAct=a;const t=stillSince||Date.now();if(a==='work'&&stillSince)workShow(stillSince);else workHide();if(l&&l.a!=='drive'&&l.t>=t-1000)l.a=a;else logAct(a,t);saveLog();markAct();syncDriven();if(rt)panel(nav.along,true);
  toast(a==='rest'?'A contar pausa':a==='work'?'A contar trabalho (martelos)':'A contar disponibilidade')};
 document.querySelectorAll('.actRow button').forEach(b=>b.onclick=()=>{setAct(b.dataset.a);if(b.closest('#stopAsk'))hideAsk();else openTacho()});
 const segs=(from=0)=>{const now=Date.now(),out=[];for(let i=0;i<tlog.length;i++){const a=tlog[i],e=i+1<tlog.length?tlog[i+1].t:now;if(e<=from)continue;out.push({a:a.a,s:Math.max(a.t,from),e})}return out};
@@ -1524,7 +1532,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04d';
+const BUILD='2026-12-04e';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
