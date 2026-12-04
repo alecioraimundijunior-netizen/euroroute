@@ -362,7 +362,14 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
 <dialog id="pinDlg"><form method="dialog">
  <h2 id="pinT">Este ponto</h2>
  <p id="pinS"></p>
- <div class="row"><button class="btn" value="wp">Passar por aqui</button><button class="btn ghost" value="go">Ir para aqui</button><button class="btn ghost" value="">Cancelar</button></div>
+ <div class="row"><button class="btn" value="wp">Passar por aqui</button><button class="btn ghost" value="go">Ir para aqui</button><button class="btn ghost" value="save">Guardar localização</button><button class="btn ghost" value="">Cancelar</button></div>
+</form></dialog>
+<dialog id="svDlg"><form method="dialog">
+ <h2>Guardar localização</h2>
+ <p>Nome do ponto</p>
+ <input id="svNm" maxlength="80" style="width:100%;box-sizing:border-box">
+ <div class="chips" id="svCat" style="padding:12px 0 0"><button type="button" data-c="park">Parque</button><button type="button" data-c="fuel">Posto</button><button type="button" data-c="work">Cliente/carga</button><button type="button" data-c="shop">Mercado</button><button type="button" data-c="other">Outro</button></div>
+ <div class="row" style="margin-top:14px"><button class="btn" value="ok">Guardar</button><button class="btn ghost" value="">Cancelar</button></div>
 </form></dialog>
 
 <dialog id="tachoDlg"><form method="dialog">
@@ -603,6 +610,8 @@ const loadInc=async r=>{
    if(on.length<Math.max(2,Ls.length*.6))return;if(on[on.length-1].along-on[0].along<-20)return;
    const L=on[0],p=on[0].q;
    const t=INC[det.type]||INC.other;if(det.criticality==='lowImpact'&&det.type==='other')return;
+   /* obras e condicionamentos: só os grandes (importância alta na HERE ou mais de 2 km na rota) */
+   const len=on[on.length-1].along-on[0].along;if(t[1]==='d-work'&&det.criticality!=='critical'&&det.criticality!=='major'&&len<2000)return;
    if(incMute[det.id]&&Date.now()-incMute[det.id]<864e5)return;
    out.push({closed:!!det.roadClosed,along:L.along,nm:det.roadClosed?'Corte ou condicionamento':t[0],sub:det.description?.value||det.summary?.value||'',c:t[1],i:t[2],pos:p,crit:det.criticality,id:det.id})});
   r.inc=out.sort((a,b)=>a.along-b.along);drawPois();panel(nav.along,true);
@@ -758,6 +767,7 @@ let omPoiData=[];
 const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const f=[],add=(o,i,c,t)=>{if(!o.pos)return;omPoiData.push({t,o});f.push({type:'Feature',properties:{i:String(i).slice(0,3),c,k:omPoiData.length-1},geometry:{type:'Point',coordinates:[o.pos.lng,o.pos.lat]}})};
  amb.forEach(x=>add(x,x.park?'P':'⛽',x.park?'#ff6a1a':'#2f8f5b','place'));
  if(rt){rt.fuel.filter(x=>x.good).forEach(x=>add(x,x.i||(x.park?'P':'⛽'),x.park?'#ff6a1a':'#2f8f5b','place'));camItems().forEach(x=>{if(!x.zone)add(x,x.lim||'R','#11151c','cam')});rt.inc.forEach(x=>add(x,x.i,x.c==='d-work'?'#d97706':'#e5322d','inc'))}
+ try{if(poisShow)myPois.forEach(m=>{const c=PCAT[m.cat]||PCAT.other;omPoiData.push({t:'mine',o:m});f.push({type:'Feature',properties:{i:c[0],c:c[1],k:omPoiData.length-1},geometry:{type:'Point',coordinates:[m.lng,m.lat]}})})}catch{}
  omap.getSource('erpois').setData({type:'FeatureCollection',features:f})};
 const omInit=()=>omReady||(omReady=(async()=>{
  for(const v of VEND)await loadJs2(v);if(!document.querySelector('link[href="vendor/maplibre-gl.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/maplibre-gl.css';document.head.appendChild(l)}
@@ -772,6 +782,12 @@ const omInit=()=>omReady||(omReady=(async()=>{
  omap=new maplibregl.Map({container:'omap',style:omStyle(),center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
  omap.on('click','er-pois',e=>{const k=e.features?.[0]?.properties?.k;const d=omPoiData[k];if(d)openPoi(d)});
  omap.on('dragstart',()=>{if(nav.on){follow=false;$('center').hidden=false}});
+ /* carregar e segurar no mapa do tablet abre a mesma caixa (passar, ir, guardar) */
+ omap.on('contextmenu',e=>{e.originalEvent?.preventDefault?.();openPin({lat:e.lngLat.lat,lng:e.lngLat.lng})});
+ {let lt=null,l0=null;const clr=()=>{clearTimeout(lt);lt=null};
+  omap.on('touchstart',e=>{clr();if((e.originalEvent?.touches?.length||1)>1)return;l0=e.point;const g=e.lngLat;lt=setTimeout(()=>{lt=null;openPin({lat:g.lat,lng:g.lng})},650)});
+  omap.on('touchmove',e=>{if(lt&&l0&&Math.hypot(e.point.x-l0.x,e.point.y-l0.y)>12)clr()});
+  omap.on('touchend',clr);omap.on('touchcancel',clr);omap.on('movestart',e=>{if(e.originalEvent)clr()})}
  const el=document.createElement('div');el.innerHTML='<svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff"/><circle cx="32" cy="32" r="25" fill="#2563ff"/><path d="M32 13 46 47 32 39 18 47z" fill="#fff"/></svg>';
  omTruck=new maplibregl.Marker({element:el,rotationAlignment:'map'});
  await new Promise(r=>omap.loaded()?r():omap.once('load',r));omRoute();omPois();return omap})());
@@ -1250,7 +1266,19 @@ const openPin=async(p,known)=>{if(Date.now()-(openPin.t||0)<900)return;openPin.t
 $('pinDlg').querySelector('form').addEventListener('submit',async e=>{const v=e.submitter?.value||'';e.preventDefault();$('pinDlg').close();if(pinMk){map.removeObject(pinMk);pinMk=null}
  const x=pinP;pinP=null;if(!x)return;
  if(v==='wp')addWp({pos:x.pos,nm:x.nm});
- else if(v==='go')goPlace(x.pos,x.nm)});
+ else if(v==='go')goPlace(x.pos,x.nm);
+ else if(v==='save')savePin(x)});
+/* guardar um ponto novo nos "meus pontos" (só neste aparelho) */
+const savePin=x=>{const d=$('svDlg');let cat=poiCat(x.nm);if(cat==='pass')cat='other';
+ $('svNm').value=/^-?\d+\.\d+, -?\d+\.\d+$/.test(x.nm)?'':x.nm.split(',')[0];
+ const mark=()=>$('svCat').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===cat));mark();
+ $('svCat').onclick=e=>{const c=e.target.closest('button')?.dataset.c;if(c){cat=c;mark()}};
+ d.returnValue='';d.onclose=()=>{if(d.returnValue!=='ok')return;const nm=$('svNm').value.trim()||x.nm;
+  const old=myPois.find(m=>hav({lat:m.lat,lng:m.lng},x.pos)<15);
+  if(old){old.nm=nm;old.cat=cat}else myPois.push({id:Date.now().toString(36),nm,lat:x.pos.lat,lng:x.pos.lng,cat});
+  if(!poisShow){poisShow=true;store.set('poisShow',true)}
+  store.set('myPois',myPois);showPois();showRecent();drawMine();omPois();if(rt)loadFuel(rt);toast(old?'Ponto atualizado':'Localização guardada')};
+ d.showModal();setTimeout(()=>$('svNm').focus(),50)};
 const useRoute=r=>{wps=(r.wps||[]).map(w=>({...w}));renderWps();goPlace(r.dest.position,r.dest.address.label,true)};
 const routeFor=pos=>savedRoutes.find(r=>r.dest?.position&&hav(r.dest.position,pos)<300&&(r.wps||[]).length);
 const askRoute=r=>new Promise(res=>{const d=$('rtAsk');$('rtAskT').textContent=`Tem uma rota guardada para aqui: “${r.nm}”${r.wps?.length?` (passa por ${r.wps.map(w=>w.nm).join(', ')})`:''}. Quer usá-la?`;d.onclose=()=>res(d.returnValue==='yes');d.returnValue='';d.showModal()});
@@ -1751,7 +1779,7 @@ $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value
 window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
-const BUILD='2026-12-04t';
+const BUILD='2026-12-04u';
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
