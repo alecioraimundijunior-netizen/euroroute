@@ -30,6 +30,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 #map{position:absolute;inset:0}
 #omap{position:absolute;inset:0;display:none;z-index:1;background:#e8e6e1}#omap.on{display:block}body.night #omap{background:#1c2129}
 .omtag{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;background:#11151c;color:#fff;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;display:none}#omap.on~.omtag{display:block}
+.poid div{padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.poid div b{display:inline-block;min-width:110px;color:var(--mute);font-weight:600}.poid a{color:var(--route)}
 .mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.mrow b{font-size:15px}.mrow span{font-size:13px;color:var(--mute)}
 .bar2{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}.bar2 i{display:block;height:100%;width:0;background:var(--route)}
 .card{background:var(--panel);color:var(--ink);border-radius:18px;box-shadow:0 10px 24px -12px #0006}
@@ -246,6 +247,13 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="row" style="margin-top:10px"><input id="wpIn" placeholder="Morada, cidade ou empresa" autocomplete="off" style="flex:1"><button class="btn sm" type="button" id="wpAdd">Adicionar</button></div>
  <div class="msg" id="wpMsg"></div>
  <div class="row" style="margin-top:10px"><button class="btn ghost" type="button" id="wpClear">Tirar todos</button><button class="btn" value="">Fechar</button></div>
+</form></dialog>
+
+<dialog id="poiDlg"><form method="dialog">
+ <h2 id="poiT"></h2>
+ <p id="poiS"></p>
+ <div id="poiD" class="poid"></div>
+ <div class="row" id="poiBtns" style="margin-top:12px"></div>
 </form></dialog>
 
 <dialog id="pinDlg"><form method="dialog">
@@ -507,9 +515,11 @@ const camItems=()=>{
 };
 const drawPois=()=>{
  if(poiGrp)map.removeObject(poiGrp);poiGrp=new H.map.Group();
- rt.fuel.filter(f=>f.good).forEach(f=>poiGrp.addObject(new H.map.Marker(f.pos,{icon:dot(f.i,f.park?'#ff6a1a':'#2f8f5b',28)})));
- camItems().forEach(f=>{if(!f.zone)poiGrp.addObject(new H.map.Marker(f.pos,{icon:dot(f.lim||'R','#11151c',30)}))});
- rt.inc.forEach(f=>poiGrp.addObject(new H.map.Marker(f.pos,{icon:dot(f.i,f.c==='d-work'?'#d97706':'#e5322d',30)})));
+ const mk=(pos,icon,d)=>{const m=new H.map.Marker(pos,{icon});m.setData(d);poiGrp.addObject(m)};
+ rt.fuel.filter(f=>f.good).forEach(f=>mk(f.pos,dot(f.i,f.park?'#ff6a1a':'#2f8f5b',28),{t:'place',o:f}));
+ camItems().forEach(f=>{if(!f.zone)mk(f.pos,dot(f.lim||'R','#11151c',30),{t:'cam',o:f})});
+ rt.inc.forEach(f=>mk(f.pos,dot(f.i,f.c==='d-work'?'#d97706':'#e5322d',30),{t:'inc',o:f}));
+ poiGrp.addEventListener('tap',e=>{const d=e.target.getData?.();if(d)openPoi(d)});
  map.addObject(poiGrp);saveTrip();
 };
 
@@ -609,12 +619,14 @@ const panel=(along,force)=>{
  const vp=via&&items.find(x=>x.park&&x.nm===via.nm);if(vp){vp.hl=1;vp.sub='Paragem escolhida · pausa de 45 min';pauseAt=null}
  if(pauseAt){const pk=items.filter(x=>x.park&&x.along<=pauseAt).pop();if(pk){pk.hl=1;pk.nm+=' · pausa';pk.sub='Pausa de 45 min sugerida aqui'}else items.push({along:pauseAt,nm:'Pausa obrigatória 45 min',sub:'Sem parque de camiões antes deste ponto',c:'d-park',i:'P',hl:1})}
  items.sort((a,b)=>a.along-b.along);
- const rows=items.slice(0,25).map(x=>({km:km(Math.max(0,x.along-along)),nm:x.nm,sub:x.sub,c:x.c,i:x.i,hl:x.hl}));
+ const rows=items.slice(0,25).map(x=>({km:km(Math.max(0,x.along-along)),nm:x.nm,sub:x.sub,c:x.c,i:x.i,hl:x.hl,src:x}));
  rows.unshift({km:'',nm:nav.on?'Você está aqui':'Partida',sub:nav.on?(spanAt(nav.i)?.road||''):origin?.label||'',c:'',i:'▲'});
  if(rows.length===1)rows.push({km:'',nm:'Sem perigos nem avisos',sub:'A procurar postos e avisos ao longo da rota',c:'',i:''});
  rows.push({km:km(left),nm:dest.address.label,sub:'Chegada '+clock(arr),c:'d-end',i:'●'});
- $('stops').innerHTML=rows.map(s=>`<div class="st ${s.hl?'hl':''}"><span class="km">${esc(s.km)}</span><span class="dot ${s.c||''}">${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
+ panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&s.src.pos?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}</span><span class="dot ${s.c||''}">${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
 };
+$('stops').addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;const x=panel.rows?.[+k]?.src;if(!x||!x.pos)return;
+ const t=x.c==='d-radar'||x.c==='d-zone'?'cam':x.c==='d-jam'||x.c==='d-work'?'inc':(x.park||x.fuel)?'place':null;if(t)openPoi({t,o:rt.fuel.find(f=>f.id===x.id)||x})});
 /* lista completa de manobras: abre no menu, em "Ver informação da rota" */
 const openInfo=()=>{
  if(!rt){toast('Calcule primeiro uma rota');return}
@@ -909,9 +921,32 @@ const openPin=async(p,known)=>{if(Date.now()-(openPin.t||0)<900)return;openPin.t
 $('pinDlg').querySelector('form').addEventListener('submit',async e=>{const v=e.submitter?.value||'';e.preventDefault();$('pinDlg').close();if(pinMk){map.removeObject(pinMk);pinMk=null}
  const x=pinP;pinP=null;if(!x)return;
  if(v==='wp')addWp({pos:x.pos,nm:x.nm});
- else if(v==='go'){pinDest={position:x.pos,address:{label:x.nm}};$('to').value=x.nm;const wasNav=nav.on,sim=nav.sim;
-  if(wasNav){stopNav();$('from').value='A minha localização'}if(!$('from').value.trim())$('from').value='A minha localização';
-  const ok=await go();if(ok){say('Rota para '+x.nm);if(wasNav)startNav(sim)}}});
+ else if(v==='go')goPlace(x.pos,x.nm)});
+const goPlace=async(pos,nm)=>{pinDest={position:pos,address:{label:nm}};$('to').value=nm;const wasNav=nav.on,sim=nav.sim;
+ if(wasNav){stopNav();$('from').value='A minha localização'}if(!$('from').value.trim())$('from').value='A minha localização';
+ const ok=await go();if(ok){say('Rota para '+nm);if(wasNav)startNav(sim)}};
+/* ficha de um local tocado no mapa: posto, parque, radar, aviso ou um dos meus pontos */
+let poiCur=null;
+const poiRow=(k,v)=>v?`<div><b>${esc(k)}</b>${v}</div>`:'';
+const openPoi=async d=>{poiCur=d;const o=d.o,pos=d.t==='mine'?{lat:o.lat,lng:o.lng}:o.pos;let t='',sub='',rows='',btn='';
+ const al=rt&&d.t!=='mine'?o.along:null,ahead=al!=null&&al>(nav.along||0);
+ const eta=ahead?`${esc(km(al-(nav.along||0)))} · chega às ${esc(clock(new Date(Date.now()+(remTime(nav.along||0)-remTime(al))*1000)))}`:'';
+ if(d.t==='place'){t=o.nm;sub=[o.sa&&'Área de serviço',o.svc&&'Paragem de camiões com serviços',o.park&&'Parque de camiões',o.fuel&&'Gasóleo'].filter(Boolean).join(' · ');
+  rows=poiRow('Na rota',eta)+poiRow('Distância da rota',o.away>300?esc(km(o.away)):o.away!=null?'Na rota':'')+poiRow('Marca',esc(o.ch||''))+poiRow('Localidade',esc(o.city||''))+poiRow('Aberto 24 h',o.h24?'Sim':'')+poiRow('Os meus pontos',o.mine?'★ '+esc(o.mine):'')+'<div id="poiMore"></div>';
+  btn=`<button class="btn" value="go">Ir para aqui</button><button class="btn ghost" value="wp">Passar por aqui</button>`+(o.park&&ahead?`<button class="btn ghost" value="pause">Parar aqui · pausa 45 min</button>`:'')+(o.park?`<button class="btn ghost" value="fav">${isFav(o)?'Tirar dos guardados':'Guardar parque'}</button>`:'')}
+ else if(d.t==='mine'){const c=PCAT[o.cat]||PCAT.other;t=o.nm;sub='★ Os meus pontos · '+c[2];rows=poiRow('Coordenadas',`${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}`)+'<div id="poiMore"></div>';
+  btn=`<button class="btn" value="go">Ir para aqui</button><button class="btn ghost" value="wp">Passar por aqui</button>`}
+ else if(d.t==='cam'){t=o.zone?'Zona de perigo':'Radar fixo';sub=o.sub||'';rows=poiRow('Na rota',eta)+poiRow('Limite',o.lim?`${o.lim} km/h`+(o.lim>truckCap()?` · pesados ${truckCap()}`:''):'')}
+ else if(d.t==='inc'){t=o.nm;sub=o.sub||'';rows=poiRow('Na rota',eta)+poiRow('Gravidade',{critical:'Alta',major:'Média',minor:'Baixa',lowImpact:'Baixa'}[o.crit]||'')}
+ $('poiT').textContent=t;$('poiS').textContent=sub;$('poiD').innerHTML=rows;$('poiBtns').innerHTML=btn+'<button class="btn ghost" value="">Fechar</button>';
+ if(!$('poiDlg').open)$('poiDlg').showModal();
+ if(d.t==='place'&&o.id&&!String(o.id).startsWith('mine')&&navigator.onLine){try{const x=await api(`https://lookup.search.hereapi.com/v1/lookup?id=${encodeURIComponent(o.id)}&lang=pt-PT`);if(poiCur!==d)return;
+  const oh=(x.openingHours||[]).flatMap(h=>h.text||[]).join('<br>'),c=x.contacts?.[0]||{},ph=c.phone?.[0]?.value,www=c.www?.[0]?.value,pay=(x.payment?.methods||[]).filter(m=>m.accepted).map(m=>({cash:'dinheiro',creditCard:'cartão de crédito',debitCard:'cartão de débito'})[m.id]||m.id).join(', ');
+  $('poiMore').outerHTML=poiRow('Morada',esc(x.address?.label||''))+poiRow('Horário',oh?oh.split('<br>').map(esc).join('<br>'):'')+poiRow('Telefone',ph?`<a href="tel:${esc(ph)}">${esc(ph)}</a>`:'')+poiRow('Site',www&&/^https?:\/\//.test(www)?`<a href="${esc(www)}" target="_blank" rel="noopener">${esc(www.replace(/^https?:\/\//,'').slice(0,40))}</a>`:'')+poiRow('Pagamento',esc(pay))}catch{}}};
+$('poiDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'',d=poiCur;e.preventDefault();$('poiDlg').close();if(!d||!v)return;const o=d.o,pos=d.t==='mine'?{lat:o.lat,lng:o.lng}:(o.parkPos||o.pos);
+ if(v==='go')goPlace(pos,o.nm);else if(v==='wp')addWp({pos,nm:o.nm});
+ else if(v==='pause'){via={pos,nm:o.nm};toast('A rota passa agora por '+o.nm+' (pausa de 45 min)');say('Paragem adicionada: '+o.nm);plan(nav.on?nav.pos:null,'parque')}
+ else if(v==='fav'){if(isFav(o))favs=favs.filter(y=>y.id!==o.id);else favs.push({id:o.id,nm:o.nm,pos,city:o.city});store.set('favParks',favs);toast(isFav(o)?'Parque guardado':'Parque tirado dos guardados')}});
 
 /* parques ao alcance do tempo de condução restante */
 let via=null,favs=store.get('favParks',[]);
@@ -985,7 +1020,7 @@ const poiFind=q=>{const w=norm(q).split(' ').filter(Boolean);let best=null,bs=0;
 const drawMine=()=>{if(!map)return;if(mineGrp){map.removeObject(mineGrp);mineGrp=null}if(!poisShow||!myPois.length)return;
  mineGrp=new H.map.Group({zIndex:2});const ic={};
  myPois.forEach(m=>{const c=PCAT[m.cat]||PCAT.other,k=m.cat;ic[k]=ic[k]||dot(c[0],c[1],24);const mk=new H.map.Marker({lat:m.lat,lng:m.lng},{icon:ic[k]});mk.setData(m);mineGrp.addObject(mk)});
- mineGrp.addEventListener('tap',e=>{const m=e.target.getData?.();if(m){openPin.t=0;openPin({lat:m.lat,lng:m.lng},m.nm);setTimeout(()=>{$('pinS').textContent='★ Os meus pontos · '+(PCAT[m.cat]||PCAT.other)[2]},50)}});
+ mineGrp.addEventListener('tap',e=>{const m=e.target.getData?.();if(m)openPoi({t:'mine',o:m})});
  map.addObject(mineGrp);mineVis()};
 const mineVis=()=>{if(mineGrp)mineGrp.setVisibility(map.getZoom()>=7)};
 const showPois=()=>{const n={};myPois.forEach(m=>n[m.cat]=(n[m.cat]||0)+1);$('sPois').textContent=myPois.length?`${myPois.length} pontos guardados neste aparelho: `+Object.entries(n).map(([k,v])=>`${v} ${({park:'parques',fuel:'postos',pass:'passagens',shop:'mercados',work:'clientes/cargas',other:'outros'})[k]||'outros'}`).join(', ')+'. Tocar num ponto no mapa deixa ir para lá ou passar por lá.':'Ainda não há pontos. Importe a lista do seu GPS antigo.';$('sPoisShow').checked=poisShow;$('poiClear').hidden=!myPois.length};
@@ -1127,7 +1162,7 @@ const menuAct=v=>{
  else if(v==='key')askKey().then(()=>location.reload());
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'';e.preventDefault();$('menuDlg').close();menuAct(v)});
-window.__er={omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
+window.__er={openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 }
