@@ -431,7 +431,7 @@ const nav={on:false,sim:false,pos:null,i:0,off:0,watch:null,simT:null,along:0,sa
 const start=()=>{
  const platform=new H.service.Platform({apikey:key});
  layers=platform.createDefaultLayers({lg:'por'});
- map=new H.Map($('map'),layers.vector.normal.map,{center:{lat:39.6,lng:-8.4},zoom:7,pixelRatio:window.devicePixelRatio||1,padding:{top:60,left:440,bottom:160,right:60}});
+ map=new H.Map($('map'),layers.vector.normal.map,{center:{lat:39.6,lng:-8.4},zoom:7,pixelRatio:Math.min(window.devicePixelRatio||1,1.5),padding:{top:60,left:440,bottom:160,right:60}});
  new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
  const ui=H.ui.UI.createDefault(map,layers,'pt-PT');ui.getControl('mapsettings')?.setAlignment('top-right');
  if(layers.vector.normal.truck)map.addLayer(layers.vector.normal.truck);
@@ -629,7 +629,7 @@ const omRoute=()=>{if(!omap||!omap.getSource('route'))return;omap.getSource('rou
 const omUpdate=async()=>{const fs=await omFiles();const want=fs.length&&(omForce||!navigator.onLine);
  if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){toast('Mapa sem rede: '+e.message)}}
  else if(!want&&omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove()}};
-const omFollow=(at,head,A)=>{if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(0).addTo(omap);if(follow)omap.jumpTo({center:[at.lng,at.lat],zoom:16,bearing:head,pitch:55})};
+const omFollow=(at,head,A)=>{if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(head||0).addTo(omap);if(follow)omap.jumpTo({center:[at.lng,at.lat],zoom:16,bearing:head,pitch:55})};
 const omRender=async()=>{const fs=await omFiles();let est='';try{const e=await navigator.storage.estimate();est=` Espaço livre no tablet: ${(Math.max(0,e.quota-e.usage)/1e9).toFixed(1)} GB.`}catch{}
  $('omSum').textContent=(fs.length?`${fs.length} mapa${fs.length>1?'s':''} guardado${fs.length>1?'s':''}.`:'Ainda não há mapas sem rede.')+est;
  $('omList').innerHTML=fs.map((f,i)=>`<div class="mrow"><div><b>${esc(f.n.replace(/\.pmtiles$/,''))}</b><br><span>${(f.size/1e6).toFixed(0)} MB</span></div><button class="btn ghost sm" type="button" data-omdel="${esc(f.n)}">Apagar</button></div>`).join('');
@@ -792,16 +792,31 @@ const onPos=p=>{
  const sa=spanAt(nav.i),lim=Math.min(truckCap(),sa?.lim?Math.round(sa.lim*3.6/10)*10:truckCap());$('lim').textContent=lim;
  $('spdC').classList.toggle('over',sp!=null&&sp>lim+3);
  const A=pts[best.i],B=pts[Math.min(pts.length-1,best.i+1)];
- const at=best.d<40?{lat:A.lat+(B.lat-A.lat)*best.t,lng:A.lng+(B.lng-A.lng)*best.t}:p;truckM.setGeometry(at);if(!nav.sim)publish(false,p);truckM.setVisibility(true);
- if(follow)map.getViewModel().setLookAtData({position:at,zoom:17,tilt:55,heading:bearing(A,B)},false);
- omFollow(at,bearing(A,B));
+ const on=best.d<40,at=on?{lat:A.lat+(B.lat-A.lat)*best.t,lng:A.lng+(B.lng-A.lng)*best.t}:p;if(!nav.sim)publish(false,p);truckM.setVisibility(true);
+ /* rumo: direção da estrada uns 40 m à frente (os pontos da rota podem estar colados e dar rumos errados); fora da rota usa o rumo do GPS */
+ let head=cam.tgt?.h??0;if(on){let j=best.i+1;while(j<pts.length-1&&rt.cum[j]-nav.along<40)j++;if(rt.cum[j]-nav.along>3)head=bearing(at,pts[j])}else if(p.head!=null&&!isNaN(p.head)&&(p.speed||0)>2)head=p.head;
+ camTo(at,head);
  panel(nav.along);
 };
+/* câmara suave: entre duas posições do GPS (1 por segundo) o camião e o mapa deslizam a velocidade constante, com o mapa sempre virado para onde o camião vai */
+const cam={cur:null,from:null,tgt:null,t0:0,dur:1000,raf:0,lastFix:0};
+const lerpH=(a,b,k)=>{const d=((b-a+540)%360)-180;return(a+d*k+360)%360};
+const camTo=(at,h)=>{const now=performance.now();const c=cam.cur;
+ cam.dur=cam.lastFix?Math.max(300,Math.min(1500,now-cam.lastFix)):600;cam.lastFix=now;
+ if(!c||hav(c,at)>300){cam.cur={lat:at.lat,lng:at.lng,h};cam.from={...cam.cur};}else cam.from={...c};
+ cam.tgt={lat:at.lat,lng:at.lng,h};cam.t0=now;if(!cam.raf)cam.raf=requestAnimationFrame(camStep)};
+const camStep=t=>{cam.raf=0;if(!nav.on||!cam.tgt)return;
+ const k=Math.min(1,(t-cam.t0)/cam.dur),f=cam.from,g=cam.tgt;
+ const c=cam.cur={lat:f.lat+(g.lat-f.lat)*k,lng:f.lng+(g.lng-f.lng)*k,h:lerpH(f.h,g.h,Math.min(1,k*1.6))};
+ truckM.setGeometry(c);
+ if(follow)map.getViewModel().setLookAtData({position:c,zoom:17,tilt:55,heading:c.h},false);
+ omFollow(c,c.h);
+ if(k<1)cam.raf=requestAnimationFrame(camStep)};
 /* camada azul: rede principal usada pelos pesados (autoestradas e vias principais, classes 1 e 2 da HERE)
    carregada por quadrículas de 0,5° e guardada em memória; só a partir do zoom 8 */
 let blueGrp=null,blueT=null,blueOn=store.get('blue',true);const blueTiles=new Map();
 const loadBlue=async()=>{
- if(!map||!blueGrp)return;const z=map.getZoom();blueGrp.setVisibility(blueOn&&z>=8);if(!blueOn||z<8)return;
+ if(!map||!blueGrp)return;const z=map.getZoom();blueGrp.setVisibility(blueOn&&z>=8&&!(nav.on&&z>=13));if(!blueOn||z<8||(nav.on&&z>=13))return;
  const b=map.getViewModel().getLookAtData().bounds?.getBoundingBox?.()||map.getViewModel().getLookAtData().bounds;if(!b)return;
  const S=0.5,x0=Math.floor(b.getLeft()/S),x1=Math.floor(b.getRight()/S),y0=Math.floor(b.getBottom()/S),y1=Math.floor(b.getTop()/S);
  const todo=[];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=x+':'+y;if(!blueTiles.has(k))todo.push([k,x,y])}
@@ -1046,7 +1061,7 @@ const startNav=async sim=>{
  }
 };
 const stopNav=()=>{
- nav.on=false;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
+ nav.on=false;cam.cur=cam.tgt=null;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
  try{nav.lock?.release()}catch{}
  $('stop').hidden=$('center').hidden=true;$('start').hidden=$('sim').hidden=false;$('then').style.display='none';
  truckM.setVisibility(false);map.getViewPort().setPadding(60,60,160,440);
@@ -1336,7 +1351,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
+window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 }
