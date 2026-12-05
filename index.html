@@ -144,6 +144,7 @@ body.sideMin #tachoBox,body.sideMin #stops{display:none!important}
 .man,.then,.alerts,.jv,.noOvt,.speed,#workBox,#zoomCtl,.toast,.listen,.stopAsk,.welc,.side{zoom:var(--uiz,1)}
 .dock,#locBtn,#repBtn{zoom:clamp(1.12,calc(var(--uiz,1)*1.5625),1.5625)}#zoomCtl{zoom:calc(var(--uiz,1)*1.25)!important}
 #pinDlg .cancelR{background:#ffe1e1;color:#b42318;border-color:#f5b5b5}body.night #pinDlg .cancelR{background:#5a1f1f;color:#ffd5d5;border-color:#7a2a2a}
+.rb.wrongEx{background:#fff;color:#b42318;border:2px solid #e5322d;font-size:13px;white-space:nowrap}
 #start{height:56px;border-radius:28px;font-size:17px;padding:0 24px}
 .clrL{position:absolute;left:0;bottom:calc(100% + 12px);height:58px;border-radius:29px;font-size:17px;padding:0 22px;white-space:nowrap;z-index:4}
 body.small .toast{top:auto;bottom:84px}
@@ -238,6 +239,8 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <button class="rb go" id="nrBtn">Nova rota</button>
    <button class="rb go" id="start" hidden>Iniciar</button>
    <button class="rb" id="sim" hidden>Simular viagem</button>
+   <!-- TESTE: botão "Saída errada" só para a fase de protótipo. REMOVER NA VERSÃO FINAL -->
+   <button class="rb wrongEx" id="wxBtn" hidden title="Marcar desenho de saída ou placa errada">Saída errada</button>
    <button class="rb park" id="parkBtn" title="Procurar parque">P</button>
    <button class="rb stop" id="stop" hidden>Parar</button>
    <button class="rb" id="center" hidden>Recentrar</button>
@@ -339,7 +342,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="row" style="margin-bottom:6px"><button class="btn sm" type="button" id="lyEdit">Personalizar ecrã</button><button class="btn ghost sm" type="button" id="lyReset">Repor ecrã original</button></div>
  </div>
  <div class="sbox"><h3 class="sh">Outros</h3>
- <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button></div>
+ <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button><button class="btn ghost" type="button" id="wxExp">Enviar saídas erradas (0)</button></div>
  </div>
  <div class="row"><button class="btn" value="">Fechar</button></div>
 </form></dialog>
@@ -1190,7 +1193,7 @@ const onPos=p=>{
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed);
  ovtShow();restrShow();repNear();roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);
- if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}
+ if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}try{wxTick()}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
   if(nx&&gap<1500){$('then').style.display='block';$('then').classList.toggle('soon',!!close);$('then').innerHTML=`<span>${close?'Logo a seguir':'Depois'}</span> <b>${esc(km(gap))}</b> ${esc(short(nx.instruction))}`}else $('then').style.display='none';
   const s=nav.said[k]||(nav.said[k]={});const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
@@ -1640,7 +1643,19 @@ const setFocus=v=>{if(v===focusOn)return;focusOn=v;
  try{if(omap&&omap.getLayer('er-veil'))omap.setPaintProperty('er-veil','fill-opacity',v?.55:0)}catch{}};
 const focusTick=(p,k)=>{const want=store.get('focus',true)&&nav.on&&follow&&(p?.speed||0)>2&&Date.now()>focusHold;setFocus(want);if(focusOn)focusLabels(k)};
 ['map','omap'].forEach(id=>{const el=$(id);if(!el)return;const off=()=>{focusHold=Date.now()+4000;setFocus(false)};el.addEventListener('pointerdown',off,true);el.addEventListener('wheel',off,{passive:true})});
-const stopNav=()=>{try{setFocus(false)}catch{}try{$('sgBar').classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px')}catch{}$('roadNm')?.classList.remove('on');
+/* TESTE (protótipo): "Saída errada" guarda neste aparelho a posição, a manobra, as faixas, as placas e o desenho mostrados, para revermos depois. REMOVER NA VERSÃO FINAL */
+let wx=store.get('wrongEx',[]);const wxShow=()=>{const b=$('wxExp');if(b)b.textContent=`Enviar saídas erradas (${wx.length})`};wxShow();
+let wxLast=null;const wxTick=()=>{const on=nav.on&&($('jv').style.display==='block'||$('sgBar').classList.contains('on'));
+ if(on&&rt){const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3),a=rt.acts[k];if(a)wxLast={t:Date.now(),a,road:k>0?rt.acts[k-1].road:'',dist:Math.round(a.off-nav.along),jv:$('jv').style.display==='block'?$('jv').innerHTML:'',sg:$('sgBar').classList.contains('on')?$('sgBar').innerText:''}}
+ const b=$('wxBtn');if(b)b.hidden=!(nav.on&&wxLast&&Date.now()-wxLast.t<20000)};
+/* fica mais 20 s depois de passar a saída, para dar tempo de carregar */
+$('wxBtn').onclick=()=>{const L=wxLast;if(!L)return;const a=L.a,p=nav.pos||lastGps;
+ wx.push({t:new Date().toISOString(),ver:VER,pos:p?{lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6)}:null,dist:L.dist,road:L.road,act:{action:a.action,direction:a.direction,instruction:a.instruction,exitNo:a.exitNo,next:a.next,road:a.road,sign:a.sign},osm:a.osm||null,sgn:a.sgn||null,jv:L.jv,sg:L.sg});
+ if(wx.length>60)wx=wx.slice(-60);store.set('wrongEx',wx);wxShow();toast('Guardado: saída errada nº '+wx.length);say('Guardado.')};
+$('wxExp').onclick=async()=>{if(!wx.length){toast('Ainda não há saídas erradas guardadas');return}const txt=JSON.stringify(wx,null,1),f=new File([txt],'saidas-erradas.json',{type:'application/json'});
+ try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Saídas erradas EuroRoute'});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download='saidas-erradas.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+const stopNav=()=>{try{$('wxBtn').hidden=true}catch{}try{setFocus(false)}catch{}try{$('sgBar').classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px')}catch{}$('roadNm')?.classList.remove('on');
  tripEnd();nav.on=false;cam.cur=cam.tgt=null;cam.z=17;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
  try{nav.lock?.release()}catch{}
  $('stop').hidden=$('center').hidden=true;$('start').hidden=$('sim').hidden=false;$('then').style.display='none';
