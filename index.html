@@ -781,17 +781,21 @@ const loadLay=async(r,ask)=>{try{if(!r.fuel)return;const add=[];
 const numOf=v=>{v=String(v||'').replace(',','.');if(/default|none|unsigned|below/i.test(v))return null;if(/'/.test(v)){const m=v.match(/(\d+)'\s*(\d+)?/);return m?+((+m[1]*0.3048+(+m[2]||0)*0.0254).toFixed(1)):null}const n=parseFloat(v);return isNaN(n)?null:n};
 const loadRestr=async(r,ask)=>{try{const out=[];
  for(const c of chunks(600,100000)){if(r!==rt)return;const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
-  const d=await ask(`[out:json][timeout:25];(way(around:25,${pts})["maxheight"];way(around:25,${pts})["maxweight"];node(around:25,${pts})["maxheight"];);out geom;`);
-  (d.elements||[]).forEach(e=>{const t=e.tags||{};const g=e.type==='node'?[locate({lat:e.lat,lng:e.lon})]:(e.geometry||[]).map(x=>locate({lat:x.lat,lng:x.lon}));const near=g.filter(L=>L.d<12);if(!near.length||(e.type==='way'&&near.length<2&&g.length>1))return;
+  const d=await ask(`[out:json][timeout:25];(way(around:15,${pts})["maxheight"];way(around:15,${pts})["maxweight"];node(around:10,${pts})["maxheight"];);out geom;`);
+  (d.elements||[]).forEach(e=>{const t=e.tags||{};const g=e.type==='node'?[locate({lat:e.lat,lng:e.lon})]:(e.geometry||[]).map(x=>locate({lat:x.lat,lng:x.lon}));const near=g.filter(L=>L.d<8);if(!near.length||(e.type==='way'&&near.length<2))return;
    const a=Math.min(...near.map(L=>L.along)),b=Math.max(...near.map(L=>L.along));
    /* ruas ao lado ou que só tocam a rota num cruzamento não contam: a rota tem de seguir a rua pelo menos 40 m */
    if(e.type==='way'&&b-a<40)return;
+   /* a rua com o sinal tem de ser a estrada da rota: se a rota vai numa estrada numerada (D1001, N1…), uma rua com outro número ou uma rua pequena sem número não conta */
+   if(e.type==='way'){let rd='';for(const x of r.acts){if(x.off<=(a+b)/2)rd=x.road||rd;else break}const rr=rd.replace(/\s/g,'').toUpperCase(),hasRef=/[A-Z]{1,3}\d+/.test(rr);
+    if(hasRef&&t.ref&&!String(t.ref).split(';').some(x=>rr.includes(x.replace(/\s/g,'').toUpperCase())))return;
+    if(hasRef&&!t.ref&&/^(residential|service|unclassified|track|living_street|pedestrian)$/.test(t.highway||''))return}
    /* exceções do sinal (cargas e descargas, acesso a destino, só a certas horas): mostra o sinal, mas não diz que não passa */
    const cond=Object.keys(t).filter(k=>/conditional$/.test(k)).map(k=>t[k]).join(' '),exc=/destination|delivery|loading|unloading|agricultural|forestry|@\s*\(/i.test(cond)||/^(destination|delivery)$/.test(t.hgv||'')||/^(destination|delivery)$/.test(t.goods||'');
    const h=numOf(t.maxheight),w=numOf(t.maxweight);
    if(h&&h>=1.8&&h<=5)out.push({k:'h',v:h,a,b});if(w&&w>=2&&w<=44)out.push({k:'w',v:w,a,b,exc})})}
  out.sort((x,y)=>x.a-y.a);const m=[];out.forEach(x=>{const l=m.find(y=>y.k===x.k&&y.v===x.v&&x.a<=y.b+200);if(l)l.b=Math.max(l.b,x.b);else m.push(x)});r.restr=m;restrShow()}catch{}};
-const restrShow=()=>{const el=$('restrBox');if(!el)return;const now=rt?.restr&&nav.on?rt.restr.filter(x=>nav.along>=x.a-600&&nav.along<=x.b+20):[];
+const restrShow=()=>{const el=$('restrBox');if(!el)return;const now=rt?.restr&&nav.on?rt.restr.filter(x=>nav.along>=x.a-400&&nav.along<=x.b+10):[];
  const key=now.map(x=>x.k+x.v+(x.exc?'e':'')).join();if(key!==restrShow.k){restrShow.k=key;
   el.innerHTML=now.slice(0,3).map(x=>{const p=P(),bad=(x.k==='h'?p.h>x.v:p.w>x.v)&&!x.exc;return`<div class="rsg${bad?' bad':''}"${x.exc?' title="Com exceções (ex.: cargas e descargas)"':''}><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="#fff" stroke="#d71920" stroke-width="10"/>${x.k==='h'?'<path d="M50 14l-9 10h18zM50 86l-9-10h18z" fill="#111"/>':''}<text x="50" y="${x.k==='h'?60:62}" text-anchor="middle" font-family="Arial" font-weight="800" font-size="${String(x.v).length>3?24:28}" fill="#111">${String(x.v).replace('.',',')}${x.k==='h'?'m':'t'}</text></svg>${x.exc?'<small class="rexc">exceto cargas</small>':''}</div>`}).join('');
   now.forEach(x=>{const id='r'+x.k+x.v+Math.round(x.a);if(nav.warned[id])return;nav.warned[id]=1;const p=P(),bad=x.k==='h'?p.h>x.v:p.w>x.v;
