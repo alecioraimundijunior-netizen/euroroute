@@ -161,7 +161,7 @@ body.small .toast{top:auto;bottom:84px}
 .st{display:grid;grid-template-columns:56px 30px 1fr;gap:8px;align-items:center;min-height:50px;position:relative}
 .st:before{content:"";position:absolute;left:76px;top:0;bottom:0;width:6px;background:var(--route)}
 .st:first-child:before{top:50%}.st:last-child:before{bottom:50%}
-.st .km{text-align:right;font-weight:800;font-size:15px;white-space:nowrap}
+.st .km{text-align:right;font-weight:800;font-size:15px;white-space:nowrap}.st .km small{display:block;font-weight:700;font-size:12.5px;color:var(--mute);margin-top:1px}
 .st .dot{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;z-index:1;border:3px solid var(--panel);background:var(--route)}
 .st .nm{font-size:15px;font-weight:700;line-height:1.2}
 .st .nm span{display:block;font-size:13px;font-weight:500;color:var(--mute)}
@@ -1011,11 +1011,12 @@ const panel=(along,force)=>{
  const vp=via&&items.find(x=>x.park&&x.nm===via.nm);if(vp){vp.hl=1;vp.sub='Paragem escolhida · pausa de 45 min';pauseAt=null}
  if(pauseAt){const pk=items.filter(x=>x.park&&x.along<=pauseAt).pop();if(pk){pk.hl=1;pk.nm+=' · pausa';pk.sub='Pausa de 45 min sugerida aqui'}else items.push({along:pauseAt,nm:'Pausa obrigatória 45 min',sub:'Sem parque de camiões antes deste ponto',c:'d-park',i:'P',hl:1})}
  items.sort((a,b)=>a.along-b.along);
- const rows=items.slice(0,25).map(x=>({km:km(Math.max(0,x.along-along)),nm:x.nm,sub:x.sub,c:x.c,i:x.i,hl:x.hl,src:x}));
+ const tShort=sec=>{const m=Math.max(0,Math.round(sec/60));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')},r0=remTime(along);
+ const rows=items.slice(0,25).map(x=>({km:km(Math.max(0,x.along-along)),t:x.along>along?tShort(r0-remTime(Math.min(x.along,rt.dist))):'',nm:x.nm,sub:x.sub,c:x.c,i:x.i,hl:x.hl,src:x}));
  rows.unshift({km:'',nm:nav.on?'Você está aqui':'Partida',sub:nav.on?(spanAt(nav.i)?.road||''):origin?.label||'',c:'',i:'▲'});
  if(rows.length===1)rows.push({km:'',nm:'Sem perigos nem avisos',sub:'A procurar postos e avisos ao longo da rota',c:'',i:''});
- rows.push({km:km(left),nm:dest.address.label,sub:'Chegada '+clock(arr),c:'d-end',i:'●'});
- panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&s.src.pos?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}</span><span class="dot ${s.c||''}">${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
+ rows.push({km:km(left),t:tShort(rem),nm:dest.address.label,sub:'Chegada '+clock(arr),c:'d-end',i:'●'});
+ panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&s.src.pos?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}${s.t?`<small>${esc(s.t)}</small>`:''}</span><span class="dot ${s.c||''}">${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
 };
 $('stops').addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;const x=panel.rows?.[+k]?.src;if(!x||!x.pos)return;
  const t=x.c==='d-radar'||x.c==='d-zone'?'cam':x.c==='d-jam'||x.c==='d-work'?'inc':(x.park||x.fuel)?'place':null;if(t)openPoi({t,o:rt.fuel.find(f=>f.id===x.id)||x})});
