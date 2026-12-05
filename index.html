@@ -74,7 +74,8 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .stopAsk{position:absolute;left:50%;bottom:116px;transform:translateX(-50%);z-index:6;width:min(520px,92%);padding:14px 16px;display:none;flex-direction:column;gap:10px}.stopAsk.on{display:flex}.stopAsk b{font-size:18px}.sa-hint{font-size:13px;color:var(--mute)}
 .lyBar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(560px,92%);padding:12px 14px;display:none;flex-direction:column;gap:8px}.mapw.lyEdit .lyBar{display:flex}
 .lim.chg{animation:limchg 1.2s ease 2}@keyframes limchg{0%,100%{transform:scale(1)}40%{transform:scale(1.18);box-shadow:0 0 0 6px #fff8}}
-.hm{display:flex;align-items:center;gap:8px;font-weight:700;margin-top:6px}.hm input{width:78px;font:800 24px Figtree,sans-serif;text-align:center;padding:8px;border-radius:12px;border:2px solid var(--line);background:var(--soft);color:var(--ink)}
+.hm{display:flex;align-items:center;gap:8px;font-weight:700;margin-top:6px}#drvDlg{width:min(660px,95vw)}.drvRow{flex-wrap:wrap}.drvRow .btn{min-height:52px;font-size:17px}.drvRow #drvOk{margin-left:8px}
+.hm input{width:78px;font:800 24px Figtree,sans-serif;text-align:center;padding:8px;border-radius:12px;border:2px solid var(--line);background:var(--soft);color:var(--ink)}
 .lySide{display:flex;align-items:center;gap:8px;font:700 13px Figtree,sans-serif}.lySide button{width:30px;height:30px;border-radius:50%;border:2px solid var(--route);background:transparent;color:var(--route);font:800 17px/1 Figtree,sans-serif;cursor:pointer;padding:0}.lySide b{min-width:48px;text-align:center}
 .lyChips{display:flex;flex-wrap:wrap;gap:6px}.lyChips button{flex:none;border-radius:16px;padding:6px 12px;border:2px solid var(--route);font:700 13px Figtree,sans-serif;background:var(--route);color:#fff;cursor:pointer}.lyChips button.off{background:transparent;color:var(--mute);border-color:var(--line);text-decoration:line-through}
 .lyBox{position:absolute;z-index:8;border:3px dashed var(--route);border-radius:14px;background:#2563ff22;touch-action:none;cursor:move;display:none}.mapw.lyEdit .lyBox{display:block}.lyBox.off{display:none!important}
@@ -345,11 +346,8 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <h2 id="drvT">Ajustar condução</h2>
  <p class="hint" id="drvH" style="margin:0 0 10px">Acerte com o que o tacógrafo do camião mostra.</p>
  <label style="font-weight:700">Condução restante até à pausa de 45 min</label>
- <div class="hm"><input type="number" id="drvRh" min="0" max="4" inputmode="numeric"> h <input type="number" id="drvRm" min="0" max="59" inputmode="numeric"> min</div>
- <div class="chips" id="drvQuick" style="margin:6px 0 12px"><button type="button" data-r="270">4 h 30 (descansado)</button><button type="button" data-r="180">3 h</button><button type="button" data-r="120">2 h</button><button type="button" data-r="60">1 h</button></div>
- <label style="font-weight:700">Condução de hoje (opcional)</label>
- <div class="hm"><input type="number" id="drvDh" min="0" max="10" inputmode="numeric"> h <input type="number" id="drvDm" min="0" max="59" inputmode="numeric"> min</div>
- <div class="row" style="margin-top:14px"><button class="btn" value="ok" id="drvOk">Guardar</button><button class="btn ghost" value="">Cancelar</button></div>
+ <div class="hm drvRow"><input type="text" id="drvRh" maxlength="1" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off"> h <input type="text" id="drvRm" maxlength="2" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off"> min<button class="btn" value="ok" id="drvOk">Guardar</button><button class="btn ghost" value="" type="submit" formnovalidate>Cancelar</button></div>
+ <div class="chips" id="drvQuick" style="margin:10px 0 4px"><button type="button" data-r="270">4 h 30 (descansado)</button><button type="button" data-r="180">3 h</button><button type="button" data-r="120">2 h</button><button type="button" data-r="60">1 h</button></div>
 </form></dialog>
 <dialog id="rtAsk"><form method="dialog"><h2>Rota guardada</h2><p id="rtAskT"></p><div class="row"><button class="btn" value="yes">Usar a rota guardada</button><button class="btn ghost" value="no">Não, rota normal</button></div></form></dialog>
 <dialog id="nrDlg" class="big"><form method="dialog">
@@ -1292,9 +1290,11 @@ $('lyGrip').onpointerdown=e=>{const g=$('lyGrip'),b=$('lyBar');g.setPointerCaptu
 const lySide=d=>{const c=lay.side=lay.side||{};c.w=Math.max(200,Math.min(420,(c.w||280)+d));lySave()};$('lySideM').onclick=()=>lySide(-20);$('lySideP').onclick=()=>lySide(20);
 $('arrPark').onclick=()=>parkNear();$('arrNo').onclick=()=>$('arrAsk').classList.remove('on');
 $('tAdj').onclick=()=>{$('tachoDlg').close();openDrv(false)};
+/* escrever à mão: só números, a hora passa sozinha para os minutos, Enter guarda */
+['drvRh','drvRm'].forEach(id=>{const el=$(id);el.addEventListener('focus',()=>el.select());el.addEventListener('input',()=>{el.value=el.value.replace(/\D/g,'');if(id==='drvRh'){if(+el.value>4)el.value='4';if(el.value.length>=1){$('drvRm').focus();$('drvRm').select()}}else if(+el.value>59)el.value='59'})});
 $('drvQuick').onclick=e=>{const r=+e.target.dataset.r;if(!r)return;$('drvRh').value=Math.floor(r/60);$('drvRm').value=r%60};
 $('drvDlg').addEventListener('close',()=>{if($('drvDlg').returnValue!=='ok')return;const rem=(+$('drvRh').value||0)*3600+(+$('drvRm').value||0)*60;
- const dh=$('drvDh').value,dm=$('drvDm').value,day=dh===''&&dm===''?null:(+dh||0)*3600+(+dm||0)*60;setDriven(Math.max(0,Math.min(4.5*3600,4.5*3600-rem)),day);$('drvDlg').returnValue='';toast(`Condução restante: ${hm(driveLeft())}`)});
+ setDriven(Math.max(0,Math.min(4.5*3600,4.5*3600-rem)),null);$('drvDlg').returnValue='';toast(`Condução restante: ${hm(driveLeft())}`)});
 $('lyEdit').onclick=lyOpen;$('lyReset').onclick=lyReset;$('lyBarReset').onclick=lyReset;$('lyDone').onclick=lyClose;
 $('lyChips').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const c=lay[b.dataset.k]=lay[b.dataset.k]||{};c.hide=!c.hide;lyChips();lySave()};
 addEventListener('resize',()=>{LY.forEach(lyClamp);lyApply()});setTimeout(lyApply,0);
@@ -1316,8 +1316,8 @@ let drvSet=store.get('drvSet',null);
 const tachoMini=()=>{const tl=driveLeft();$('left').textContent=hm(tl);$('barI').style.width=Math.min(100,(4.5*3600-tl)/(4.5*3600)*100)+'%';$('tachoP').textContent=`${hm(driven)} de 4 h 30 conduzidas.`};
 const openDrv=(start)=>{const tl=driveLeft(),T=tacho();$('drvT').textContent=start?'Antes de arrancar':'Ajustar condução';
  $('drvH').textContent=start?'A app não sabe o que conduziu desde a última viagem. Quanto tempo de condução lhe resta até à pausa? (veja no tacógrafo do camião)':'Acerte com o que o tacógrafo do camião mostra.';
- $('drvRh').value=Math.floor(tl/3600);$('drvRm').value=Math.floor(tl%3600/60);$('drvDh').value='';$('drvDm').value='';$('drvDh').placeholder=Math.floor(T.day/3600);$('drvDm').placeholder=Math.floor(T.day%3600/60);
- $('drvOk').textContent=start?'Está certo':'Guardar';if(!$('drvDlg').open)$('drvDlg').showModal()};
+ $('drvRh').value=Math.floor(tl/3600);$('drvRm').value=Math.floor(tl%3600/60);
+ $('drvOk').textContent=start?'Está certo':'Guardar';if(!$('drvDlg').open)$('drvDlg').showModal();setTimeout(()=>{const h=$('drvRh');h.focus();h.select()},60)};
 const setDriven=(sec,day)=>{drvSet={at:Date.now(),since:Math.max(0,Math.round(sec)),...(day!=null?{day:Math.max(0,Math.round(day))}:{})};store.set('drvSet',drvSet);driven=drvSet.since;if(rt)panel(nav.along,true);else tachoMini()};
 const tacho=()=>{
  const now=Date.now(),all=segs();
@@ -2080,7 +2080,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-06c',VER='v1.97';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-06d',VER='v1.98';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
