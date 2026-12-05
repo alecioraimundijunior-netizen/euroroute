@@ -294,6 +294,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p class="hint" style="margin:0 0 6px">Mapa do tablet (sem rede):</p>
  <div class="chips" id="omSty" style="padding:0 0 8px"><button type="button" data-f="light">Claro</button><button type="button" data-f="white">Branco</button><button type="button" data-f="grayscale">Cinzento</button></div>
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
+ <label class="chk"><input type="checkbox" id="sFocus"><span><b>Modo foco a conduzir</b><br>Com o camião a andar, o mapa à volta fica esbatido e só a rota e os nomes das estradas da rota ficam nítidos. Tocar no mapa volta ao normal.</span></label>
  <label class="chk"><input type="checkbox" id="sAmb"><span><b>Postos e parques grandes no mapa</b><br>Mesmo sem rota: parques de camiões, áreas de serviço e postos de pesados. Os pequenos não aparecem.</span></label>
  <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
  <label class="chk"><input type="checkbox" id="s3d"><span><b>Edifícios em 3D</b><br>Deixa o mapa mais pesado. Desligado, o mapa fica mais fluido.</span></label>
@@ -616,7 +617,7 @@ const applyBase=()=>{if(!map)return;const tl=layers.vector.normal.traffic,tr=lay
 const styMark=()=>{[...$('mapSty').children].forEach(b=>b.classList.toggle('on',b.dataset.s===mapSty));[...$('omSty').children].forEach(b=>b.classList.toggle('on',b.dataset.f===omFl))};styMark();
 $('mapSty').onclick=e=>{const v=e.target.dataset.s;if(!v)return;mapSty=v;store.set('mapSty',v);styMark();applyBase();toast('Estilo do mapa: '+e.target.textContent)};
 $('omSty').onclick=e=>{const v=e.target.dataset.f;if(!v)return;omFl=v;store.set('omFl',v);styMark();if(omap)omap.setStyle(omStyle());toast('Mapa do tablet: '+e.target.textContent)};
-const setNight=()=>{night=!night;document.body.classList.toggle('night',night);$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';applyBase();if(omap)omap.setStyle(omStyle())};
+const setNight=()=>{try{setFocus(false)}catch{}night=!night;document.body.classList.toggle('night',night);$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';applyBase();if(omap)omap.setStyle(omStyle())};
 $('night').onclick=setNight;
 
 /* HERE */
@@ -910,10 +911,12 @@ const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':(typeof omFl==='st
  return{version:8,glyphs:base+'fonts/{fontstack}/{range}.pbf',sprite:base+'sprites/'+(night?'dark':'light'),
   sources:{protomaps:{type:'vector',tiles:['offline://{z}/{x}/{y}'],maxzoom:Math.max(14,...omArch.map(a=>a.h.maxZoom)),attribution:'© OpenStreetMap'},
    route:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
+   erveil:{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]]}}},
    erpois:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
    ...(key?{traffic:{type:'raster',tiles:[`https://traffic.maps.hereapi.com/v3/flow/mc/{z}/{x}/{y}/png?apiKey=${encodeURIComponent(key)}`],tileSize:256,minzoom:8,maxzoom:20,attribution:'Trânsito © HERE'}}:{})},
   layers:(()=>{const bl=roadLbl(basemaps.layers('protomaps',fl,{lang:'pt'})),i=bl.findIndex(l=>l.type==='symbol'),k=i<0?bl.length:i;return[...bl.slice(0,k),
    ...(key&&navigator.onLine?[{id:'traffic',type:'raster',source:'traffic',paint:{'raster-opacity':.85}}]:[]),
+   {id:'er-veil',type:'fill',source:'erveil',paint:{'fill-color':fl==='dark'||night?'#0c1016':'#f6f8fb','fill-opacity':0}},
    {id:'route-casing',type:'line',source:'route',paint:{'line-color':'#ffffff','line-width':13},layout:{'line-cap':'round','line-join':'round'}},
    {id:'route',type:'line',source:'route',paint:{'line-color':'#2563ff','line-width':8},layout:{'line-cap':'round','line-join':'round'}},
    /* nomes e números das estradas ficam por cima da rota e do trânsito */
@@ -992,7 +995,7 @@ $('aiDel').onclick=()=>{aiKey='';store.set('aiKey','');aiHist=[];aiShow();toast(
 $('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.set('aiModel',m);aiHist=[];aiShow()};
 $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
 $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.set('lite',liteOn);toast('A aplicar…');setTimeout(()=>location.reload(),600)};
-$('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
+$('sFocus').checked=store.get('focus',true);$('sFocus').onchange=e=>{store.set('focus',e.target.checked);if(!e.target.checked)setFocus(false)};$('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
 $('sLimChg').checked=limChime;$('sLimChg').onchange=e=>{limChime=e.target.checked;store.set('limChime',limChime);if(limChime)chime(1)};$('sOver').checked=overWarn;$('sOver').onchange=e=>{overWarn=e.target.checked;store.set('overWarn',overWarn)};
 $('sBeep').checked=beepOn;$('sBeep').onchange=e=>{beepOn=e.target.checked;store.set('camBeep',beepOn);if(beepOn)beep(3)};
 $('s3d').onchange=e=>{b3d=e.target.checked;store.set('b3d',b3d);apply3d();toast(b3d?'Edifícios em 3D ligados':'Edifícios em 3D desligados')};
@@ -1178,7 +1181,7 @@ const onPos=p=>{
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed);
  ovtShow();restrShow();repNear();roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);
- if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');
+ if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
   if(nx&&gap<1500){$('then').style.display='block';$('then').classList.toggle('soon',!!close);$('then').innerHTML=`<span>${close?'Logo a seguir':'Depois'}</span> <b>${esc(km(gap))}</b> ${esc(short(nx.instruction))}`}else $('then').style.display='none';
   const s=nav.said[k]||(nav.said[k]={});const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
@@ -1608,7 +1611,20 @@ const startNav=async sim=>{
   nav.watch=navigator.geolocation.watchPosition(g=>onPos({lat:g.coords.latitude,lng:g.coords.longitude,speed:g.coords.speed,head:g.coords.heading}),()=>toast('Sem sinal GPS. Autorize a localização.'),{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
  }
 };
-const stopNav=()=>{try{$('sgBar').classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px')}catch{}$('roadNm')?.classList.remove('on');
+/* modo foco: a andar e com o mapa centrado, o mapa à volta fica esbatido; a rota, o camião, os nomes das estradas da rota e as caixas ficam nítidos.
+   Tocar, arrastar ou fazer zoom tira o foco; volta quando o mapa voltar a centrar no camião */
+let focusOn=false,focusHold=0,veil=null,rlGrp=null,rlKey='';
+const roadTag=t=>{const w=Math.min(260,16+t.length*9.2);return new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="30"><rect x="1" y="1" width="${w-2}" height="28" rx="8" fill="#11151c" stroke="#fff" stroke-width="2"/><text x="${w/2}" y="20" text-anchor="middle" font-family="Arial" font-weight="700" font-size="15" fill="#fff">${esc(t)}</text></svg>`,{anchor:{x:w/2,y:15}})};
+const focusLabels=k=>{if(!map||!rt)return;const at=al=>{const i=Math.max(0,rt.cum.findIndex(c=>c>=al));return rt.pts[i]||rt.pts[rt.pts.length-1]};const seen=new Set(),L=[];
+ for(let j=Math.max(0,k-1);j<rt.acts.length&&L.length<5;j++){const a=rt.acts[j],t=(a.road||'').slice(0,28);if(!t||seen.has(t))continue;const s0=Math.max(a.off,nav.along+150);if(s0-nav.along>40000)break;const len=(rt.acts[j+1]?.off??rt.dist)-s0;if(len<120)continue;seen.add(t);L.push({t,p:at(s0+Math.min(len/2,1500))})}
+ const key=L.map(x=>x.t).join('|');if(key===rlKey&&rlGrp)return;rlKey=key;if(rlGrp){map.removeObject(rlGrp);rlGrp=null}rlGrp=new H.map.Group({zIndex:15});L.forEach(x=>rlGrp.addObject(new H.map.Marker(x.p,{icon:roadTag(x.t)})));map.addObject(rlGrp)};
+const setFocus=v=>{if(v===focusOn)return;focusOn=v;
+ if(map){if(v){veil=new H.map.Rect(new H.geo.Rect(85,-180,-85,180),{style:{fillColor:night?'rgba(12,16,22,.55)':'rgba(246,248,251,.62)',strokeColor:'rgba(0,0,0,0)',lineWidth:0},zIndex:-100});map.addObject(veil);ambGrp?.setVisibility(false)}
+  else{if(veil){map.removeObject(veil);veil=null}if(rlGrp){map.removeObject(rlGrp);rlGrp=null;rlKey=''}if(ambGrp)ambGrp.setVisibility(ambOn&&map.getZoom()>=(liteOn?10:9))}}
+ try{if(omap&&omap.getLayer('er-veil'))omap.setPaintProperty('er-veil','fill-opacity',v?.55:0)}catch{}};
+const focusTick=(p,k)=>{const want=store.get('focus',true)&&nav.on&&follow&&(p?.speed||0)>2&&Date.now()>focusHold;setFocus(want);if(focusOn)focusLabels(k)};
+['map','omap'].forEach(id=>{const el=$(id);if(!el)return;const off=()=>{focusHold=Date.now()+4000;setFocus(false)};el.addEventListener('pointerdown',off,true);el.addEventListener('wheel',off,{passive:true})});
+const stopNav=()=>{try{setFocus(false)}catch{}try{$('sgBar').classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px')}catch{}$('roadNm')?.classList.remove('on');
  tripEnd();nav.on=false;cam.cur=cam.tgt=null;cam.z=17;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
  try{nav.lock?.release()}catch{}
  $('stop').hidden=$('center').hidden=true;$('start').hidden=$('sim').hidden=false;$('then').style.display='none';
