@@ -1621,6 +1621,10 @@ const locate2=async(quiet)=>{
 /* sem navegação, o ponto azul continua a seguir o GPS (e a posição fica pronta para a próxima rota) */
 const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}if(locMk)locMk.setGeometry(g)},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
 $('locBtn').onclick=()=>locate2();
+/* a navegar: mexeu no mapa e largou → ao fim de 3 s sem tocar volta a centrar no camião */
+{let rcT=null,dn=0;const arm=()=>{clearTimeout(rcT);rcT=setTimeout(()=>{if(nav.on&&!follow&&!dn&&!document.querySelector('dialog[open]'))locate2()},3000)};
+ ['map','omap'].forEach(id=>{const el=$(id);if(!el)return;el.addEventListener('pointerdown',()=>{dn++;clearTimeout(rcT)},true);el.addEventListener('wheel',()=>{if(nav.on)arm()},{passive:true})});
+ const up=()=>{if(!dn)return;dn=Math.max(0,dn-1);if(!dn&&nav.on)setTimeout(()=>{if(!follow)arm()},50)};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true)}
 /* se os botões de baixo não cabem numa linha, o "Ei GPS" fica só com o microfone */
 /* nome da estrada onde está agora (dados da rota; se faltar, pergunta à HERE no máximo a cada 45 s) */
 const roadShow=(a,p)=>{let t=a?.road||'';const el=$('roadNm');if(!el)return;
