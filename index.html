@@ -845,11 +845,15 @@ const loadLayAmb=async()=>{if(!map||!ambOn||layBusy||!navigator.onLine||map.getZ
   if(!d)continue;const items=[];(d.elements||[]).forEach(e=>{const t=e.tags||{},pos=e.type==='node'?{lat:e.lat,lng:e.lon}:e.center?{lat:e.center.lat,lng:e.center.lon}:null;if(!pos||t.access==='private'||t.access==='no')return;
    items.push({id:'osm'+e.id,nm:t.name||(t.parking&&/lay/.test(t.parking)?'Lay-by':'Área de repouso'),pos,parkPos:pos,city:'',park:true,lay:true,amb:1,ch:'',wc:t.toilets==='yes'})});layCells.set(k,{t:Date.now(),items})}}finally{layBusy=false}
  drawAmb()};
+/* com rota traçada só aparecem os pontos perto da rota (~5 km); sem rota aparecem todos */
+const nearRt=p=>{if(!rt||!rt.pts?.length||!p)return true;if(!rt._cells){const C=.045,S=new Set();rt.pts.forEach(q=>{const a=Math.floor(q.lat/C),b=Math.floor(q.lng/(C*1.5));for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)S.add((a+i)+':'+(b+j))});rt._cells=S}
+ return rt._cells.has(Math.floor(p.lat/.045)+':'+Math.floor(p.lng/(.045*1.5)))};
 const drawAmb=()=>{if(!map)return;if(ambGrp){map.removeObject(ambGrp);ambGrp=null}amb=[];if(!ambOn)return omPois();const seen=new Set((rt?.fuel||[]).map(x=>x.id));
- ambCells.forEach(c=>c.items.forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);amb.push(x)}}));const near=(x,m)=>amb.some(o=>!o.lay&&o.park&&Math.abs(o.pos.lat-x.pos.lat)<m&&Math.abs(o.pos.lng-x.pos.lng)<m*1.6);layCells.forEach(c=>c.items.forEach(x=>{if(!seen.has(x.id)&&!near(x,.0015)){seen.add(x.id);amb.push(x)}}));if(amb.length>600)amb=amb.slice(-600);
+ ambCells.forEach(c=>c.items.forEach(x=>{if(!seen.has(x.id)&&nearRt(x.pos)){seen.add(x.id);amb.push(x)}}));const near=(x,m)=>amb.some(o=>!o.lay&&o.park&&Math.abs(o.pos.lat-x.pos.lat)<m&&Math.abs(o.pos.lng-x.pos.lng)<m*1.6);layCells.forEach(c=>c.items.forEach(x=>{if(!seen.has(x.id)&&nearRt(x.pos)&&!near(x,.0015)){seen.add(x.id);amb.push(x)}}));if(amb.length>600)amb=amb.slice(-600);
  ambGrp=new H.map.Group();const aic={P:dot('P','#ff6a1a',30),F:dot('⛽','#2f8f5b',30),L:dot('P','#7c3aed',24)};amb.forEach(x=>{const m=new H.map.Marker(x.pos,{icon:aic[x.lay?'L':x.park?'P':'F']});m.setData({t:'place',o:x});ambGrp.addObject(m)});
  ambGrp.addEventListener('tap',e=>{const d=e.target.getData?.();if(d)openPoi(d)});ambGrp.setVisibility(map.getZoom()>=(liteOn?10:9));map.addObject(ambGrp);omPois()};
 const drawPois=()=>{
+ try{if(drawPois.r!==rt){drawPois.r=rt;setTimeout(()=>{drawAmb();drawMine()},0)}}catch{}
  if(poiGrp)map.removeObject(poiGrp);poiGrp=new H.map.Group();
  const mk=(pos,icon,d)=>{const m=new H.map.Marker(pos,{icon});m.setData(d);poiGrp.addObject(m)};
  rt.fuel.filter(f=>f.good).forEach(f=>mk(f.pos,dot(f.i,isSnap(f)?'#0d9488':f.lay?'#7c3aed':f.park?'#ff6a1a':'#2f8f5b',f.lay?28:38),{t:'place',o:f}));
@@ -923,7 +927,7 @@ const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const 
  if(rt){rt.fuel.filter(x=>x.good).forEach(x=>add(x,x.i||(x.park?'P':'⛽'),isSnap(x)?'#0d9488':x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));camItems().forEach(x=>{if(!x.zone)add(x,x.lim||'R','#11151c','cam')});rt.inc.forEach(x=>add(x,x.i,x.c==='d-work'?'#d97706':'#e5322d','inc'))}
  try{reps.forEach(x=>{omPoiData.push({t:'rep',o:x});f.push({type:'Feature',properties:{i:(REP[x.k]||REP.haz)[0],c:'#ff6a1a',k:omPoiData.length-1},geometry:{type:'Point',coordinates:[x.pos.lng,x.pos.lat]}})})}catch{}
  try{wps.forEach((w,k)=>{omPoiData.push({t:'wp',o:w});f.push({type:'Feature',properties:{i:String(k+1),c:'#0891b2',k:omPoiData.length-1},geometry:{type:'Point',coordinates:[w.pos.lng,w.pos.lat]}})})}catch{}
- try{if(poisShow)myPois.forEach(m=>{const c=PCAT[m.cat]||PCAT.other;omPoiData.push({t:'mine',o:m});f.push({type:'Feature',properties:{i:c[0],c:c[1],k:omPoiData.length-1},geometry:{type:'Point',coordinates:[m.lng,m.lat]}})})}catch{}
+ try{if(poisShow)myPois.filter(m=>nearRt(m)).forEach(m=>{const c=PCAT[m.cat]||PCAT.other;omPoiData.push({t:'mine',o:m});f.push({type:'Feature',properties:{i:c[0],c:c[1],k:omPoiData.length-1},geometry:{type:'Point',coordinates:[m.lng,m.lat]}})})}catch{}
  omap.getSource('erpois').setData({type:'FeatureCollection',features:f})};
 const omInit=()=>omReady||(omReady=(async()=>{
  for(const v of VEND)await loadJs2(v);if(!document.querySelector('link[href="vendor/maplibre-gl.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/maplibre-gl.css';document.head.appendChild(l)}
@@ -1683,7 +1687,7 @@ const poiPlace=q=>{q=norm(q||'');if(!q)return null;const m=myPois.find(m=>norm(m
 const poiFind=q=>{const w=norm(q).split(' ').filter(Boolean);let best=null,bs=0;myPois.forEach(m=>{const n=norm(m.nm),sc=w.filter(x=>n.includes(x)).length;if(sc>bs){bs=sc;best=m}});return bs>=Math.max(1,Math.ceil(w.length*.6))?best:null};
 const drawMine=()=>{if(!map)return;if(mineGrp){map.removeObject(mineGrp);mineGrp=null}if(!poisShow||!myPois.length)return;
  mineGrp=new H.map.Group({zIndex:2});const ic={};
- myPois.forEach(m=>{const sn=isSnap(m),c=PCAT[m.cat]||PCAT.other,k=m.cat+(sn?'s':'');ic[k]=ic[k]||dot(c[0],sn?'#0d9488':c[1],30);const mk=new H.map.Marker({lat:m.lat,lng:m.lng},{icon:ic[k]});mk.setData(m);mineGrp.addObject(mk)});
+ myPois.filter(m=>nearRt(m)).forEach(m=>{const sn=isSnap(m),c=PCAT[m.cat]||PCAT.other,k=m.cat+(sn?'s':'');ic[k]=ic[k]||dot(c[0],sn?'#0d9488':c[1],30);const mk=new H.map.Marker({lat:m.lat,lng:m.lng},{icon:ic[k]});mk.setData(m);mineGrp.addObject(mk)});
  mineGrp.addEventListener('tap',e=>{const m=e.target.getData?.();if(m)openPoi({t:'mine',o:m})});
  map.addObject(mineGrp);mineVis()};
 const mineVis=()=>{if(mineGrp)mineGrp.setVisibility(map.getZoom()>=7)};
@@ -1829,7 +1833,7 @@ const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.
   const all=[...mine,...(r.items||[]).map(x=>({nm:x.title,pos:x.position,d:x.distance??hav(p,x.position)}))].sort((a,b)=>a.d-b.d);const b=all[0];
   if(!b){toast('Não encontrei parques de camiões perto');say('Não encontrei parques de camiões perto.');return}
   toast(`Parque mais próximo: ${b.nm} (${km(b.d)})`);$('from').value='A minha localização';pinFrom=null;await goPlace(b.pos,b.nm);if(rt)startNav(false)}catch(e){toast(e.message)}};
-const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;dest=null;via=null;wps=[];renderWps();clearTrip();
+const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;setTimeout(()=>{try{drawAmb();drawMine()}catch{}},0);dest=null;via=null;wps=[];renderWps();clearTrip();
  if(routeGrp){map.removeObject(routeGrp);routeGrp=null}if(poiGrp){map.removeObject(poiGrp);poiGrp=null}omRoute();
  $('man').style.display='none';$('then').style.display='none';$('jv').style.display='none';$('alerts').innerHTML='';$('start').hidden=$('sim').hidden=true;$('nrBtn').hidden=false;
  $('eta').innerHTML='--:--<small>chegada</small>';$('dur').textContent='–';$('dist').textContent='–';$('dest').textContent='Escolha o destino no menu: Nova rota';showToll();
