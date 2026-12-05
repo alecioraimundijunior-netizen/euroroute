@@ -1016,11 +1016,11 @@ const panel=(along,force)=>{
  $('dur').innerHTML=`<b>${hm(rem)}</b> min`;$('dist').innerHTML=left<1000?`<b>${Math.round(left)}</b> m`:`<b>${Math.round(left/1000)}</b> km`;
  $('dest').textContent=dest.address.label;showToll();
  const lim=4.5*3600,tl=driveLeft();
- $('left').textContent=hm(tl);$('barI').style.width=Math.min(100,driven/lim*100)+'%';
+ $('left').textContent=hm(tl);$('barI').style.width=Math.min(100,(lim-tl)/lim*100)+'%';
  let pauseAt=null;
  if(via&&rt.viaAlong>along){const tv=remTime(along)-remTime(rt.viaAlong)-2700;$('tachoP').textContent=tv<=tl?`Pausa planeada em ${via.nm}, daqui a ${km(rt.viaAlong-along)}. Chega lá com ${hm(tl-tv)} de condução de sobra.`:`Atenção: não chega a ${via.nm} dentro do tempo de condução.`}
  else if(rem>tl){pauseAt=along+left*(tl/rem);$('tachoP').textContent=`A viagem passa o limite: pausa de 45 min daqui a ${km(pauseAt-along)}. Toque em P para escolher o parque.`}
- else $('tachoP').textContent=`${hm(driven)} de 4 h 30 conduzidas. Chega sem pausa obrigatória.`;
+ else $('tachoP').textContent=`${hm(lim-tl)} de 4 h 30 conduzidas. Chega sem pausa obrigatória.`;
  const items=[...wps.filter(w=>w.along!=null).map((w,k)=>({along:w.along,nm:w.nm,sub:'Ponto de passagem',c:'d-wp',i:String(k+1),hl:1})),...rt.inc.map(x=>({...x})),...rt.fuel.filter(x=>x.good).map(x=>({...x})),...camItems()].filter(x=>x.along>along-50);
  const vp=via&&items.find(x=>x.park&&x.nm===via.nm);if(vp){vp.hl=1;vp.sub='Paragem escolhida · pausa de 45 min';pauseAt=null}
  if(pauseAt){const pk=items.filter(x=>x.park&&x.along<=pauseAt).pop();if(pk){pk.hl=1;pk.nm+=' · pausa';pk.sub='Pausa de 45 min sugerida aqui'}else items.push({along:pauseAt,nm:'Pausa obrigatória 45 min',sub:'Sem parque de camiões antes deste ponto',c:'d-park',i:'P',hl:1})}
@@ -1328,7 +1328,7 @@ document.querySelectorAll('.actRow button').forEach(b=>b.onclick=()=>{setAct(b.d
 const segs=(from=0)=>{const now=Date.now(),out=[];for(let i=0;i<tlog.length;i++){const a=tlog[i],e=i+1<tlog.length?tlog[i+1].t:now;if(e<=from)continue;out.push({a:a.a,s:Math.max(a.t,from),e})}return out};
 /* ajuste manual do tempo de condução (por voz ou IA): a partir desse momento soma só a condução nova; uma pausa válida volta a zerar */
 let drvSet=store.get('drvSet',null);
-const tachoMini=()=>{const tl=driveLeft();$('left').textContent=hm(tl);$('barI').style.width=Math.min(100,(4.5*3600-tl)/(4.5*3600)*100)+'%';$('tachoP').textContent=`${hm(driven)} de 4 h 30 conduzidas.`};
+const tachoMini=()=>{const tl=driveLeft();$('left').textContent=hm(tl);$('barI').style.width=Math.min(100,(4.5*3600-tl)/(4.5*3600)*100)+'%';$('tachoP').textContent=`${hm(4.5*3600-tl)} de 4 h 30 conduzidas.`};
 const openDrv=(start)=>{const tl=driveLeft(),T=tacho();$('drvT').textContent=start?'Antes de arrancar':'Ajustar condução';
  $('drvH').textContent=start?'A app não sabe o que conduziu desde a última viagem. Quanto tempo de condução lhe resta até à pausa? (veja no tacógrafo do camião)':'Acerte com o que o tacógrafo do camião mostra.';
  $('drvRh').value=Math.floor(tl/3600);$('drvRm').value=Math.floor(tl%3600/60);
@@ -1348,7 +1348,8 @@ const tacho=()=>{
  return{since,day,week,prev,restDue,has:tlog.length>0};
 };
 const driveLeft=()=>{const T=tacho();if(!T.has&&!nav.sim)return Math.max(0,4.5*3600-driven);
- const s=nav.sim?driven:T.since;return Math.max(0,Math.min(4.5*3600-s,9*3600-T.day,56*3600-T.week,90*3600-T.week-T.prev))};
+ /* o que a pessoa acertou manda: aqui só conta o bloco de 4 h 30 até à pausa (os limites do dia e da semana ficam no ecrã do tacógrafo) */
+ const s=nav.sim?driven:T.since;return Math.max(0,4.5*3600-s)};
 const syncDriven=()=>{const T=tacho();if(T.has&&!nav.sim)driven=T.since};
 if(drvSet&&Date.now()-drvSet.at<16*3600e3)syncDriven();
 setInterval(()=>{syncDriven();if(rt)panel(nav.along,true)},60000);
