@@ -1095,7 +1095,7 @@ const jvWant=a=>a&&JVA.includes(a.action)&&(a.sign?.length||a.exitNo)&&(a.direct
 const isSplit=a=>a&&a.action==='keep'&&!a.exitNo;
 const badge=(t,x,y)=>{const c=/^E\d/.test(t)?['#1f8a4c','#fff']:/^(A|M|AP|AG|IP|IC|R)\d/.test(t)?['#d42e2e','#fff']:['#f2c230','#111'];const w=12+t.length*11;return[`<rect x="${x}" y="${y}" width="${w}" height="24" rx="5" fill="${c[0]}" stroke="#fff" stroke-width="2"/><text x="${x+w/2}" y="${y+18}" text-anchor="middle" font-family="Arial" font-weight="700" font-size="16" fill="${c[1]}">${esc(t)}</text>`,w]};
 /* faixas da saída: uma só fonte para o desenho e para as placas (faixas reais do OpenStreetMap ou, sem elas, 3 em frente + 1 para a saída) */
-const jvLanes=a=>{const o=a.osm||{};if(o.lanes)return o.lanes;const N=Math.max(1,Math.min(6,o.n||3)),M=Math.max(1,Math.min(3,o.m||1)),ln=[...Array(N).fill(['s',0]),...Array(M).fill(['x',1])];return a.direction==='left'?ln.reverse():ln};
+const jvLanes=a=>{const o=a.osm||{};if(o.lanes)return o.lanes;const N=Math.max(1,Math.min(6,o.n||2)),M=Math.max(1,Math.min(3,o.m||1)),ln=[...Array(N).fill(['s',0]),...Array(M).fill(['x',1])];return a.direction==='left'?ln.reverse():ln};
 const jvSvg=(a,dist)=>{
  const L=a.direction==='left',W=470,nt=night,lab=a.sign||[];
  const nums=[...new Set(lab.filter(x=>x.routeNumber).map(x=>x.routeNumber.value))].slice(0,3),names=lab.filter(x=>x.name).map(x=>x.name.value).slice(0,2);
@@ -1103,7 +1103,7 @@ const jvSvg=(a,dist)=>{
  const sky=nt?['#14213a','#2d4266']:['#4fa8ff','#cfe9ff'],grass=nt?'#2a6b34':'#3fbf3a',asph=nt?'#2f343c':'#3c4048',edge=nt?'#c9ced6':'#fff';
  const flip=g=>L?`<g transform="translate(${W},0) scale(-1,1)">${g}</g>`:g;
  let city='';for(let i=0;i<9;i++){const x=20+i*48+(i%3)*7,h=14+((i*37)%30);city+=`<rect x="${x}" y="${108-h}" width="${26+(i%2)*10}" height="${h}" fill="${nt?'#34445e':'#c8d3dd'}"/>`}
- const o=a.osm||{},N=Math.max(1,Math.min(6,o.n||3)),M=Math.max(1,Math.min(3,o.m||1)),T=N+M,lw=Math.min(84,400/T),x0=235-T*lw/2,VX=228,VY=96,yH=108;
+ const o=a.osm||{},N=Math.max(1,Math.min(6,o.n||2)),M=Math.max(1,Math.min(3,o.m||1)),T=N+M,lw=Math.min(84,400/T),x0=235-T*lw/2,VX=228,VY=96,yH=108;
  const onL=(i,y)=>{const xb=x0+i*lw;return xb+(VX-xb)*(270-y)/(270-VY)};
  const tx=j=>Math.min(452,x0+T*lw+34)-(T-j)*(14+24/M),cb=j=>{const xb=x0+j*lw,x3=tx(j);return[[xb,270],[xb+(onL(j,200)-xb)*.4,200],[x3-40,150],[x3,yH]]};
  const cs=j=>{const c=cb(j);return`M${c[0]} C${c[1]} ${c[2]} ${c[3]}`},csr=j=>{const c=cb(j);return`L${c[3]} C${c[2]} ${c[1]} ${c[0]}`};
@@ -1123,7 +1123,7 @@ const jvSvg=(a,dist)=>{
  const ln=jvLanes(a);
  let lanes=`<rect x="0" y="222" width="${W}" height="48" fill="#0b0e13" opacity=".82"/>`;
  const gl={s:up,x:diag,sr:'M-6,12 L-6,7 L5,-10 M-3,-10 5,-10 5,-2',sl:'M6,12 L6,7 L-5,-10 M3,-10 -5,-10 -5,-2',srb:'M0,4 L9,-8 M2,-8 9,-8 9,-1',slb:'M0,4 L-9,-8 M-2,-8 -9,-8 -9,-1',r:'M-6,12 V-2 Q-6,-8 0,-8 H8 M3,-13 8,-8 3,-3',l:'M6,12 V-2 Q6,-8 0,-8 H-8 M-3,-13 -8,-8 -3,-3'},sp=Math.min(44,330/ln.length);
- ln.forEach(([t,on],i)=>lanes+=`<g transform="translate(${30+i*sp},246)">${String(t).split(',').map((g,_,A)=>A.length>1&&A.includes('s')&&(g==='sr'||g==='sl')?g+'b':g).map(g=>`<path d="${gl[g]||up}" stroke="${on?'#fff':'#6b7380'}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</g>`);
+ if(a.osm)ln.forEach(([t,on],i)=>lanes+=`<g transform="translate(${30+i*sp},246)">${String(t).split(',').map((g,_,A)=>A.length>1&&A.includes('s')&&(g==='sr'||g==='sl')?g+'b':g).map(g=>`<path d="${gl[g]||up}" stroke="${on?'#fff':'#6b7380'}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</g>`);
  lanes+=`<text id="jvD" x="${W-18}" y="258" text-anchor="end" font-family="Arial" font-weight="800" font-size="32" fill="#fff">${esc(km(dist))}</text>`;
  return`<svg viewBox="0 0 ${W} 270" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="jvS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs>
   <rect width="${W}" height="110" fill="url(#jvS)"/>${city}<rect y="108" width="${W}" height="162" fill="${grass}"/>${flip(road)}${sg}${lanes}</svg>`};
@@ -1134,7 +1134,7 @@ const jvFetch=async a=>{if(a.osmT)return;a.osmT=1;const r=rt;
  const hosts=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  const q=`[out:json][timeout:15];(way(around:40,${pre.p.lat.toFixed(5)},${pre.p.lng.toFixed(5)})[highway];way(around:40,${post.p.lat.toFixed(5)},${post.p.lng.toFixed(5)})[highway];way(around:40,${ah.lat.toFixed(5)},${ah.lng.toFixed(5)})[highway];);out tags geom;`;
  let d=null;for(let k=0;k<3&&!d;k++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);const res=await fetch(hosts[k],{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok)d=await res.json().catch(()=>null)}catch{}}
- if(!d||r!==rt)return;
+ if(!d){setTimeout(()=>{a.osmT=0},20000);return}if(r!==rt)return;
  const pick=P=>{let best=null,bs=1e9;(d.elements||[]).forEach(w=>{const g=(w.geometry||[]).map(x=>({lat:x.lat,lng:x.lon}));if(!/^(motorway|trunk|primary|secondary)(_link)?$/.test(w.tags?.highway||''))return;
    for(let i=0;i<g.length-1;i++){const pr=proj(P.p,g[i],g[i+1]);if(pr.d>30)continue;let df=Math.abs(((bearing(g[i],g[i+1])-P.b)+540)%360-180),rev=false;if(df>90){if(w.tags.oneway==='yes'||/motorway/.test(w.tags.highway))continue;rev=true;df=180-df}const sc=pr.d+df*.5;if(sc<bs&&!(P.not&&P.not.includes(w.id))){bs=sc;best={t:w.tags,rev,id:w.id}}}});return best};
  const side=(t,rev,k)=>t[k+(rev?':backward':':forward')]??(t.oneway==='yes'||/motorway|_link/.test(t.highway)?t[k]:null);
@@ -1146,6 +1146,8 @@ const jvFetch=async a=>{if(a.osmT)return;a.osmT=1;const r=rt;
  let lanes=null;
  if(tl){const dir=L?'l':'r';lanes=tl.split('|').map(x=>{const g=x.split(';').map(v=>({through:'s',slight_right:'sr',slight_left:'sl',right:'r',left:'l',merge_to_right:'s',merge_to_left:'s'})[v]||'s');return[[...new Set(g)].join(','),g.some(v=>v===dir||v==='s'+dir)?1:0]});
   if(!lanes.some(x=>x[1]))lanes=null}
+ /* saída sem turn:lanes: as faixas da autoestrada continuam todas em frente e a saída é uma faixa a mais (a de abrandamento) */
+ if(!lanes&&a.action==='exit'&&nA>=1){const m=Math.min(2,nB);lanes=[...Array(nA).fill(['s',0]),...Array(m).fill([L?'sl':'sr',1])];if(L)lanes.reverse()}
  if(nA>=2||lanes){const T=lanes?lanes.length:nA,m=lanes?Math.max(1,lanes.filter(x=>x[1]).length):Math.min(nB,Math.max(1,T-1));
   if(!lanes){lanes=Array.from({length:T},(_,i)=>{const on=L?i<m:i>=T-m;return[on?(L?'sl':'sr'):'s',on?1:0]})}
   a.osm={n:Math.max(1,T-m),m,lanes};if(showJV.k===a)showJV.k=null}};
