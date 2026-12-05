@@ -421,7 +421,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
 <dialog id="pinDlg"><form method="dialog">
  <h2 id="pinT">Este ponto</h2>
  <p id="pinS"></p>
- <div class="row"><button class="btn" value="go">Ir para aqui</button><button class="btn ghost" value="wp">Passar por aqui</button><button class="btn ghost" value="save">Guardar localização</button><button class="btn ghost cancelR" value="">Cancelar</button></div>
+ <div class="row"><button class="btn" value="go" id="pinGo">Ir para aqui</button><button class="btn ghost" value="wp" id="pinWp">Passar por aqui</button><button class="btn ghost" value="save">Guardar localização</button><button class="btn ghost cancelR" value="">Cancelar</button></div>
 </form></dialog>
 <dialog id="svDlg"><form method="dialog">
  <h2>Guardar localização</h2>
@@ -1482,6 +1482,8 @@ let tDown=0,pinSw=false;addEventListener('pointerdown',e=>{if(e.pointerType!=='m
 ['click','pointerup','touchend','mouseup'].forEach(t=>$('pinDlg').addEventListener(t,e=>{if(pinSw){e.preventDefault();e.stopPropagation()}},true));
 const openPin=async(p,known)=>{if(Date.now()-(openPin.t||0)<900)return;openPin.t=Date.now();if(tDown>0){pinSw=true;setTimeout(()=>{pinSw=false},6000)}pinP={pos:p,nm:known||`${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`};
  if(pinMk)map.removeObject(pinMk);pinMk=new H.map.Marker(p,{icon:dot('+','#0891b2',34),zIndex:20});map.addObject(pinMk);
+ /* sem rota: "Ir para aqui" primeiro (azul); com rota já traçada: "Passar por aqui" primeiro (azul) */
+ {const go=$('pinGo'),wp=$('pinWp'),first=rt?wp:go,second=rt?go:wp;first.className='btn';second.className='btn ghost';first.parentNode.insertBefore(first,first.parentNode.firstElementChild);first.after(second)}
  $('pinT').textContent='Este ponto';$('pinS').textContent='A procurar o nome…';if(!$('pinDlg').open)$('pinDlg').showModal();
  const nm=known?null:await revgeo(p);if(pinP&&pinP.pos===p){if(nm)pinP.nm=nm;$('pinT').textContent=pinP.nm;$('pinS').textContent=dest?'Pode juntar este ponto à rota ou ir diretamente para aqui.':'Escolha o que fazer com este ponto.'}};
 $('pinDlg').querySelector('form').addEventListener('submit',async e=>{const v=e.submitter?.value||'';e.preventDefault();$('pinDlg').close();if(pinMk){map.removeObject(pinMk);pinMk=null}
@@ -2080,7 +2082,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-06d',VER='v1.98';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-06e',VER='v1.99';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
