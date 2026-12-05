@@ -927,7 +927,7 @@ const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const 
  if(rt){rt.fuel.filter(x=>x.good).forEach(x=>add(x,x.i||(x.park?'P':'⛽'),isSnap(x)?'#0d9488':x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));camItems().forEach(x=>{if(!x.zone)add(x,x.lim||'R','#11151c','cam')});rt.inc.forEach(x=>add(x,x.i,x.c==='d-work'?'#d97706':'#e5322d','inc'))}
  try{reps.forEach(x=>{omPoiData.push({t:'rep',o:x});f.push({type:'Feature',properties:{i:(REP[x.k]||REP.haz)[0],c:'#ff6a1a',k:omPoiData.length-1},geometry:{type:'Point',coordinates:[x.pos.lng,x.pos.lat]}})})}catch{}
  try{wps.forEach((w,k)=>{omPoiData.push({t:'wp',o:w});f.push({type:'Feature',properties:{i:String(k+1),c:'#0891b2',k:omPoiData.length-1},geometry:{type:'Point',coordinates:[w.pos.lng,w.pos.lat]}})})}catch{}
- try{if(poisShow)myPois.filter(m=>nearRt(m)).forEach(m=>{const c=PCAT[m.cat]||PCAT.other;omPoiData.push({t:'mine',o:m});f.push({type:'Feature',properties:{i:c[0],c:c[1],k:omPoiData.length-1},geometry:{type:'Point',coordinates:[m.lng,m.lat]}})})}catch{}
+ try{if(poisShow)myPois.forEach(m=>{const c=PCAT[m.cat]||PCAT.other;omPoiData.push({t:'mine',o:m});f.push({type:'Feature',properties:{i:c[0],c:c[1],k:omPoiData.length-1},geometry:{type:'Point',coordinates:[m.lng,m.lat]}})})}catch{}
  omap.getSource('erpois').setData({type:'FeatureCollection',features:f})};
 const omInit=()=>omReady||(omReady=(async()=>{
  for(const v of VEND)await loadJs2(v);if(!document.querySelector('link[href="vendor/maplibre-gl.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/maplibre-gl.css';document.head.appendChild(l)}
@@ -1635,10 +1635,11 @@ const locate2=async(quiet)=>{
 /* sem navegação, o ponto azul continua a seguir o GPS (e a posição fica pronta para a próxima rota) */
 const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}if(locMk)locMk.setGeometry(g)},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
 $('locBtn').onclick=()=>locate2();
-/* a navegar: mexeu no mapa e largou → ao fim de 3 s sem tocar volta a centrar no camião */
-{let rcT=null,dn=0;const arm=()=>{clearTimeout(rcT);rcT=setTimeout(()=>{if(nav.on&&!follow&&!dn&&!document.querySelector('dialog[open]'))locate2()},3000)};
- ['map','omap'].forEach(id=>{const el=$(id);if(!el)return;el.addEventListener('pointerdown',()=>{dn++;clearTimeout(rcT)},true);el.addEventListener('wheel',()=>{if(nav.on)arm()},{passive:true})});
- const up=()=>{if(!dn)return;dn=Math.max(0,dn-1);if(!dn&&nav.on)setTimeout(()=>{if(!follow)arm()},50)};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true)}
+/* a navegar e em movimento: mexeu no mapa e largou → ao fim de 10 s sem tocar volta a centrar no camião. Parado, só com o botão da seta */
+{let last=0,dn=0;const touch=()=>{last=Date.now()};
+ ['map','omap'].forEach(id=>{const el=$(id);if(!el)return;el.addEventListener('pointerdown',()=>{dn++;touch()},true);el.addEventListener('wheel',touch,{passive:true})});
+ const up=()=>{if(!dn)return;dn=Math.max(0,dn-1);touch()};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
+ setInterval(()=>{if(!nav.on||follow||dn||!last||Date.now()-last<10000||document.querySelector('dialog[open]'))return;if((nav.pos?.speed||0)<2)return;last=0;locate2()},1000)}
 /* se os botões de baixo não cabem numa linha, o "Ei GPS" fica só com o microfone */
 /* nome da estrada onde está agora (dados da rota; se faltar, pergunta à HERE no máximo a cada 45 s) */
 const roadShow=(a,p)=>{let t=a?.road||'';const el=$('roadNm');if(!el)return;
@@ -1687,7 +1688,7 @@ const poiPlace=q=>{q=norm(q||'');if(!q)return null;const m=myPois.find(m=>norm(m
 const poiFind=q=>{const w=norm(q).split(' ').filter(Boolean);let best=null,bs=0;myPois.forEach(m=>{const n=norm(m.nm),sc=w.filter(x=>n.includes(x)).length;if(sc>bs){bs=sc;best=m}});return bs>=Math.max(1,Math.ceil(w.length*.6))?best:null};
 const drawMine=()=>{if(!map)return;if(mineGrp){map.removeObject(mineGrp);mineGrp=null}if(!poisShow||!myPois.length)return;
  mineGrp=new H.map.Group({zIndex:2});const ic={};
- myPois.filter(m=>nearRt(m)).forEach(m=>{const sn=isSnap(m),c=PCAT[m.cat]||PCAT.other,k=m.cat+(sn?'s':'');ic[k]=ic[k]||dot(c[0],sn?'#0d9488':c[1],30);const mk=new H.map.Marker({lat:m.lat,lng:m.lng},{icon:ic[k]});mk.setData(m);mineGrp.addObject(mk)});
+ myPois.forEach(m=>{const sn=isSnap(m),c=PCAT[m.cat]||PCAT.other,k=m.cat+(sn?'s':'');ic[k]=ic[k]||dot(c[0],sn?'#0d9488':c[1],30);const mk=new H.map.Marker({lat:m.lat,lng:m.lng},{icon:ic[k]});mk.setData(m);mineGrp.addObject(mk)});
  mineGrp.addEventListener('tap',e=>{const m=e.target.getData?.();if(m)openPoi({t:'mine',o:m})});
  map.addObject(mineGrp);mineVis()};
 const mineVis=()=>{if(mineGrp)mineGrp.setVisibility(map.getZoom()>=7)};
