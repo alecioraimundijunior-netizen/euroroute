@@ -85,7 +85,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .workBox{position:absolute;left:12px;bottom:118px;z-index:5;background:var(--route);color:#fff;border-radius:12px;padding:6px 9px;display:none;flex-direction:column;align-items:center;min-width:70px;box-shadow:0 8px 20px -10px #000a;line-height:1.15}.workBox.on,.mapw.lyEdit .workBox{display:flex}.workBox b{font-size:20px;font-weight:800}.workBox small{font-size:12px;font-weight:700;opacity:.9}
 #sim{display:none!important}
 .welc{position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);z-index:6;background:var(--blue,#1d4ed8);color:#fff;font:700 22px/1.2 Figtree,sans-serif;padding:12px 22px;border-radius:14px;box-shadow:0 6px 20px #0004;pointer-events:none;opacity:0;white-space:nowrap}.welc.on{animation:welc 6s ease forwards}@keyframes welc{0%{opacity:0;transform:translate(-50%,-140%)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-140%)}}
-.mapw.tight .rb{padding-left:12px;padding-right:12px;font-size:15px}.mapw.tight #center{font-size:0}.mapw.tight #center::after{content:'⌖';font-size:24px}.mapw.narrow .vt{display:none}.mapw.narrow .voice{padding:0 9px}.mapw.narrow #clrRt{font-size:0}.mapw.narrow #clrRt::after{content:'Apagar';font-size:15px}.mapw.narrow #sim{font-size:0}.mapw.narrow #sim::after{content:'Simular';font-size:16px}
+.mapw.tight .rb{padding-left:12px;padding-right:12px;font-size:15px}.mapw.tight #center{font-size:0}.mapw.tight #center::after{content:'⌖';font-size:24px}.mapw.narrow .vt{display:none}.mapw.narrow .voice{padding:0 9px}.mapw.narrow #sim{font-size:0}.mapw.narrow #sim::after{content:'Simular';font-size:16px}
 .voice{display:flex;align-items:center;gap:9px;height:46px;padding:0 16px 0 6px;border-radius:23px;background:var(--ink);color:var(--panel);font:700 14px Figtree,sans-serif;border:0;cursor:pointer}
 .voice.on .mic{background:var(--red);animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.12)}}
 .voice.wake{outline:3px solid var(--route);outline-offset:3px}
@@ -132,7 +132,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .eta .toll{font-size:15px;color:var(--mute);margin-top:4px;cursor:pointer}.eta .toll b{color:var(--ink)}
 .eta .sub{display:flex;gap:16px;font-size:20px;margin-top:6px}
 .eta .to{font-size:14px;color:var(--mute);margin-top:2px}
-.sideTog{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;font:700 14px Figtree,sans-serif;padding:7px 0;cursor:pointer}
+.sideTog{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:12px;font:700 17px Figtree,sans-serif;padding:10px 0;cursor:pointer}
 body.sideMin #tachoBox,body.sideMin #stops{display:none!important}
 @media(min-width:901px){body.sideMin .side{position:absolute;right:12px;top:12px;width:240px!important;height:auto;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 34px -14px #000a;z-index:6}
  body.sideMin .eta{border-bottom:0;padding:6px 14px 12px}body.sideMin .stat{padding:10px 14px 0}body.sideMin .eta .big{font-size:40px}body.sideMin .eta .sub{font-size:17px}
@@ -140,7 +140,10 @@ body.sideMin #tachoBox,body.sideMin #stops{display:none!important}
 @media(max-width:900px){body.sideMin .side{height:auto}}
 /* ecrã pequeno (ecrã dividido, telemóvel): tudo à volta do mapa encolhe sozinho */
 .man,.then,.alerts,.jv,.noOvt,.speed,#workBox,#zoomCtl,.toast,.listen,.stopAsk,.welc,.side{zoom:var(--uiz,1)}
-.dock,#locBtn,#repBtn{zoom:clamp(.9,calc(var(--uiz,1)*1.25),1.25)}
+.dock,#locBtn,#repBtn{zoom:clamp(1.12,calc(var(--uiz,1)*1.5625),1.5625)}#zoomCtl{zoom:calc(var(--uiz,1)*1.25)!important}
+#pinDlg .cancelR{background:#ffe1e1;color:#b42318;border-color:#f5b5b5}body.night #pinDlg .cancelR{background:#5a1f1f;color:#ffd5d5;border-color:#7a2a2a}
+#start{height:56px;border-radius:28px;font-size:17px;padding:0 24px}
+.clrL{position:absolute;left:0;bottom:calc(100% + 12px);height:58px;border-radius:29px;font-size:17px;padding:0 22px;white-space:nowrap;z-index:4}
 body.small .toast{top:auto;bottom:84px}
 @media(max-width:900px){body.sideMin .side .stat,body.sideMin .side .to,body.sideMin .side .toll{display:none}
  body.sideMin .side .eta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 12px;border-bottom:0}
@@ -219,6 +222,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="alerts" id="alerts"></div>
   <div class="noOvt" id="noOvt" title="Proibido ultrapassar para pesados"><svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#d71920" stroke-width="9"/><g transform="translate(14,34)"><rect x="0" y="4" width="26" height="20" rx="2" fill="#d71920"/><path d="M26 10h7l5 6v8h-12z" fill="#d71920"/><circle cx="7" cy="27" r="4" fill="#d71920"/><circle cx="31" cy="27" r="4" fill="#d71920"/></g><g transform="translate(55,40)"><path d="M2 12l5-8h16l5 8v9H2z" fill="#11151c"/><circle cx="8" cy="22" r="3.6" fill="#11151c"/><circle cx="22" cy="22" r="3.6" fill="#11151c"/></g></svg></div>
   <div class="speed">
+   <button class="rb stop clrL" id="clrRt" hidden>Apagar rota</button>
    <div class="card spd" id="spdC"><b id="spd">–</b><span>km/h</span></div>
    <div><button class="card prof" id="profBtn" title="Mudar perfil do camião" hidden></button><div class="lim" id="lim">90</div></div>
   </div>
@@ -230,7 +234,6 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="roadNm" id="roadNm"></div>
   <div class="dock">
    <button class="rb go" id="nrBtn">Nova rota</button>
-   <button class="rb stop" id="clrRt" hidden>Apagar rota</button>
    <button class="rb go" id="start" hidden>Iniciar</button>
    <button class="rb" id="sim" hidden>Simular viagem</button>
    <button class="rb park" id="parkBtn" title="Procurar parque">P</button>
@@ -420,7 +423,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
 <dialog id="pinDlg"><form method="dialog">
  <h2 id="pinT">Este ponto</h2>
  <p id="pinS"></p>
- <div class="row"><button class="btn" value="wp">Passar por aqui</button><button class="btn ghost" value="go">Ir para aqui</button><button class="btn ghost" value="save">Guardar localização</button><button class="btn ghost" value="">Cancelar</button></div>
+ <div class="row"><button class="btn" value="go">Ir para aqui</button><button class="btn ghost" value="wp">Passar por aqui</button><button class="btn ghost" value="save">Guardar localização</button><button class="btn ghost cancelR" value="">Cancelar</button></div>
 </form></dialog>
 <dialog id="svDlg"><form method="dialog">
  <h2>Guardar localização</h2>
@@ -566,7 +569,8 @@ const start=()=>{
  const platform=new H.service.Platform({apikey:key});
  layers=platform.createDefaultLayers({lg:'por'});
  const dayL=layers.vector.normal.traffic||layers.vector.normal.map;
- map=new H.Map($('map'),dayL,{center:{lat:39.6,lng:-8.4},zoom:7,pixelRatio:liteOn?1:Math.min(window.devicePixelRatio||1,1.5),padding:{top:60,left:440,bottom:160,right:60}});
+ const g0=(()=>{try{return JSON.parse(localStorage.getItem('er.lastGps')||'null')}catch{return null}})();
+ map=new H.Map($('map'),dayL,{center:g0?{lat:g0.lat,lng:g0.lng}:{lat:39.6,lng:-8.4},zoom:g0?14:7,pixelRatio:liteOn?1:Math.min(window.devicePixelRatio||1,1.5),padding:{top:60,left:440,bottom:160,right:60}});
  new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
  const ui=H.ui.UI.createDefault(map,layers,'pt-PT');
  /* menu "Vista": o mapa base já traz o trânsito por baixo dos nomes, por isso as opções são mapas base próprios */
@@ -1609,7 +1613,10 @@ const locate2=async(quiet)=>{
   if(!locMk){locMk=new H.map.Marker(p,{icon:new H.map.Icon('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#2563ff" opacity=".18"/><circle cx="22" cy="22" r="10" fill="#fff"/><circle cx="22" cy="22" r="7" fill="#2563ff"/></svg>',{anchor:{x:22,y:22}}),zIndex:11});map.addObject(locMk)}else locMk.setGeometry(p);
   map.getViewModel().setLookAtData({position:p,zoom:15,tilt:0,heading:180});
   if(omOn&&omap)omap.jumpTo({center:[p.lng,p.lat],zoom:14,bearing:0,pitch:0});
+ idleWatch();
  }catch(e){if(quiet!==true)toast(e.message)}finally{setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
+/* sem navegação, o ponto azul continua a seguir o GPS (e a posição fica pronta para a próxima rota) */
+const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}if(locMk)locMk.setGeometry(g)},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
 $('locBtn').onclick=()=>locate2();
 /* se os botões de baixo não cabem numa linha, o "Ei GPS" fica só com o microfone */
 /* nome da estrada onde está agora (dados da rota; se faltar, pergunta à HERE no máximo a cada 45 s) */
@@ -2073,7 +2080,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-06b',VER='v1.96';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-06c',VER='v1.97';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
