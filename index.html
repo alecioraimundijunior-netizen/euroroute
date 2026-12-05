@@ -1036,7 +1036,7 @@ const panel=(along,force)=>{
  panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&s.src.pos?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}${s.t?`<small>${esc(s.t)}</small>`:''}</span><span class="dot ${s.c||''}">${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
 };
 $('stops').addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;const x=panel.rows?.[+k]?.src;if(!x||!x.pos)return;
- const t=x.c==='d-radar'||x.c==='d-zone'?'cam':x.c==='d-jam'||x.c==='d-work'?'inc':(x.park||x.fuel)?'place':null;if(t)openPoi({t,o:rt.fuel.find(f=>f.id===x.id)||x})});
+ const t=x.c==='d-radar'||x.c==='d-zone'?'cam':x.c==='d-jam'||x.c==='d-work'?'inc':(x.park||x.fuel)?'place':null;if(t)openPoi({t,o:rt.fuel.find(f=>f.id===x.id)||x,list:1})});
 /* lista completa de manobras: abre no menu, em "Ver informação da rota" */
 const openInfo=()=>{
  if(!rt){toast('Calcule primeiro uma rota');return}
@@ -1539,6 +1539,10 @@ const poiSvc=async(d,pos)=>{try{const q=`[out:json][timeout:10];nwr(around:200,$
  const cd=Object.keys(T).map(k=>(k.match(/^payment:(.+)$/)||[])[1]).filter(k=>CARDS[k]&&T['payment:'+k]==='yes').map(k=>CARDS[k]);if(Object.entries(T).some(([k,v])=>/snap/i.test(k)&&/yes/.test(v)||/^(operator|brand|network|name)$/.test(k)&&/\bsnap\b/i.test(v))&&!cd.includes('SNAP'))cd.push('SNAP');
  const el=$('poiSvc');if(el&&poiCur===d)el.innerHTML=(sv.length?poiRow('Serviços',`<div class="svc">${sv.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`):'')+(cd.length?poiRow('Cartões',`<div class="svc">${cd.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`):'');
  if(!$('poiOpen')?.textContent&&T.opening_hours==='24/7')$('poiOpen').innerHTML='<span class="open">Aberto 24 h</span>'}catch{}};
+/* "Ver no mapa": leva o mapa ao ponto e marca-o uns segundos (a seta volta ao camião) */
+let seeMk=null;const seeOnMap=p=>{if(!p)return;follow=false;$('center').hidden=!nav.on;
+ if(map){map.getViewModel().setLookAtData({position:p,zoom:16,tilt:0,heading:0},true);if(seeMk)map.removeObject(seeMk);seeMk=new H.map.Marker(p,{icon:new H.map.Icon('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><circle cx="30" cy="30" r="26" fill="none" stroke="#ff6a1a" stroke-width="6"/><circle cx="30" cy="30" r="5" fill="#ff6a1a"/></svg>',{anchor:{x:30,y:30}}),zIndex:30});map.addObject(seeMk);const m=seeMk;setTimeout(()=>{if(seeMk===m){map.removeObject(m);seeMk=null}},20000)}
+ if(omOn&&omap)omap.flyTo({center:[p.lng,p.lat],zoom:15.5,bearing:0,pitch:0})};
 const openPoi=async d=>{poiCur=d;const o=d.o,pos=d.t==='mine'?{lat:o.lat,lng:o.lng}:o.pos;let t='',sub='',rows='',btn='';
  const al=rt&&d.t!=='mine'?o.along:null,ahead=al!=null&&al>(nav.along||0);
  const eta=ahead?`${esc(km(al-(nav.along||0)))} · chega às ${esc(clock(new Date(Date.now()+(remTime(nav.along||0)-remTime(al))*1000)))}`:'';
@@ -1552,6 +1556,8 @@ const openPoi=async d=>{poiCur=d;const o=d.o,pos=d.t==='mine'?{lat:o.lat,lng:o.l
  else if(d.t==='rep'){const v=REP[o.k]||REP.haz;t=v[0]+' '+v[1];sub='Reportado por si · '+new Date(o.t).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});rows=poiRow('Nota',esc(o.note||''))+poiRow('Na rota',eta);btn='<button class="btn ghost" value="repdel">Já não existe · apagar</button>'}
  else if(d.t==='cam'){t=o.zone?'Zona de perigo':'Radar fixo';sub=o.sub||'';rows=poiRow('Na rota',eta)+poiRow('Limite',o.lim?`${o.lim} km/h`+(o.lim>truckCap()?` · pesados ${truckCap()}`:''):'')}
  else if(d.t==='inc'){t=o.nm;sub=o.sub||'';rows=poiRow('Na rota',eta)+poiRow('Gravidade',{critical:'Alta',major:'Média',minor:'Baixa',lowImpact:'Baixa'}[o.crit]||'')+(o.closed?poiRow('Nota','A rota passa por aqui, por isso deve ser só uma faixa, uma saída ou o outro sentido.'):'');btn='<button class="btn ghost" value="mute">Não existe · esconder</button>'+btn}
+ /* aberto a partir da lista de paragens: sem "Ir para aqui"; a pausa fica em primeiro e há "Ver no mapa" */
+ if(d.list){btn=btn.replace('<button class="btn" value="go">Ir para aqui</button>','');{const m=btn.match(/<button class="btn ghost" value="pause">[^<]*<\/button>/);if(m)btn=m[0].replace('btn ghost','btn')+btn.replace(m[0],'').replace('<button class="btn" value="wp">','<button class="btn ghost" value="wp">')};if(!/class="btn" /.test(btn))btn=btn.replace('class="btn ghost"','class="btn"');btn+='<button class="btn ghost" value="see">Ver no mapa</button>'}
  $('poiT').textContent=t;$('poiS').textContent=sub;$('poiD').innerHTML=rows;$('poiBtns').innerHTML=btn+'<button class="btn ghost" value="">Fechar</button>';
  if(!$('poiDlg').open)$('poiDlg').showModal();
  if(d.t==='place'&&navigator.onLine)poiSvc(d,pos);
@@ -1561,6 +1567,7 @@ const openPoi=async d=>{poiCur=d;const o=d.o,pos=d.t==='mine'?{lat:o.lat,lng:o.l
   $('poiMore').outerHTML=poiRow('Morada',esc(x.address?.label||''))+poiRow('Horário',oh?oh.split('<br>').map(esc).join('<br>'):'')+poiRow('Telefone',ph?`<a href="tel:${esc(ph)}">${esc(ph)}</a>`:'')+poiRow('Site',www&&/^https?:\/\//.test(www)?`<a href="${esc(www)}" target="_blank" rel="noopener">${esc(www.replace(/^https?:\/\//,'').slice(0,40))}</a>`:'')+poiRow('Pagamento',esc(pay))}catch{}}};
 $('poiDlg').querySelector('form').addEventListener('submit',e=>{const v=e.submitter?.value||'',d=poiCur;e.preventDefault();$('poiDlg').close();if(!d||!v)return;const o=d.o,pos=d.t==='mine'?{lat:o.lat,lng:o.lng}:(o.parkPos||o.pos);
  if(v==='repdel'&&d.t==='rep'){reps=reps.filter(x=>x.id!==o.id);repSave();toast('Aviso apagado');return}
+ if(v==='see'){seeOnMap(pos||o.pos);return}
  if(v==='go')goPlace(pos,o.nm);else if(v==='wp')addWp({pos,nm:o.nm});
  else if(v==='pause'){via={pos,nm:o.nm};toast('A rota passa agora por '+o.nm+' (pausa de 45 min)');say('Paragem adicionada: '+o.nm);plan(nav.on?nav.pos:null,'parque')}
  else if(v==='mute'&&d.t==='inc'){incMute[o.id]=Date.now();store.set('incMute',incMute);if(rt){rt.inc=rt.inc.filter(x=>x.id!==o.id);drawPois();alerts(alerts.delay||0);panel(nav.along,true)}toast('Aviso escondido durante 24 h')}
