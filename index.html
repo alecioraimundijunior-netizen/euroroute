@@ -146,7 +146,7 @@ body.sideMin #tachoBox,body.sideMin #stops{display:none!important}
 #pinDlg .cancelR{background:#ffe1e1;color:#b42318;border-color:#f5b5b5}body.night #pinDlg .cancelR{background:#5a1f1f;color:#ffd5d5;border-color:#7a2a2a}
 .rb.wrongEx{background:#fff;color:#b42318;border:2px solid #e5322d;font-size:13px;white-space:nowrap}
 .clList{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto}.clList button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:14px;padding:10px 12px;font:700 16px Figtree,sans-serif;cursor:pointer}.clList i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800;border:2px solid #fff;box-shadow:0 0 0 1px #0002}.clList small{display:block;font-weight:600;color:var(--mute);font-size:13px}
-.alert.tr.ok .ic{background:#16a34a!important;color:#fff!important}.alert.wx .ic{background:#dbeafe!important;color:#1d4ed8!important;font-size:18px}.alert.reg{justify-content:center;min-height:49px;box-sizing:border-box;text-align:center}.alert.reg strong{font-size:24px;line-height:1.1}.alert.reg em{font-size:12px;opacity:.7;font-style:normal;display:block}.alert.tr.ok{justify-content:center;min-height:49px;box-sizing:border-box}.alert.tr.ok strong{font-size:24px;line-height:1.1;white-space:nowrap}
+.alert.tr.ok .ic{background:#16a34a!important;color:#fff!important}.alert.wx .ic{background:#dbeafe!important;color:#1d4ed8!important;font-size:18px}.alert.big{min-height:49px;box-sizing:border-box}.alert.big strong{font-size:22px;line-height:1.15}.alert.big em{font-size:15px}.alert.big .ic{width:38px;height:38px;font-size:19px}.alert.reg{justify-content:center;min-height:49px;box-sizing:border-box;text-align:center}.alert.reg strong{font-size:24px;line-height:1.1}.alert.reg em{font-size:12px;opacity:.7;font-style:normal;display:block}.alert.tr.ok{justify-content:center;min-height:49px;box-sizing:border-box}.alert.tr.ok strong{font-size:24px;line-height:1.1;white-space:nowrap}
 #start{height:56px;border-radius:28px;font-size:17px;padding:0 24px}
 .clrL{position:absolute;left:0;bottom:calc(100% + 12px);height:58px;border-radius:29px;font-size:17px;padding:0 22px;white-space:nowrap;z-index:4}
 body.small .toast{top:auto;bottom:84px}
@@ -1100,12 +1100,12 @@ const openInfo=()=>{
  $('infoDlg').showModal();
 };
 const alerts=(delay)=>{
- let al=delay>60?`<div class="card alert tr"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já incluído na hora de chegada</em></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong></div></div>`;
+ let al=delay>60?`<div class="card alert tr big"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já incluído na hora de chegada</em></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong></div></div>`;
  const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000&&!x.closed);
- if(nx)al=`<div class="card alert no"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+al;
+ if(nx)al=`<div class="card alert no big"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+(delay>60?al:'');
  rt.notices.slice(0,1).forEach(n=>al+=`<div class="card alert no"><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(n.title||n.code)}</em></div></div>`);
  try{al=wxCards()+al}catch{}if(regionTick.n)al+=regCard();
- $('alerts').innerHTML=al;alerts.delay=delay;
+ $('alerts').innerHTML=al;alerts.delay=delay;alerts.t=Date.now();
 };
 const spanAt=i=>{if(!rt)return null;let s=null;for(const x of rt.spans){if(x.idx>i)break;s=x}return s};
 /* caixas de cima arrumadas sem se taparem: placas → manobra → "logo a seguir" → avisos; desenho da saída à direita ou, se não couber ao lado, por baixo.
@@ -1263,12 +1263,13 @@ const onPos=p=>{
   if(cb){nav.warned['b'+cb.id]=1;const v=(nav.pos?.speed||0)*3.6,lim=cb.lim?Math.min(cb.lim,truckCap()):null;beep(lim&&v>lim+2?6:3,lim&&v>lim+2)}}
  const ci=camItems().find(x=>x.along>nav.along&&x.along-nav.along<(x.zone?1500:1000)&&!nav.warned[x.id]);
  if(ci){nav.warned[ci.id]=1;const dm=Math.round((ci.along-nav.along)/100)*100;say(ci.zone?'Zona de perigo. Atenção à velocidade.':`Radar a ${dm} metros.`+(ci.lim?` Limite ${Math.min(ci.lim,truckCap())}.`:''));
-  $('alerts').insertAdjacentHTML('afterbegin',`<div class="card alert no"><span class="ic">${esc(ci.zone?'!':ci.lim||'R')}</span><div><strong>${ci.zone?'Zona de perigo':'Radar fixo a '+esc(km(ci.along-nav.along))}</strong><em>${esc(ci.sub)}</em></div></div>`);setTimeout(()=>alerts(alerts.delay||0),30000)}
+  $('alerts').insertAdjacentHTML('afterbegin',`<div class="card alert no rad"><span class="ic">${esc(ci.zone?'!':ci.lim||'R')}</span><div><strong>${ci.zone?'Zona de perigo':'Radar fixo a '+esc(km(ci.along-nav.along))}</strong><em>${esc(ci.sub)}</em></div></div>`);setTimeout(()=>alerts(alerts.delay||0),30000)}
  /* a rota da HERE já foge das estradas mesmo cortadas: se ainda passa por um "corte", é só uma faixa, saída ou outro sentido, por isso não se fala dele */
  const hz=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<2000&&!x.closed&&(x.crit==='critical'||x.crit==='major')&&!nav.warned[x.id]&&!incSaid.has(x.id));if(hz)incSaid.add(hz.id);
  if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');if(nav.sim)driven=0;via=null}
  const pw=wps.find(w=>w.along!=null&&w.along-nav.along<80);if(pw){wps=wps.filter(w=>w!==pw);say('Passou por '+pw.nm+'.');toast('Ponto de passagem feito: '+pw.nm);drawRoute()}
  const tlNow=driveLeft();if(nav.on&&tlNow<1800&&!nav.warned.drive){nav.warned.drive=1;const b=bestParks()[0];say(b?`Restam 30 minutos de condução. O parque ${b.nm} fica a ${Math.round(b.dist/1000)} quilómetros.`:'Restam 30 minutos de condução. Procure um parque.');if(b)toast('Restam 30 min de condução · '+b.nm)}
+ if(!hz&&Date.now()-(alerts.t||0)>8000&&!$('alerts').querySelector('.rad'))alerts(alerts.delay||0);
  if(hz){nav.warned[hz.id]=1;say(`Atenção: ${hz.nm} daqui a ${Math.round((hz.along-nav.along)/100)*100} metros.`);alerts(alerts.delay||0)}
  layout();
  const sp=p.speed!=null&&p.speed>=0?Math.round(p.speed*3.6):null;$('spd').textContent=sp??'–';
