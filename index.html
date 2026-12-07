@@ -50,7 +50,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .man{position:absolute;left:12px;top:calc(12px + var(--sgH,0px));width:270px;background:var(--route);color:#fff;padding:10px 12px;border-radius:14px;z-index:4;display:none;box-shadow:0 12px 28px -12px #2563ffaa}
 .man .r{display:flex;gap:10px;align-items:center}
 .man .ar{flex:none;width:44px;height:44px}.man .ar svg{width:100%;height:100%}
-.man .d{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.man.hasX{width:350px}.man.hasX .d{font-size:32px}.man.hasX .r{gap:8px}.manX{margin-left:auto;flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;background:#ffd60a;color:#111;border:3px solid #fff;border-radius:12px;font:900 38px Figtree,sans-serif;padding:3px 12px 6px;white-space:nowrap;line-height:1}.manX small{font-size:16px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
+.man .d{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.man .d .mt{display:block;font-size:20px;font-weight:700;opacity:.85;margin-top:4px;letter-spacing:0}.man.hasX{width:350px}.man.hasX .d{font-size:32px}.man.hasX .r{gap:8px}.manX{margin-left:auto;flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;background:#ffd60a;color:#111;border:3px solid #fff;border-radius:12px;font:900 38px Figtree,sans-serif;padding:3px 12px 6px;white-space:nowrap;line-height:1}.manX small{font-size:16px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
 .man .t{font-size:15px;font-weight:700;margin-top:5px;line-height:1.2}
 .jv{position:absolute;right:16px;top:calc(16px + var(--sgH,0px));width:min(588px,calc(100% - 300px));z-index:5;border-radius:18px;overflow:hidden;display:none;box-shadow:0 14px 34px -14px #000a;background:#000}.jv svg{display:block;width:100%;height:auto}
 .then{position:absolute;left:12px;padding:7px 12px;font-size:14px;z-index:4;display:none;max-width:270px}
@@ -1131,7 +1131,7 @@ const plan=async(from,why)=>{
  }catch(e){if(nav.on)toast(e.message);else{$('msg').textContent=e.message;toast(e.message);$('man').style.display='none'}}
  finally{nav.busy=false;$('go').disabled=false}
 };
-const showMan=(a,dist)=>{if(!a)return;$('man').style.display='block';$('manA').innerHTML=arrow(a);$('manD').textContent=a.action==='arrive'&&dist<30?'Chegou':km(dist);{const x=$('manX');x.hidden=!a.exitNo;$('man').classList.toggle('hasX',!!a.exitNo);if(a.exitNo)x.innerHTML='<small>Saída</small>'+esc(a.exitNo)}$('manT').textContent=a.action==='exit'?short(a.instruction).replace(/^Saia (na|pela) saída/i,'Saída'):short(a.instruction)};
+const showMan=(a,dist)=>{if(!a)return;$('man').style.display='block';$('manA').innerHTML=arrow(a);{const el=$('manD');if(a.action==='arrive'&&dist<30)el.textContent='Chegou';else{let tt='';try{if(rt&&nav.on){const sec=remTime(nav.along)-remTime(Math.min(a.off,rt.dist)),m=Math.round(sec/60);tt=m<1?'menos de 1 min':m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')}}catch{}el.innerHTML=esc(km(dist))+(tt?`<small class="mt">${esc(tt)}</small>`:'')}}{const x=$('manX');x.hidden=!a.exitNo;$('man').classList.toggle('hasX',!!a.exitNo);if(a.exitNo)x.innerHTML='<small>Saída</small>'+esc(a.exitNo)}$('manT').textContent=a.action==='exit'?short(a.instruction).replace(/^Saia (na|pela) saída/i,'Saída'):short(a.instruction)};
 
 /* imagem da saída: desenho da autoestrada com a placa e as vias, feito a partir dos dados da placa da HERE */
 const JVA=['exit','keep','ramp','enterHighway'];
