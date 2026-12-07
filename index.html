@@ -146,7 +146,7 @@ body.sideMin #tachoBox,body.sideMin #stops{display:none!important}
 #pinDlg .cancelR{background:#ffe1e1;color:#b42318;border-color:#f5b5b5}body.night #pinDlg .cancelR{background:#5a1f1f;color:#ffd5d5;border-color:#7a2a2a}
 .rb.wrongEx{background:#fff;color:#b42318;border:2px solid #e5322d;font-size:13px;white-space:nowrap}
 .clList{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto}.clList button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:14px;padding:10px 12px;font:700 16px Figtree,sans-serif;cursor:pointer}.clList i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800;border:2px solid #fff;box-shadow:0 0 0 1px #0002}.clList small{display:block;font-weight:600;color:var(--mute);font-size:13px}
-.alert.tr.ok .ic{background:#16a34a!important;color:#fff!important}.alert.tr.ok{justify-content:center;min-height:49px;box-sizing:border-box}.alert.tr.ok strong{font-size:24px;line-height:1.1;white-space:nowrap}
+.alert.tr.ok .ic{background:#16a34a!important;color:#fff!important}.alert.reg{justify-content:center;min-height:49px;box-sizing:border-box;text-align:center}.alert.reg strong{font-size:24px;line-height:1.1}.alert.reg em{font-size:12px;opacity:.7;font-style:normal;display:block}.alert.tr.ok{justify-content:center;min-height:49px;box-sizing:border-box}.alert.tr.ok strong{font-size:24px;line-height:1.1;white-space:nowrap}
 #start{height:56px;border-radius:28px;font-size:17px;padding:0 24px}
 .clrL{position:absolute;left:0;bottom:calc(100% + 12px);height:58px;border-radius:29px;font-size:17px;padding:0 22px;white-space:nowrap;z-index:4}
 body.small .toast{top:auto;bottom:84px}
@@ -1093,6 +1093,7 @@ const alerts=(delay)=>{
  const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000&&!x.closed);
  if(nx)al=`<div class="card alert no"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+al;
  rt.notices.slice(0,1).forEach(n=>al+=`<div class="card alert no"><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(n.title||n.code)}</em></div></div>`);
+ if(regionTick.n)al+=regCard();
  $('alerts').innerHTML=al;alerts.delay=delay;
 };
 const spanAt=i=>{if(!rt)return null;let s=null;for(const x of rt.spans){if(x.idx>i)break;s=x}return s};
@@ -1229,7 +1230,7 @@ const onPos=p=>{
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed);
- ovtShow();restrShow();repNear();roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);
+ ovtShow();restrShow();repNear();roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}
  if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}try{wxTick()}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
   if(nx&&gap<1500){$('then').style.display='block';$('then').classList.toggle('soon',!!close);$('then').innerHTML=`<span>${close?'Logo a seguir':'Depois'}</span> <b>${esc(km(gap))}</b> ${esc(short(nx.instruction))}`}else $('then').style.display='none';
@@ -1736,6 +1737,10 @@ $('locBtn').onclick=()=>locate2();
  const up=()=>{if(!dn)return;dn=Math.max(0,dn-1);touch()};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
  setInterval(()=>{if(!nav.on||follow||dn||!last||Date.now()-last<10000||document.querySelector('dialog[open]'))return;if((nav.pos?.speed||0)<2)return;last=0;locate2()},1000)}
 /* se os botões de baixo não cabem numa linha, o "Ei GPS" fica só com o microfone */
+/* nome da região principal (estado/província/distrito) onde está agora: pergunta à HERE no máximo a cada 90 s e só se andou 2 km */
+const regCard=()=>`<div class="card alert reg" id="regNm"><div><em>Região</em><strong>${esc(regionTick.n)}</strong></div></div>`;
+const regionTick=p=>{if(!p||!navigator.onLine)return;const now=Date.now();if(now-(regionTick.t||0)<90000||(regionTick.p&&hav(regionTick.p,p)<2000))return;regionTick.t=now;regionTick.p=p;
+ api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${p.lat.toFixed(5)},${p.lng.toFixed(5)}&lang=pt-PT&limit=1`).then(d=>{const ad=d.items?.[0]?.address||{};const n=ad.state||ad.county||'';if(!n||n===regionTick.n)return;regionTick.n=n;const el=$('regNm');if(el)el.outerHTML=regCard();else if(rt)alerts(alerts.delay||0)}).catch(()=>{})};
 /* nome da estrada onde está agora (dados da rota; se faltar, pergunta à HERE no máximo a cada 45 s) */
 const roadShow=(a,p)=>{let t=a?.road||'';const el=$('roadNm');if(!el)return;
  if(!t&&p&&navigator.onLine&&!nav.sim){const now=Date.now();if(now-(roadShow.t||0)>45000&&(!roadShow.p||hav(roadShow.p,p)>150)){roadShow.t=now;roadShow.p=p;
