@@ -723,8 +723,8 @@ const drawRoute=()=>{
  if(routeGrp)map.removeObject(routeGrp);
  routeGrp=new H.map.Group();
  const ls=new H.geo.LineString();rt.pts.forEach(p=>ls.pushPoint(p));
- routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:11,strokeColor:'rgba(255,255,255,.5)'}}));
- routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:7,strokeColor:'rgba(37,99,255,.62)'}}));
+ routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:11,strokeColor:'rgba(255,255,255,.28)'}}));
+ routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:7,strokeColor:'rgba(37,99,255,.5)'}}));
  if(!nav.on)routeGrp.addObject(new H.map.Marker(rt.pts[0],{icon:dot('A','#2563ff')}));
  wps.forEach((w,k)=>{const mk=new H.map.Marker(w.pos,{icon:dot(k+1,'#0891b2',32),zIndex:15});mk.setData({wp:w});mk.addEventListener('tap',()=>wpTap(w));routeGrp.addObject(mk)});
  routeGrp.addObject(new H.map.Marker(dest.position,{icon:dot('B','#11151c')}));
@@ -1320,7 +1320,7 @@ const loadBlue=async()=>{
  const cx=(b.getLeft()+b.getRight())/2/S-.5,cy=(b.getTop()+b.getBottom())/2/S-.5;todo.sort((p,q)=>Math.hypot(p[1]-cx,p[2]-cy)-Math.hypot(q[1]-cx,q[2]-cy));
  for(const [k,x,y] of todo.slice(0,liteOn?4:6)){blueTiles.set(k,'a carregar');
   try{const d=await api(`https://data.traffic.hereapi.com/v7/flow?in=bbox:${x*S},${y*S},${(x+1)*S},${(y+1)*S}&locationReferencing=shape&functionalClasses=1,2`);
-   const g=new H.map.Group(),mls=new H.geo.MultiLineString([]);(d.results||[]).forEach(r=>(r.location?.shape?.links||[]).forEach(l=>{if(l.points?.length<2)return;const ls=new H.geo.LineString();l.points.forEach(p=>ls.pushPoint(p));mls.push(ls)}));if(mls.getLineStringCount())g.addObject(new H.map.Polyline(mls,{style:{lineWidth:7,strokeColor:'rgba(37,99,255,.38)',lineCap:'round'}}));
+   const g=new H.map.Group(),mls=new H.geo.MultiLineString([]);(d.results||[]).forEach(r=>(r.location?.shape?.links||[]).forEach(l=>{if(l.points?.length<2)return;const ls=new H.geo.LineString();l.points.forEach(p=>ls.pushPoint(p));mls.push(ls)}));if(mls.getLineStringCount())g.addObject(new H.map.Polyline(mls,{style:{lineWidth:5,strokeColor:'rgba(37,99,255,.3)',lineCap:'round'}}));
    blueGrp.addObject(g);blueTiles.set(k,g)}catch{blueTiles.delete(k)}}
 };
 const setBlue=on=>{blueOn=on;store.set('blue',on);$('mBlue').textContent='Camada azul de pesados: '+(on?'sim':'não');loadBlue();if(on&&map&&map.getZoom()<8)toast('A camada azul aparece quando aproxima o mapa')};
