@@ -1126,7 +1126,7 @@ const plan=async(from,why)=>{
  }catch(e){if(nav.on)toast(e.message);else{$('msg').textContent=e.message;toast(e.message);$('man').style.display='none'}}
  finally{nav.busy=false;$('go').disabled=false}
 };
-const showMan=(a,dist)=>{if(!a)return;$('man').style.display='block';$('manA').innerHTML=arrow(a);$('manD').textContent=a.action==='arrive'&&dist<30?'Chegou':km(dist);{const x=$('manX');x.hidden=!a.exitNo;$('man').classList.toggle('hasX',!!a.exitNo);if(a.exitNo)x.innerHTML='<small>Saída</small>'+esc(a.exitNo)}$('manT').textContent=short(a.instruction)};
+const showMan=(a,dist)=>{if(!a)return;$('man').style.display='block';$('manA').innerHTML=arrow(a);$('manD').textContent=a.action==='arrive'&&dist<30?'Chegou':km(dist);{const x=$('manX');x.hidden=!a.exitNo;$('man').classList.toggle('hasX',!!a.exitNo);if(a.exitNo)x.innerHTML='<small>Saída</small>'+esc(a.exitNo)}$('manT').textContent=a.action==='exit'?short(a.instruction).replace(/^Saia (na|pela) saída/i,'Saída'):short(a.instruction)};
 
 /* imagem da saída: desenho da autoestrada com a placa e as vias, feito a partir dos dados da placa da HERE */
 const JVA=['exit','keep','ramp','enterHighway'];
