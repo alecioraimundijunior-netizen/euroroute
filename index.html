@@ -1103,7 +1103,7 @@ const alerts=(delay)=>{
  let al=delay>60?`<div class="card alert tr big"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já incluído na hora de chegada</em></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong></div></div>`;
  const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000&&!x.closed);
  if(nx)al=`<div class="card alert no big"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+(delay>60?al:'');
- rt.notices.slice(0,1).forEach(n=>al+=`<div class="card alert no"><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(n.title||n.code)}</em></div></div>`);
+ rt.notices.slice(0,1).forEach(n=>al+=`<div class="card alert no big"><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(n.title||n.code)}</em></div></div>`);
  try{al=wxCards()+al}catch{}if(regionTick.n)al+=regCard();
  $('alerts').innerHTML=al;alerts.delay=delay;alerts.t=Date.now();
 };
@@ -1263,7 +1263,7 @@ const onPos=p=>{
   if(cb){nav.warned['b'+cb.id]=1;const v=(nav.pos?.speed||0)*3.6,lim=cb.lim?Math.min(cb.lim,truckCap()):null;beep(lim&&v>lim+2?6:3,lim&&v>lim+2)}}
  const ci=camItems().find(x=>x.along>nav.along&&x.along-nav.along<(x.zone?1500:1000)&&!nav.warned[x.id]);
  if(ci){nav.warned[ci.id]=1;const dm=Math.round((ci.along-nav.along)/100)*100;say(ci.zone?'Zona de perigo. Atenção à velocidade.':`Radar a ${dm} metros.`+(ci.lim?` Limite ${Math.min(ci.lim,truckCap())}.`:''));
-  $('alerts').insertAdjacentHTML('afterbegin',`<div class="card alert no rad"><span class="ic">${esc(ci.zone?'!':ci.lim||'R')}</span><div><strong>${ci.zone?'Zona de perigo':'Radar fixo a '+esc(km(ci.along-nav.along))}</strong><em>${esc(ci.sub)}</em></div></div>`);setTimeout(()=>alerts(alerts.delay||0),30000)}
+  $('alerts').insertAdjacentHTML('afterbegin',`<div class="card alert no rad big"><span class="ic">${esc(ci.zone?'!':ci.lim||'R')}</span><div><strong>${ci.zone?'Zona de perigo':'Radar fixo a '+esc(km(ci.along-nav.along))}</strong><em>${esc(ci.sub)}</em></div></div>`);setTimeout(()=>alerts(alerts.delay||0),30000)}
  /* a rota da HERE já foge das estradas mesmo cortadas: se ainda passa por um "corte", é só uma faixa, saída ou outro sentido, por isso não se fala dele */
  const hz=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<2000&&!x.closed&&(x.crit==='critical'||x.crit==='major')&&!nav.warned[x.id]&&!incSaid.has(x.id));if(hz)incSaid.add(hz.id);
  if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');if(nav.sim)driven=0;via=null}
@@ -1761,7 +1761,7 @@ const wxKinds=c=>{const o=[],k=c.weather_code,v=c.visibility,t=c.temperature_2m,
  else if([71,73,75,77,85,86].includes(k))o.push({k:'snow',nm:'Neve',sub:k===75||k===86?'Neve forte':'Atenção ao piso',ic:'❄',lv:k===75||k===86?2:1});
  else if([65,82].includes(k)||pr>=4)o.push({k:'rain',nm:'Chuva forte',sub:pr?`${pr.toFixed(1).replace('.',',')} mm/h`:'Piso molhado',ic:'☂',lv:1});
  if(k>=95)o.push({k:'storm',nm:'Trovoada',sub:'',ic:'⚡',lv:2});
- if(g>=65)o.push({k:'wind',nm:'Vento forte',sub:`Rajadas de ${Math.round(g)} km/h`,ic:'≈',lv:g>=85?2:1});
+ if(g>=65)o.push({k:'wind',nm:'Vento forte',sub:`Rajadas ${Math.round(g)} km/h`,ic:'≈',lv:g>=85?2:1});
  if(t!=null&&t<=1&&!o.some(x=>x.k==='ice'||x.k==='snow'))o.push({k:'cold',nm:'Risco de gelo',sub:`${Math.round(t)} °C`,ic:'❄',lv:1});
  if(t!=null&&t>=35)o.push({k:'hot',nm:'Calor',sub:`${Math.round(t)} °C · beba água`,ic:'☀',lv:1});return o};
 const wxSay={fog:'Atenção: nevoeiro',ice:'Atenção: chuva gelada, piso escorregadio',snow:'Atenção: neve',rain:'Atenção: chuva forte',storm:'Atenção: trovoada',wind:'Atenção: vento forte',cold:'Atenção: risco de gelo',hot:'Atenção: calor'};
@@ -1772,7 +1772,7 @@ const wxTickW=async p=>{if(!p||!navigator.onLine||!store.get('wxWarn',true))retu
   const L=Array.isArray(r)?r:[r],out=[];L.forEach((x,i)=>{if(!x?.current)return;wxKinds(x.current).forEach(w=>{if(!out.some(o=>o.k===w.k))out.push({...w,d:P[i].d,along:(nav.along||0)+P[i].d})})});
   wxNow=out;out.forEach(w=>{const zk=w.k+':'+Math.round(w.along/50000);if(wxSaid.has(zk))return;wxSaid.set(zk,now);const where=w.d?` daqui a ${Math.round(w.d/1000)} quilómetros`:'';say(wxSay[w.k]+where+'.');if(!rt)toast(w.nm+(w.sub?' · '+w.sub:'')+(w.d?` · a ${Math.round(w.d/1000)} km`:''))});
   if(rt)alerts(alerts.delay||0)}catch{}finally{wxTickW.busy=0}};
-const wxCards=()=>wxNow.map(w=>{const d=w.d?w.along-(nav.along||0):0;return`<div class="card alert ${w.lv>1?'no':'wx'}"><span class="ic">${w.ic}</span><div><strong>${esc(w.nm)}${d>1000?` a ${esc(km(d))}`:' aqui'}</strong>${w.sub?`<em>${esc(w.sub)}</em>`:''}</div></div>`}).join('');
+const wxCards=()=>wxNow.map(w=>{const d=w.d?w.along-(nav.along||0):0;return`<div class="card alert big ${w.lv>1?'no':'wx'}"><span class="ic">${w.ic}</span><div><strong>${esc(w.nm)}</strong><em>${esc([d>1000?'a '+km(d):'aqui',w.sub].filter(Boolean).join(' · '))}</em></div></div>`}).join('');
 /* nome da região principal (estado/província/distrito) onde está agora: pergunta à HERE no máximo a cada 90 s e só se andou 2 km */
 const regCard=()=>`<div class="card alert reg" id="regNm"><div><em>Região</em><strong>${esc(regionTick.n)}</strong></div></div>`;
 const regionTick=p=>{if(!p||!navigator.onLine)return;const now=Date.now();if(now-(regionTick.t||0)<90000||(regionTick.p&&hav(regionTick.p,p)<2000))return;regionTick.t=now;regionTick.p=p;
