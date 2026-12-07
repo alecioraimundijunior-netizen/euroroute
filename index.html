@@ -751,12 +751,20 @@ const loadCams=async r=>{
  }catch{}
 };
 /* proibição de ultrapassar para pesados (OpenStreetMap: overtaking:hgv=no ou overtaking=no, também só num sentido) */
+/* horário de uma regra com condição ("no @ (Mo-Fr 06:00-19:00)"), pela hora e dia deste aparelho. Serve para todos os países:
+   aceita dias (Mo,We / Mo-Fr / Sa-Su), várias horas (06:00-09:00,16:00-19:00), várias regras (; ou , ), horas que passam a meia-noite e "off".
+   Feriados (PH/SH) não se sabem daqui: são ignorados. Se não se perceber o horário, conta como proibido (mais seguro) */
+const ohNow=c=>{const m=String(c||'').match(/no\s*@\s*\(?([^)]*)\)?/i);if(!m)return null;const t=m[1].trim();if(!t)return true;
+ const d=new Date(),wd=(d.getDay()+6)%7,mins=d.getHours()*60+d.getMinutes(),D=['mo','tu','we','th','fr','sa','su'];let any=false,res=false;
+ t.split(/;|,\s+/).map(x=>x.trim()).filter(Boolean).forEach(part=>{const dm=part.match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)(?:\s*-\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:\s*,\s*(?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)(?:\s*-\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*)(?![A-Za-z])/);
+  let dayOk=true,known=true;if(dm){const toks=dm[1].split(/\s*,\s*/).filter(x=>!/^(PH|SH)$/i.test(x));if(!toks.length)known=false;else dayOk=toks.some(tk=>{const [x,y]=tk.split(/\s*-\s*/).map(v=>D.indexOf(v.toLowerCase()));const b=y>=0?y:x;return x<=b?wd>=x&&wd<=b:wd>=x||wd<=b})}
+  if(!known)return;const hm=[...part.matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)],off=/\boff\b/i.test(part);
+  if(!hm.length&&!dm&&!off)return;any=true;const inT=!hm.length||hm.some(h=>{const s=+h[1]*60+ +h[2],e=+h[3]*60+ +h[4];return s<=e?mins>=s&&mins<e:mins>=s||mins<e});
+  if(dayOk&&inT)res=!off});
+ return any?res:true};
 const loadOvt=async(r,ask)=>{try{const iv=[];
  /* proibições com horário (muito comum na Holanda e Alemanha): "no @ (Mo-Fr 06:00-19:00)". Conta se a hora de agora estiver dentro; se não se perceber o horário, conta */
- const nowIn=c=>{const m=String(c||'').match(/no\s*@\s*\(?([^)]*)\)?/i);if(!m)return null;const t=m[1].trim();if(!t)return true;const d=new Date(),wd=(d.getDay()+6)%7,mins=d.getHours()*60+d.getMinutes(),D=['mo','tu','we','th','fr','sa','su'];
-  return t.split(/;\s*/).some(part=>{const dm=part.match(/^([A-Za-z]{2})(?:-([A-Za-z]{2}))?/),hm=[...part.matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)];
-   let dayOk=true;if(dm&&D.includes(dm[1].toLowerCase())){const a=D.indexOf(dm[1].toLowerCase()),b=dm[2]?D.indexOf(dm[2].toLowerCase()):a;dayOk=a<=b?wd>=a&&wd<=b:wd>=a||wd<=b}
-   if(!hm.length)return dayOk;return dayOk&&hm.some(h=>{const s=+h[1]*60+ +h[2],e=+h[3]*60+ +h[4];return s<=e?mins>=s&&mins<e:mins>=s||mins<e})})};
+ const nowIn=c=>ohNow(c);
  for(const c of chunks(600,100000)){if(r!==rt)return;const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
   const d=await ask(`[out:json][timeout:25];way(around:40,${pts})[~"^overtaking(:hgv)?(:forward|:backward)?(:conditional)?$"~"^no"];out geom;`);
   (d.elements||[]).forEach(w=>{const g=(w.geometry||[]).map(x=>locate({lat:x.lat,lng:x.lon}));const near=g.filter(L=>L.d<25);if(near.length<2)return;
