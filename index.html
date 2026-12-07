@@ -50,7 +50,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .man{position:absolute;left:12px;top:calc(12px + var(--sgH,0px));width:270px;background:var(--route);color:#fff;padding:10px 12px;border-radius:14px;z-index:4;display:none;box-shadow:0 12px 28px -12px #2563ffaa}
 .man .r{display:flex;gap:10px;align-items:center}
 .man .ar{flex:none;width:44px;height:44px}.man .ar svg{width:100%;height:100%}
-.man .d{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.02em}
+.man .d{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.man.hasX .d{font-size:30px}.man.hasX .r{gap:8px}.manX{margin-left:auto;flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;background:#ffd60a;color:#111;border:2px solid #fff;border-radius:8px;font:800 19px Figtree,sans-serif;padding:1px 7px 3px;white-space:nowrap;line-height:1.05}.manX small{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
 .man .t{font-size:15px;font-weight:700;margin-top:5px;line-height:1.2}
 .jv{position:absolute;right:16px;top:calc(16px + var(--sgH,0px));width:min(588px,calc(100% - 300px));z-index:5;border-radius:18px;overflow:hidden;display:none;box-shadow:0 14px 34px -14px #000a;background:#000}.jv svg{display:block;width:100%;height:auto}
 .then{position:absolute;left:12px;padding:7px 12px;font-size:14px;z-index:4;display:none;max-width:270px}
@@ -220,7 +220,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <div class="row"><button class="btn" id="go">Calcular rota de camião</button><button type="button" class="btn ghost" id="night">Noite</button><button type="button" class="btn ghost" id="setBtn">Configurações</button><button type="button" class="btn ghost" id="wpBtn">+ Ponto de passagem</button></div>
    <div class="msg" id="msg"></div>
   </form>
-  <div class="man" id="man"><div class="r"><svg class="ar" id="manA" viewBox="0 0 64 64"></svg><div class="d n" id="manD"></div></div><div class="t" id="manT"></div></div>
+  <div class="man" id="man"><div class="r"><svg class="ar" id="manA" viewBox="0 0 64 64"></svg><div class="d n" id="manD"></div><span class="manX" id="manX" hidden></span></div><div class="t" id="manT"></div></div>
   <div class="card then" id="then"></div>
   <div class="jv" id="jv" aria-live="polite"></div>
   <div class="alerts" id="alerts"></div>
@@ -1110,7 +1110,7 @@ const plan=async(from,why)=>{
  }catch(e){if(nav.on)toast(e.message);else{$('msg').textContent=e.message;toast(e.message);$('man').style.display='none'}}
  finally{nav.busy=false;$('go').disabled=false}
 };
-const showMan=(a,dist)=>{if(!a)return;$('man').style.display='block';$('manA').innerHTML=arrow(a);$('manD').textContent=a.action==='arrive'&&dist<30?'Chegou':km(dist);$('manT').textContent=short(a.instruction)};
+const showMan=(a,dist)=>{if(!a)return;$('man').style.display='block';$('manA').innerHTML=arrow(a);$('manD').textContent=a.action==='arrive'&&dist<30?'Chegou':km(dist);{const x=$('manX');x.hidden=!a.exitNo;$('man').classList.toggle('hasX',!!a.exitNo);if(a.exitNo)x.innerHTML='<small>Saída</small>'+esc(a.exitNo)}$('manT').textContent=short(a.instruction)};
 
 /* imagem da saída: desenho da autoestrada com a placa e as vias, feito a partir dos dados da placa da HERE */
 const JVA=['exit','keep','ramp','enterHighway'];
