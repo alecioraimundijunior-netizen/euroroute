@@ -1233,7 +1233,7 @@ const onPos=p=>{
  if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');plan(p,'desvio')}}else nav.off=0;
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
- nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed);
+ nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed,(()=>{const b=rt.acts[k-1];return b&&b.action!=='depart'?nav.along-b.off:1e9})());
  ovtShow();restrShow();repNear();roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}
  if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}try{wxTick()}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
@@ -1281,7 +1281,9 @@ const onPos=p=>{
 const cam={cur:null,from:null,tgt:null,t0:0,dur:1000,raf:0,lastFix:0,z:17,lt:0};
 /* zoom automático: longe da próxima manobra e a andar depressa o mapa afasta-se; perto da manobra volta a aproximar */
 let azOn=store.get('autoZoom',true);
-const autoZoom=(dist,spd)=>{if(!azOn)return 17;const kmh=(spd||0)*3.6;
+/* perto da manobra (últimos 600 m e até 80 m depois dela) o mapa aproxima bem para se ver a manobra */
+const manZ=(dist,past)=>past<80?18.2:dist<250?18.4:dist<450?18:dist<650?17.5:0;
+const autoZoom=(dist,spd,past=1e9)=>{const mz=manZ(dist,past);if(mz)return mz;if(!azOn)return 17;const kmh=(spd||0)*3.6;
  const zd=dist<400?17:dist<1000?16.5:dist<2500?15.8:dist<6000?15:dist<15000?14.3:13.6;
  const zs=kmh<25?17:kmh<50?16.3:kmh<75?15.6:15;return Math.min(17,Math.max(13.6,dist<1000?zd:Math.min(zd,zs+0.6)))};
 const lerpH=(a,b,k)=>{const d=((b-a+540)%360)-180;return(a+d*k+360)%360};
