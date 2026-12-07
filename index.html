@@ -146,7 +146,7 @@ body.sideMin #tachoBox,body.sideMin #stops{display:none!important}
 #pinDlg .cancelR{background:#ffe1e1;color:#b42318;border-color:#f5b5b5}body.night #pinDlg .cancelR{background:#5a1f1f;color:#ffd5d5;border-color:#7a2a2a}
 .rb.wrongEx{background:#fff;color:#b42318;border:2px solid #e5322d;font-size:13px;white-space:nowrap}
 .clList{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto}.clList button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:14px;padding:10px 12px;font:700 16px Figtree,sans-serif;cursor:pointer}.clList i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800;border:2px solid #fff;box-shadow:0 0 0 1px #0002}.clList small{display:block;font-weight:600;color:var(--mute);font-size:13px}
-.alert.tr.ok .ic{background:#16a34a!important;color:#fff!important}.alert.reg{justify-content:center;min-height:49px;box-sizing:border-box;text-align:center}.alert.reg strong{font-size:24px;line-height:1.1}.alert.reg em{font-size:12px;opacity:.7;font-style:normal;display:block}.alert.tr.ok{justify-content:center;min-height:49px;box-sizing:border-box}.alert.tr.ok strong{font-size:24px;line-height:1.1;white-space:nowrap}
+.alert.tr.ok .ic{background:#16a34a!important;color:#fff!important}.alert.wx .ic{background:#dbeafe!important;color:#1d4ed8!important;font-size:18px}.alert.reg{justify-content:center;min-height:49px;box-sizing:border-box;text-align:center}.alert.reg strong{font-size:24px;line-height:1.1}.alert.reg em{font-size:12px;opacity:.7;font-style:normal;display:block}.alert.tr.ok{justify-content:center;min-height:49px;box-sizing:border-box}.alert.tr.ok strong{font-size:24px;line-height:1.1;white-space:nowrap}
 #start{height:56px;border-radius:28px;font-size:17px;padding:0 24px}
 .clrL{position:absolute;left:0;bottom:calc(100% + 12px);height:58px;border-radius:29px;font-size:17px;padding:0 22px;white-space:nowrap;z-index:4}
 body.small .toast{top:auto;bottom:84px}
@@ -299,6 +299,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p class="hint" style="margin:0 0 6px">Mapa do tablet (sem rede):</p>
  <div class="chips" id="omSty" style="padding:0 0 8px"><button type="button" data-f="light">Claro</button><button type="button" data-f="white">Branco</button><button type="button" data-f="grayscale">Cinzento</button></div>
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
+ <label class="chk"><input type="checkbox" id="sWx"><span><b>Avisos do tempo</b><br>Avisa de nevoeiro, chuva forte, neve, gelo, trovoada, vento forte e calor, onde está e à frente na rota (até 120 km). Dados Open-Meteo.</span></label>
  <label class="chk"><input type="checkbox" id="sFocus"><span><b>Modo foco a conduzir</b><br>Com o camião a andar, o mapa à volta fica esbatido e só a rota e os nomes das estradas da rota ficam nítidos. Tocar no mapa volta ao normal.</span></label>
  <label class="chk"><input type="checkbox" id="sAmb"><span><b>Postos e parques grandes no mapa</b><br>Mesmo sem rota: parques de camiões, áreas de serviço e postos de pesados. Os pequenos não aparecem.</span></label>
  <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
@@ -1042,7 +1043,7 @@ $('aiDel').onclick=()=>{aiKey='';store.set('aiKey','');aiHist=[];aiShow();toast(
 $('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.set('aiModel',m);aiHist=[];aiShow()};
 $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
 $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.set('lite',liteOn);toast('A aplicar…');setTimeout(()=>location.reload(),600)};
-$('sFocus').checked=store.get('focus',true);$('sFocus').onchange=e=>{store.set('focus',e.target.checked);if(!e.target.checked)setFocus(false)};$('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
+$('sWx').checked=store.get('wxWarn',true);$('sWx').onchange=e=>{store.set('wxWarn',e.target.checked);if(!e.target.checked){wxNow=[];if(rt)alerts(alerts.delay||0)}else wxTickW.t=0};$('sFocus').checked=store.get('focus',true);$('sFocus').onchange=e=>{store.set('focus',e.target.checked);if(!e.target.checked)setFocus(false)};$('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
 $('sLimChg').checked=limChime;$('sLimChg').onchange=e=>{limChime=e.target.checked;store.set('limChime',limChime);if(limChime)chime(1)};$('sOver').checked=overWarn;$('sOver').onchange=e=>{overWarn=e.target.checked;store.set('overWarn',overWarn)};
 $('sBeep').checked=beepOn;$('sBeep').onchange=e=>{beepOn=e.target.checked;store.set('camBeep',beepOn);if(beepOn)beep(3)};
 $('s3d').onchange=e=>{b3d=e.target.checked;store.set('b3d',b3d);apply3d();toast(b3d?'Edifícios em 3D ligados':'Edifícios em 3D desligados')};
@@ -1097,7 +1098,7 @@ const alerts=(delay)=>{
  const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000&&!x.closed);
  if(nx)al=`<div class="card alert no"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+al;
  rt.notices.slice(0,1).forEach(n=>al+=`<div class="card alert no"><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(n.title||n.code)}</em></div></div>`);
- if(regionTick.n)al+=regCard();
+ try{al=wxCards()+al}catch{}if(regionTick.n)al+=regCard();
  $('alerts').innerHTML=al;alerts.delay=delay;
 };
 const spanAt=i=>{if(!rt)return null;let s=null;for(const x of rt.spans){if(x.idx>i)break;s=x}return s};
@@ -1234,7 +1235,7 @@ const onPos=p=>{
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed,(()=>{const b=rt.acts[k-1];return b&&b.action!=='depart'?nav.along-b.off:1e9})());
- ovtShow();restrShow();repNear();roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}
+ ovtShow();restrShow();repNear();roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}try{wxTickW(p)}catch{}
  if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}try{wxTick()}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
   if(nx&&gap<1500){$('then').style.display='block';$('then').classList.toggle('soon',!!close);$('then').innerHTML=`<span>${close?'Logo a seguir':'Depois'}</span> <b>${esc(km(gap))}</b> ${esc(short(nx.instruction))}`}else $('then').style.display='none';
@@ -1735,7 +1736,7 @@ const locate2=async(quiet)=>{
  idleWatch();
  }catch(e){if(quiet!==true)toast(e.message)}finally{setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
 /* sem navegação, o ponto azul continua a seguir o GPS (e a posição fica pronta para a próxima rota) */
-const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}if(locMk)locMk.setGeometry(g)},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
+const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}if(locMk)locMk.setGeometry(g);try{wxTickW(g)}catch{}},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
 $('locBtn').onclick=()=>locate2();
 /* a navegar e em movimento: mexeu no mapa e largou → ao fim de 10 s sem tocar volta a centrar no camião. Parado, só com o botão da seta */
 {let last=0,dn=0;const touch=()=>{last=Date.now()};
@@ -1743,6 +1744,26 @@ $('locBtn').onclick=()=>locate2();
  const up=()=>{if(!dn)return;dn=Math.max(0,dn-1);touch()};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
  setInterval(()=>{if(!nav.on||follow||dn||!last||Date.now()-last<10000||document.querySelector('dialog[open]'))return;if((nav.pos?.speed||0)<2)return;last=0;locate2()},1000)}
 /* se os botões de baixo não cabem numa linha, o "Ei GPS" fica só com o microfone */
+/* avisos do tempo (Open-Meteo): aqui e à frente na rota (25, 60 e 120 km). Pergunta no máximo a cada 10 min ou ao andar 15 km.
+   Nevoeiro, chuva forte, chuva gelada, neve, trovoada, vento forte, risco de gelo e calor. Cada aviso é dito uma vez por zona. */
+const wxKinds=c=>{const o=[],k=c.weather_code,v=c.visibility,t=c.temperature_2m,g=c.wind_gusts_10m,pr=c.precipitation;
+ if(k===45||k===48||(v!=null&&v<1000))o.push({k:'fog',nm:'Nevoeiro',sub:v!=null&&v<1000?`Visibilidade ${v<100?'menos de 100':Math.round(v/50)*50} m`:'Pouca visibilidade',ic:'≋',lv:v!=null&&v<200?2:1});
+ if([56,57,66,67].includes(k))o.push({k:'ice',nm:'Chuva gelada',sub:'Piso escorregadio',ic:'❄',lv:2});
+ else if([71,73,75,77,85,86].includes(k))o.push({k:'snow',nm:'Neve',sub:k===75||k===86?'Neve forte':'Atenção ao piso',ic:'❄',lv:k===75||k===86?2:1});
+ else if([65,82].includes(k)||pr>=4)o.push({k:'rain',nm:'Chuva forte',sub:pr?`${pr.toFixed(1).replace('.',',')} mm/h`:'Piso molhado',ic:'☂',lv:1});
+ if(k>=95)o.push({k:'storm',nm:'Trovoada',sub:'',ic:'⚡',lv:2});
+ if(g>=65)o.push({k:'wind',nm:'Vento forte',sub:`Rajadas de ${Math.round(g)} km/h`,ic:'≈',lv:g>=85?2:1});
+ if(t!=null&&t<=1&&!o.some(x=>x.k==='ice'||x.k==='snow'))o.push({k:'cold',nm:'Risco de gelo',sub:`${Math.round(t)} °C`,ic:'❄',lv:1});
+ if(t!=null&&t>=35)o.push({k:'hot',nm:'Calor',sub:`${Math.round(t)} °C · beba água`,ic:'☀',lv:1});return o};
+const wxSay={fog:'Atenção: nevoeiro',ice:'Atenção: chuva gelada, piso escorregadio',snow:'Atenção: neve',rain:'Atenção: chuva forte',storm:'Atenção: trovoada',wind:'Atenção: vento forte',cold:'Atenção: risco de gelo',hot:'Atenção: calor'};
+let wxNow=[];const wxSaid=new Map();
+const wxTickW=async p=>{if(!p||!navigator.onLine||!store.get('wxWarn',true))return;const now=Date.now();if(wxTickW.busy||(now-(wxTickW.t||0)<600000&&wxTickW.p&&hav(wxTickW.p,p)<15000))return;wxTickW.busy=1;wxTickW.t=now;wxTickW.p=p;
+ try{const P=[{p,d:0}];if(rt&&nav.on)[25000,60000,120000].forEach(d=>{const al=nav.along+d;if(al<rt.dist-2000){const i=Math.max(0,rt.cum.findIndex(c=>c>=al));P.push({p:rt.pts[i]||rt.pts[rt.pts.length-1],d})}});
+  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${P.map(x=>x.p.lat.toFixed(3)).join(',')}&longitude=${P.map(x=>x.p.lng.toFixed(3)).join(',')}&current=temperature_2m,weather_code,wind_gusts_10m,precipitation,visibility&timezone=auto`).then(r=>r.json());
+  const L=Array.isArray(r)?r:[r],out=[];L.forEach((x,i)=>{if(!x?.current)return;wxKinds(x.current).forEach(w=>{if(!out.some(o=>o.k===w.k))out.push({...w,d:P[i].d,along:(nav.along||0)+P[i].d})})});
+  wxNow=out;out.forEach(w=>{const zk=w.k+':'+Math.round(w.along/50000);if(wxSaid.has(zk))return;wxSaid.set(zk,now);const where=w.d?` daqui a ${Math.round(w.d/1000)} quilómetros`:'';say(wxSay[w.k]+where+'.');if(!rt)toast(w.nm+(w.sub?' · '+w.sub:'')+(w.d?` · a ${Math.round(w.d/1000)} km`:''))});
+  if(rt)alerts(alerts.delay||0)}catch{}finally{wxTickW.busy=0}};
+const wxCards=()=>wxNow.map(w=>{const d=w.d?w.along-(nav.along||0):0;return`<div class="card alert ${w.lv>1?'no':'wx'}"><span class="ic">${w.ic}</span><div><strong>${esc(w.nm)}${d>1000?` a ${esc(km(d))}`:' aqui'}</strong>${w.sub?`<em>${esc(w.sub)}</em>`:''}</div></div>`}).join('');
 /* nome da região principal (estado/província/distrito) onde está agora: pergunta à HERE no máximo a cada 90 s e só se andou 2 km */
 const regCard=()=>`<div class="card alert reg" id="regNm"><div><em>Região</em><strong>${esc(regionTick.n)}</strong></div></div>`;
 const regionTick=p=>{if(!p||!navigator.onLine)return;const now=Date.now();if(now-(regionTick.t||0)<90000||(regionTick.p&&hav(regionTick.p,p)<2000))return;regionTick.t=now;regionTick.p=p;
