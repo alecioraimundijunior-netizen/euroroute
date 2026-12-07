@@ -576,7 +576,7 @@ const start=()=>{
  layers=platform.createDefaultLayers({lg:'por'});
  const dayL=layers.vector.normal.traffic||layers.vector.normal.map;
  const g0=(()=>{try{return JSON.parse(localStorage.getItem('er.lastGps')||'null')}catch{return null}})();
- map=new H.Map($('map'),dayL,{center:g0?{lat:g0.lat,lng:g0.lng}:{lat:39.6,lng:-8.4},zoom:g0?14:7,pixelRatio:liteOn?1:Math.min(window.devicePixelRatio||1,1.5),padding:{top:60,left:440,bottom:160,right:60}});
+ map=new H.Map($('map'),dayL,{center:g0?{lat:g0.lat,lng:g0.lng}:{lat:39.6,lng:-8.4},zoom:g0?14:7,pixelRatio:Math.min(window.devicePixelRatio||1,liteOn?1.5:2),padding:{top:60,left:440,bottom:160,right:60}});
  new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
  const ui=H.ui.UI.createDefault(map,layers,'pt-PT');
  /* menu "Vista": o mapa base já traz o trânsito por baixo dos nomes, por isso as opções são mapas base próprios */
@@ -1680,14 +1680,14 @@ const startNav=async sim=>{
 /* modo foco: a andar e com o mapa centrado, o mapa à volta fica esbatido; a rota, o camião, os nomes das estradas da rota e as caixas ficam nítidos.
    Tocar, arrastar ou fazer zoom tira o foco; volta quando o mapa voltar a centrar no camião */
 let focusOn=false,focusHold=0,veil=null,rlGrp=null,rlKey='';
-const roadTag=t=>{const w=Math.min(260,16+t.length*9.2);return new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="30"><rect x="1" y="1" width="${w-2}" height="28" rx="8" fill="#11151c" stroke="#fff" stroke-width="2"/><text x="${w/2}" y="20" text-anchor="middle" font-family="Arial" font-weight="700" font-size="15" fill="#fff">${esc(t)}</text></svg>`,{anchor:{x:w/2,y:15}})};
+const roadTag=t=>{const w=Math.min(380,24+t.length*13.5);return new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="42"><rect x="1.5" y="1.5" width="${w-3}" height="39" rx="10" fill="#0b0e13" stroke="#fff" stroke-width="3"/><text x="${w/2}" y="29" text-anchor="middle" font-family="Arial" font-weight="800" font-size="23" fill="#fff">${esc(t)}</text></svg>`,{anchor:{x:w/2,y:21}})};
 const focusLabels=k=>{if(!map||!rt)return;const at=al=>{const i=Math.max(0,rt.cum.findIndex(c=>c>=al));return rt.pts[i]||rt.pts[rt.pts.length-1]};const seen=new Set(),L=[];
  for(let j=Math.max(0,k-1);j<rt.acts.length&&L.length<5;j++){const a=rt.acts[j],t=(a.road||'').slice(0,28);if(!t||seen.has(t))continue;const s0=Math.max(a.off,nav.along+150);if(s0-nav.along>40000)break;const len=(rt.acts[j+1]?.off??rt.dist)-s0;if(len<120)continue;seen.add(t);L.push({t,p:at(s0+Math.min(len/2,1500))})}
  const key=L.map(x=>x.t).join('|');if(key===rlKey&&rlGrp)return;rlKey=key;if(rlGrp){map.removeObject(rlGrp);rlGrp=null}rlGrp=new H.map.Group({zIndex:15});L.forEach(x=>rlGrp.addObject(new H.map.Marker(x.p,{icon:roadTag(x.t)})));map.addObject(rlGrp)};
 const setFocus=v=>{if(v===focusOn)return;focusOn=v;
- if(map){if(v){veil=new H.map.Rect(new H.geo.Rect(85,-180,-85,180),{style:{fillColor:night?'rgba(12,16,22,.55)':'rgba(246,248,251,.62)',strokeColor:'rgba(0,0,0,0)',lineWidth:0},zIndex:-100});map.addObject(veil);ambGrp?.setVisibility(false)}
+ if(map){if(v){veil=new H.map.Rect(new H.geo.Rect(85,-180,-85,180),{style:{fillColor:night?'rgba(12,16,22,.22)':'rgba(246,248,251,.25)',strokeColor:'rgba(0,0,0,0)',lineWidth:0},zIndex:-100});map.addObject(veil);ambGrp?.setVisibility(false)}
   else{if(veil){map.removeObject(veil);veil=null}if(rlGrp){map.removeObject(rlGrp);rlGrp=null;rlKey=''}if(ambGrp)ambGrp.setVisibility(ambOn&&map.getZoom()>=(liteOn?10:9))}}
- try{if(omap&&omap.getLayer('er-veil'))omap.setPaintProperty('er-veil','fill-opacity',v?.55:0)}catch{}};
+ try{if(omap&&omap.getLayer('er-veil'))omap.setPaintProperty('er-veil','fill-opacity',v?.22:0)}catch{}};
 const focusTick=(p,k)=>{const want=store.get('focus',true)&&nav.on&&follow&&(p?.speed||0)>2&&Date.now()>focusHold;setFocus(want);if(focusOn)focusLabels(k)};
 ['map','omap'].forEach(id=>{const el=$(id);if(!el)return;const off=()=>{focusHold=Date.now()+4000;setFocus(false)};el.addEventListener('pointerdown',off,true);el.addEventListener('wheel',off,{passive:true})});
 /* TESTE (protótipo): "Saída errada" guarda neste aparelho a posição, a manobra, as faixas, as placas e o desenho mostrados, para revermos depois. REMOVER NA VERSÃO FINAL */
