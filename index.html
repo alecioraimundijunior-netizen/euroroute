@@ -1327,13 +1327,23 @@ const lyOpen=()=>{$('setDlg').open&&$('setDlg').close();$('menuDlg').open&&$('me
  if(!$('man').textContent.trim()&&getComputedStyle($('man')).display==='none'){$('manA').innerHTML='<path d="M32 56V20M18 32l14-14 14 14" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';$('manD').textContent='12 km';$('manT').textContent='Exemplo: siga pela A1';$('man').dataset.demo=1}
  if(getComputedStyle($('man')).display==='none')$('man').classList.add('lyDemo');if(getComputedStyle($('jv')).display==='none'){$('jv').classList.add('lyDemo');if(!$('jv').innerHTML)$('jv').innerHTML='<div style="height:150px;display:grid;place-items:center;color:#fff;font-weight:700">Imagem das saídas</div>',$('jv').dataset.demo=1}
  if(!document.querySelector('.lyBox'))LY.forEach(g=>{if(g.fixed)return;const b=document.createElement('div');b.className='lyBox';b.id='ly_'+g.k;b.innerHTML=`<div class="lyT"><span>${esc(g.nm)}</span><button type="button" data-z="-1" aria-label="Mais pequeno">−</button><button type="button" data-z="1" aria-label="Maior">+</button></div>`;w.appendChild(b);
-  b.querySelectorAll('[data-z]').forEach(z=>z.onpointerdown=e=>e.stopPropagation());b.querySelectorAll('[data-z]').forEach(z=>z.onclick=e=>{e.stopPropagation();const c=lay[g.k]=lay[g.k]||{};c.s=Math.round(Math.min(1.6,Math.max(.5,(c.s||1)+(+z.dataset.z)*.1))*10)/10;lySave()});
-  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);const c=lay[g.k]=lay[g.k]||{},sx=e.clientX,sy=e.clientY,dx=c.dx||0,dy=c.dy||0;
+  b.querySelectorAll('[data-z]').forEach(z=>z.onpointerdown=e=>e.stopPropagation());b.querySelectorAll('[data-z]').forEach(z=>z.onclick=e=>{e.stopPropagation();const c=lay[g.k]=lay[g.k]||{},prev={dx:c.dx||0,dy:c.dy||0,s:c.s||1};c.s=Math.round(Math.min(1.6,Math.max(.5,(c.s||1)+(+z.dataset.z)*.1))*10)/10;lyApply();lyClamp(g,prev);lySave()});
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);const c=lay[g.k]=lay[g.k]||{},sx=e.clientX,sy=e.clientY,dx=c.dx||0,dy=c.dy||0,prev={dx,dy,s:c.s};
    b.onpointermove=m=>{c.dx=Math.round(dx+m.clientX-sx);c.dy=Math.round(dy+m.clientY-sy);lyApply()};
-   b.onpointerup=b.onpointercancel=()=>{b.onpointermove=b.onpointerup=null;lyClamp(g);lySave()}}});
+   b.onpointerup=b.onpointercancel=()=>{b.onpointermove=b.onpointerup=null;lyClamp(g,prev);lySave()}}});
  w.classList.add('lyEdit');ovtShow();lyChips();lyApply()};
-const lyClamp=g=>{const wr=document.querySelector('.mapw').getBoundingClientRect(),c=lay[g.k];if(!c)return;lyEls(g).slice(0,1).forEach(el=>{const r=el.getBoundingClientRect();
- if(r.right<wr.left+40)c.dx+=wr.left+40-r.right;if(r.left>wr.right-40)c.dx-=r.left-(wr.right-40);if(r.bottom<wr.top+40)c.dy+=wr.top+40-r.bottom;if(r.top>wr.bottom-40)c.dy-=r.top-(wr.bottom-40)})};
+/* ajuste do ecrã: nada sai do ecrã e nada fica por cima de outra coisa. Se não houver sítio livre, volta para onde estava */
+const lyRect=g=>{const rs=lyEls(g).filter(e=>!e.classList.contains('lhide')).map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);if(!rs.length)return null;
+ return{l:Math.min(...rs.map(r=>r.left)),t:Math.min(...rs.map(r=>r.top)),r:Math.max(...rs.map(r=>r.right)),b:Math.max(...rs.map(r=>r.bottom))}};
+const lyHit=(a,b,m=4)=>a.l<b.r+m&&a.r>b.l-m&&a.t<b.b+m&&a.b>b.t-m;
+const lyClamp=(g,prev)=>{const wr=document.querySelector('.mapw').getBoundingClientRect(),c=lay[g.k];if(!c)return;const M=4;
+ for(let it=0;it<12;it++){const r=lyRect(g);if(!r)return;let mx=0,my=0;
+  if(r.l<wr.left+M)mx=wr.left+M-r.l;else if(r.r>wr.right-M)mx=wr.right-M-r.r;if(r.t<wr.top+M)my=wr.top+M-r.t;else if(r.b>wr.bottom-M)my=wr.bottom-M-r.b;
+  if(!mx&&!my){const o=LY.find(h=>h!==g&&!h.fixed&&!lay[h.k]?.hide&&(()=>{const q=lyRect(h);return q&&lyHit(r,q)})());if(!o)return true;const q=lyRect(o);
+   const opts=[[q.l-M-r.r,0],[q.r+M-r.l,0],[0,q.t-M-r.b],[0,q.b+M-r.t]].filter(([x,y])=>r.l+x>=wr.left+M&&r.r+x<=wr.right-M&&r.t+y>=wr.top+M&&r.b+y<=wr.bottom-M).sort((a,b)=>Math.abs(a[0])+Math.abs(a[1])-Math.abs(b[0])-Math.abs(b[1]));
+   if(!opts.length)break;[mx,my]=opts[0]}
+  c.dx=Math.round((c.dx||0)+mx);c.dy=Math.round((c.dy||0)+my);lyApply()}
+ if(prev){Object.assign(c,prev);lyApply();toast('Aí não cabe: ficaria por cima de outra coisa ou fora do ecrã')}return false};
 const lyClose=()=>{document.querySelector('.mapw').classList.remove('lyEdit');['man','jv'].forEach(i=>{$(i).classList.remove('lyDemo');if($(i).dataset.demo){delete $(i).dataset.demo;if(i==='jv')$(i).innerHTML='';else{$('manD').textContent='';$('manT').textContent=''}}});store.set('layout',lay);toast('Ecrã guardado')};
 const lyReset=()=>{lay={};lySave();lyChips();toast('Ecrã original reposto')};
 $('lyGrip').onpointerdown=e=>{const g=$('lyGrip'),b=$('lyBar');g.setPointerCapture(e.pointerId);const sx=e.clientX-(b._x||0),sy=e.clientY-(b._y||0);
@@ -1730,7 +1740,9 @@ $('sideTog').onclick=()=>sideSet(!sideMin);
 const uiFit=()=>{const w=innerWidth,h=innerHeight,k=Math.max(.62,Math.min(1,w/1100,h/740));document.documentElement.style.setProperty('--uiz',k.toFixed(3));
  const sm=w<700||h<560;document.body.classList.toggle('small',sm);
  if(sm!==uiFit.sm){const first=uiFit.sm===undefined;uiFit.sm=sm;if(sm){uiFit.prev=sideMin;sideSet(true,1)}else if(!first)sideSet(uiFit.prev??sideMin,1)}
- try{map?.getViewPort().resize()}catch{}try{omap?.resize()}catch{}};
+ try{map?.getViewPort().resize()}catch{}try{omap?.resize()}catch{}
+ /* ecrã mudou de tamanho: o que foi mudado de sítio volta para dentro do ecrã */
+ clearTimeout(uiFit.k);uiFit.k=setTimeout(()=>{try{let ch=0;LY.forEach(g=>{const c=lay[g.k];if(!g.fixed&&c&&(c.dx||c.dy||(c.s&&c.s!==1))){const b=JSON.stringify(c);lyClamp(g);if(JSON.stringify(c)!==b)ch=1}});if(ch)store.set('layout',lay)}catch{}},400)};
  sideSet(sideMin);uiFit();
 /* partilhado de outra app (botão Partilhar do Android → EuroRoute) */
 {const sp=new URLSearchParams(location.search);if(sp.has('text')||sp.has('url')||sp.has('title')){const raw=[sp.get('title'),sp.get('text'),sp.get('url')].filter(Boolean).join('\n');history.replaceState(null,'',location.pathname);
