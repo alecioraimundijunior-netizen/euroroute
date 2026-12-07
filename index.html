@@ -713,6 +713,10 @@ const loadInc=async r=>{
 };
 const remTime=along=>{if(!rt)return 0;let t=via&&rt.viaAlong>along?2700:0;rt.acts.forEach(a=>{const end=a.off+(a.length||0);if(end<=along)return;t+=a.off>=along?a.duration:a.duration*(end-along)/Math.max(1,a.length)});return t};
 
+/* parque pago (OpenStreetMap fee=yes): P verde com cadeado fechado */
+const PAID='#16a34a',paidDot=(s=34)=>new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(s*1.35)}" height="${s}" viewBox="0 0 46 34"><circle cx="17" cy="17" r="15" fill="#fff"/><circle cx="17" cy="17" r="12" fill="${PAID}"/><text x="17" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="13" fill="#fff">P</text><rect x="28" y="15" width="16" height="14" rx="3" fill="#fff"/><rect x="30" y="17" width="12" height="10" rx="2" fill="#111"/><path d="M32.5 17v-3.5a3.5 3.5 0 0 1 7 0V17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32.5 17v-3.5a3.5 3.5 0 0 1 7 0V17" fill="none" stroke="#111" stroke-width="2"/><circle cx="36" cy="22" r="1.4" fill="#fff"/></svg>`,{anchor:{x:s/2,y:s/2}});
+const isPaid=o=>o&&o.park&&o.fee===1;
+const feeOf=t=>t.fee==='yes'||/^(yes|[0-9])/.test(t['fee:conditional']||'')?1:t.fee==='no'?0:undefined;
 const dot=(txt,bg,s=34)=>new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#fff"/><circle cx="17" cy="17" r="12" fill="${bg}"/><text x="17" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="13" fill="#fff">${txt}</text></svg>`,{anchor:{x:s/2,y:s/2}});
 const drawRoute=()=>{
  if(routeGrp)map.removeObject(routeGrp);
@@ -796,8 +800,8 @@ const loadLay=async(r,ask)=>{try{if(!r.fuel)return;const add=[];
  for(const c of chunks(500,100000)){if(r!==rt)return;const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
   const d=await ask(`[out:json][timeout:25];(nwr(around:200,${pts})["highway"="rest_area"];nwr(around:200,${pts})["amenity"="parking"]["hgv"~"^(designated|yes)$"];nwr(around:200,${pts})["amenity"="parking"]["parking"~"^(layby|lay_by)$"]["hgv"!="no"];);out center tags;`);
   (d.elements||[]).forEach(e=>{const t=e.tags||{},pos=e.type==='node'?{lat:e.lat,lng:e.lon}:e.center?{lat:e.center.lat,lng:e.center.lon}:null;if(!pos||t.access==='private'||t.access==='no')return;
-   const L=locate(pos);if(L.d>300)return;if([...r.fuel.filter(o=>o.park),...add].some(o=>Math.abs(o.along-L.along)<400&&Math.abs((o.away||0)-L.d)<300))return;
-   add.push({along:L.along,away:L.d,nm:t.name||'Área de repouso',id:'osm'+e.id,city:'',pos,parkPos:pos,park:true,lay:true,good:1,c:'d-park',i:'P',sub:'Área de repouso · só parque'+(t.toilets==='yes'?' · WC':''),ch:'',wc:t.toilets==='yes'})})}
+   const L=locate(pos);if(L.d>300)return;const fe=feeOf(t),dup=[...r.fuel.filter(o=>o.park),...add].find(o=>Math.abs(o.along-L.along)<400&&Math.abs((o.away||0)-L.d)<300);if(dup){if(dup.fee===undefined&&fe!==undefined)dup.fee=fe;return}
+   add.push({along:L.along,away:L.d,nm:t.name||'Área de repouso',id:'osm'+e.id,city:'',pos,parkPos:pos,park:true,lay:true,good:1,c:'d-park',i:'P',sub:'Área de repouso · só parque'+(t.toilets==='yes'?' · WC':''),ch:'',wc:t.toilets==='yes',fee:fe})})}
  if(r!==rt||!add.length)return;r.fuel=[...r.fuel,...add].sort((a,b)=>a.along-b.along);drawPois();panel(nav.along,true)}catch{}};
 /* sinais de altura e peso máximos na rota (OpenStreetMap: maxheight, maxweight) */
 const numOf=v=>{v=String(v||'').replace(',','.');if(/default|none|unsigned|below/i.test(v))return null;if(/'/.test(v)){const m=v.match(/(\d+)'\s*(\d+)?/);return m?+((+m[1]*0.3048+(+m[2]||0)*0.0254).toFixed(1)):null}const n=parseFloat(v);return isNaN(n)?null:n};
@@ -865,7 +869,7 @@ const loadLayAmb=async()=>{if(!map||!ambOn||layBusy||!navigator.onLine||map.getZ
  try{for(const[la,ln,k]of todo){const bb=`${(la*C).toFixed(4)},${(ln*C).toFixed(4)},${((la+1)*C).toFixed(4)},${((ln+1)*C).toFixed(4)}`;
   const d=await ovp(`[out:json][timeout:25];(nwr["highway"="rest_area"](${bb});nwr["amenity"="parking"]["hgv"~"^(designated|yes)$"](${bb});nwr["amenity"="parking"]["parking"~"^(layby|lay_by)$"]["hgv"!="no"](${bb}););out center tags;`);
   if(!d)continue;const items=[];(d.elements||[]).forEach(e=>{const t=e.tags||{},pos=e.type==='node'?{lat:e.lat,lng:e.lon}:e.center?{lat:e.center.lat,lng:e.center.lon}:null;if(!pos||t.access==='private'||t.access==='no')return;
-   items.push({id:'osm'+e.id,nm:t.name||(t.parking&&/lay/.test(t.parking)?'Lay-by':'Área de repouso'),pos,parkPos:pos,city:'',park:true,lay:true,amb:1,ch:'',wc:t.toilets==='yes'})});layCells.set(k,{t:Date.now(),items})}}finally{layBusy=false}
+   items.push({id:'osm'+e.id,nm:t.name||(t.parking&&/lay/.test(t.parking)?'Lay-by':'Área de repouso'),pos,parkPos:pos,city:'',park:true,lay:true,amb:1,ch:'',wc:t.toilets==='yes',fee:feeOf(t)})});layCells.set(k,{t:Date.now(),items})}}finally{layBusy=false}
  drawAmb()};
 /* com rota traçada só aparecem os pontos perto da rota (~5 km); sem rota aparecem todos */
 /* um só símbolo por posto/parque: pontos do mesmo tipo a menos de ~200 m juntam-se (posto de carros e de camiões, dados repetidos) */
@@ -874,13 +878,13 @@ const dedupe=(list,prev=[])=>{const out=[];list.forEach(x=>{if(!x.pos)return;if(
 const nearRt=p=>{if(!rt||!rt.pts?.length||!p)return true;if(!rt._cells){const C=.045,S=new Set();rt.pts.forEach(q=>{const a=Math.floor(q.lat/C),b=Math.floor(q.lng/(C*1.5));for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)S.add((a+i)+':'+(b+j))});rt._cells=S}
  return rt._cells.has(Math.floor(p.lat/.045)+':'+Math.floor(p.lng/(.045*1.5)))};
 const drawAmb=()=>{if(!map)return;if(ambGrp){map.removeObject(ambGrp);ambGrp=null}amb=[];if(!ambOn)return omPois();const seen=new Set((rt?.fuel||[]).map(x=>x.id));
- ambCells.forEach(c=>c.items.forEach(x=>{if(!seen.has(x.id)&&nearRt(x.pos)){seen.add(x.id);amb.push(x)}}));amb=dedupe(amb,(rt?.fuel||[]).filter(x=>x.good));const near=(x,m)=>amb.some(o=>!o.lay&&o.park&&Math.abs(o.pos.lat-x.pos.lat)<m&&Math.abs(o.pos.lng-x.pos.lng)<m*1.6);layCells.forEach(c=>c.items.forEach(x=>{if(!seen.has(x.id)&&nearRt(x.pos)&&!near(x,.0015)){seen.add(x.id);amb.push(x)}}));if(amb.length>600)amb=amb.slice(-600);
- ambGrp=new H.map.Group();const aic={P:dot('P','#ff6a1a',30),F:dot('⛽','#2f8f5b',30),L:dot('P','#7c3aed',24)};amb.forEach(x=>{const m=new H.map.Marker(x.pos,{icon:aic[x.lay?'L':x.park?'P':'F']});m.setData({t:'place',o:x});ambGrp.addObject(m)});
+ ambCells.forEach(c=>c.items.forEach(x=>{if(!seen.has(x.id)&&nearRt(x.pos)){seen.add(x.id);amb.push(x)}}));amb=dedupe(amb,(rt?.fuel||[]).filter(x=>x.good));const near=(x,m)=>amb.some(o=>!o.lay&&o.park&&Math.abs(o.pos.lat-x.pos.lat)<m&&Math.abs(o.pos.lng-x.pos.lng)<m*1.6);layCells.forEach(c=>c.items.forEach(x=>{if(x.fee!==undefined)amb.forEach(o=>{if(!o.lay&&o.park&&o.fee===undefined&&closeTo(o.pos,x.pos,400))o.fee=x.fee});if(!seen.has(x.id)&&nearRt(x.pos)&&!near(x,.0015)){seen.add(x.id);amb.push(x)}}));if(amb.length>600)amb=amb.slice(-600);
+ ambGrp=new H.map.Group();const aic={P:dot('P','#ff6a1a',30),F:dot('⛽','#2f8f5b',30),L:dot('P','#7c3aed',24),$:paidDot(30)};amb.forEach(x=>{const m=new H.map.Marker(x.pos,{icon:aic[isPaid(x)?'$':x.lay?'L':x.park?'P':'F']});m.setData({t:'place',o:x});ambGrp.addObject(m)});
  ambGrp.addEventListener('tap',e=>{const d=e.target.getData?.();if(d)openPoi(d)});ambGrp.setVisibility(map.getZoom()>=(liteOn?10:9));map.addObject(ambGrp);omPois();drawClusters()};
 /* vários pontos no mesmo sítio (posto, parque, restaurante, os meus pontos…) a menos de 150 m: um só símbolo com o número; ao tocar abre a lista */
 const CL_M=150;let clGrp=null;
 const clInfo=d=>{const o=d.o;if(d.t==='mine'){const c=PCAT[o.cat]||PCAT.other;return{nm:o.nm,sub:'★ Os meus pontos · '+c[2],i:c[0],c:isSnap(o)?'#0d9488':c[1],pos:{lat:o.lat,lng:o.lng}}}
- return{nm:o.nm||'Ponto',sub:[o.lay&&'Área de repouso',o.sa&&'Área de serviço',o.park&&!o.lay&&'Parque de camiões',o.fuel&&'Gasóleo',isSnap(o)&&'SNAP'].filter(Boolean).join(' · '),i:o.i||(o.park?'P':'⛽'),c:isSnap(o)?'#0d9488':o.lay?'#7c3aed':o.park?'#ff6a1a':'#2f8f5b',pos:o.pos}};
+ return{nm:o.nm||'Ponto',sub:[o.lay&&'Área de repouso',o.sa&&'Área de serviço',o.park&&!o.lay&&'Parque de camiões',o.fuel&&'Gasóleo',isPaid(o)&&'🔒 Pago',o.park&&o.fee===0&&'Grátis',isSnap(o)&&'SNAP'].filter(Boolean).join(' · '),i:o.i||(o.park?'P':'⛽'),c:isPaid(o)?PAID:isSnap(o)?'#0d9488':o.lay?'#7c3aed':o.park?'#ff6a1a':'#2f8f5b',pos:o.pos}};
 const clusters=list=>{const out=[];list.forEach(d=>{const p=clInfo(d).pos;if(!p)return;const g=out.find(g=>closeTo(g.pos,p,CL_M));if(g){g.items.push(d)}else out.push({pos:p,items:[d]})});return out.filter(g=>g.items.length>1)};
 const clIcon=n=>new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="46" height="46" viewBox="0 0 46 46"><rect x="9" y="3" width="32" height="32" rx="9" fill="#94a3b8" stroke="#fff" stroke-width="2"/><rect x="5" y="7" width="32" height="32" rx="9" fill="#475569" stroke="#fff" stroke-width="2"/><rect x="1" y="11" width="32" height="32" rx="9" fill="#11151c" stroke="#fff" stroke-width="3"/><text x="17" y="33" text-anchor="middle" font-family="Arial" font-weight="800" font-size="17" fill="#fff">${n}</text></svg>`,{anchor:{x:20,y:26}});
 const openCluster=items=>{$('clT').textContent=`${items.length} pontos neste sítio`;$('clList').innerHTML=items.map((d,k)=>{const x=clInfo(d);return`<button type="button" data-k="${k}"><i style="background:${x.c}">${esc(String(x.i).slice(0,2))}</i><span>${esc(x.nm)}<small>${esc(x.sub)}</small></span></button>`}).join('');
@@ -897,7 +901,7 @@ const drawPois=()=>{
  try{if(drawPois.r!==rt){drawPois.r=rt;setTimeout(()=>{drawAmb();drawMine()},0)}}catch{}
  if(poiGrp)map.removeObject(poiGrp);poiGrp=new H.map.Group();
  const mk=(pos,icon,d)=>{const m=new H.map.Marker(pos,{icon});m.setData(d);poiGrp.addObject(m)};
- dedupe(rt.fuel.filter(f=>f.good)).forEach(f=>mk(f.pos,dot(f.i,isSnap(f)?'#0d9488':f.lay?'#7c3aed':f.park?'#ff6a1a':'#2f8f5b',f.lay?28:38),{t:'place',o:f}));
+ dedupe(rt.fuel.filter(f=>f.good)).forEach(f=>mk(f.pos,isPaid(f)?paidDot(38):dot(f.i,isSnap(f)?'#0d9488':f.lay?'#7c3aed':f.park?'#ff6a1a':'#2f8f5b',f.lay?28:38),{t:'place',o:f}));
  camItems().forEach(f=>{if(!f.zone)mk(f.pos,dot(f.lim||'R','#11151c',30),{t:'cam',o:f})});
  rt.inc.forEach(f=>mk(f.pos,dot(f.i,f.c==='d-work'?'#d97706':'#e5322d',30),{t:'inc',o:f}));
  poiGrp.addEventListener('tap',e=>{const d=e.target.getData?.();if(d)openPoi(d)});
@@ -966,8 +970,8 @@ const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':(typeof omFl==='st
 /* os mesmos postos, parques, radares e avisos do mapa HERE, no mapa do tablet */
 let omPoiData=[];
 const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const f=[],add=(o,i,c,t)=>{if(!o.pos)return;omPoiData.push({t,o});f.push({type:'Feature',properties:{i:String(i).slice(0,3),c,k:omPoiData.length-1,s:o.lay?.75:1},geometry:{type:'Point',coordinates:[o.pos.lng,o.pos.lat]}})};
- amb.forEach(x=>add(x,x.park?'P':'⛽',x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));
- if(rt){dedupe(rt.fuel.filter(x=>x.good)).forEach(x=>add(x,x.i||(x.park?'P':'⛽'),isSnap(x)?'#0d9488':x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));camItems().forEach(x=>{if(!x.zone)add(x,x.lim||'R','#11151c','cam')});rt.inc.forEach(x=>add(x,x.i,x.c==='d-work'?'#d97706':'#e5322d','inc'))}
+ amb.forEach(x=>add(x,x.park?'P':'⛽',isPaid(x)?PAID:x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));
+ if(rt){dedupe(rt.fuel.filter(x=>x.good)).forEach(x=>add(x,x.i||(x.park?'P':'⛽'),isPaid(x)?PAID:isSnap(x)?'#0d9488':x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));camItems().forEach(x=>{if(!x.zone)add(x,x.lim||'R','#11151c','cam')});rt.inc.forEach(x=>add(x,x.i,x.c==='d-work'?'#d97706':'#e5322d','inc'))}
  try{reps.forEach(x=>{omPoiData.push({t:'rep',o:x});f.push({type:'Feature',properties:{i:(REP[x.k]||REP.haz)[0],c:'#ff6a1a',k:omPoiData.length-1},geometry:{type:'Point',coordinates:[x.pos.lng,x.pos.lat]}})})}catch{}
  try{wps.forEach((w,k)=>{omPoiData.push({t:'wp',o:w});f.push({type:'Feature',properties:{i:String(k+1),c:'#0891b2',k:omPoiData.length-1},geometry:{type:'Point',coordinates:[w.pos.lng,w.pos.lat]}})})}catch{}
  try{if(poisShow)myPois.forEach(m=>{const c=PCAT[m.cat]||PCAT.other;omPoiData.push({t:'mine',o:m});f.push({type:'Feature',properties:{i:c[0],c:c[1],k:omPoiData.length-1},geometry:{type:'Point',coordinates:[m.lng,m.lat]}})})}catch{}
@@ -1608,7 +1612,7 @@ const openPoi=async d=>{poiCur=d;const o=d.o,pos=d.t==='mine'?{lat:o.lat,lng:o.l
  const eta=ahead?`${esc(km(al-(nav.along||0)))} · chega às ${esc(clock(new Date(Date.now()+(remTime(nav.along||0)-remTime(al))*1000)))}`:'';
  if(d.t==='place'){t=o.nm;sub=[isSnap(o)&&'✅ Aceita SNAP',o.lay&&'Área de repouso · só para parar, sem posto',o.sa&&'Área de serviço',o.svc&&'Paragem de camiões com serviços',o.park&&!o.lay&&'Parque de camiões',o.fuel&&'Gasóleo'].filter(Boolean).join(' · ');
   {const here=nav.pos||lastGps,dd=ahead?al-(nav.along||0):here&&pos?hav(here,pos)*1.25:null,tt=ahead?remTime(nav.along||0)-remTime(al):dd!=null?dd/1000/65*3600:null;
-   rows=`<div class="poiTop"><div class="pic" style="background:${o.lay?'#7c3aed':o.park?'#ff6a1a':'#2f8f5b'}">${o.park?'P':'⛽'}</div><div>${dd!=null?`<div class="pt">${ahead?'':'≈ '}${esc(hm(tt))} · ${esc(km(dd))}</div>`:''}<span id="poiOpen">${o.h24?'<span class="open">Aberto 24 h</span>':''}</span></div></div><div id="poiSvc"></div>`}
+   rows=`<div class="poiTop"><div class="pic" style="background:${isPaid(o)?PAID:o.lay?'#7c3aed':o.park?'#ff6a1a':'#2f8f5b'}">${o.park?'P':'⛽'}</div><div>${dd!=null?`<div class="pt">${ahead?'':'≈ '}${esc(hm(tt))} · ${esc(km(dd))}</div>`:''}<span id="poiOpen">${o.h24?'<span class="open">Aberto 24 h</span>':''}</span></div></div><div id="poiSvc"></div>`}
   rows+=poiRow('Na rota',eta)+poiRow('Distância da rota',o.away>300?esc(km(o.away)):o.away!=null?'Na rota':'')+poiRow('Marca',esc(o.ch||''))+poiRow('Localidade',esc(o.city||''))+poiRow('Aberto 24 h',o.h24?'Sim':'')+poiRow('Os meus pontos',o.mine?'★ '+esc(o.mine):'')+'<div id="poiMore"></div>';
   btn=`<button class="btn" value="go">Ir para aqui</button><button class="btn ghost" value="wp">Passar por aqui</button>`+(o.park&&ahead?`<button class="btn ghost" value="pause">Parar aqui · pausa 45 min</button>`:'')+(o.park?`<button class="btn ghost" value="fav">${isFav(o)?'Tirar dos guardados':'Guardar parque'}</button>`:'')}
  else if(d.t==='mine'){const c=PCAT[o.cat]||PCAT.other;t=o.nm;sub='★ Os meus pontos · '+c[2]+(isSnap(o)?' · ✅ Aceita SNAP':'');rows=poiRow('Coordenadas',`${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}`)+'<div id="poiMore"></div>';
