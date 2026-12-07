@@ -1,7 +1,7 @@
 /* EuroRoute: guarda a app no aparelho para abrir sem rede.
    Guarda só o código (a página e as bibliotecas). Não guarda mosaicos do mapa nem respostas da HERE:
    as regras da HERE não deixam pré-carregar nem guardar esses dados fora do que a cache normal do navegador permite. */
-const V='er-v4';
+const V='er-v5';
 const SHELL=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png'];
 const LIBS=/^https:\/\/(js\.api\.here\.com\/v3\/3\.1\/|www\.gstatic\.com\/firebasejs\/|cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/|fonts\.(googleapis|gstatic)\.com\/)/;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
@@ -10,7 +10,7 @@ self.addEventListener('fetch',e=>{
  const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
  if(u.origin===location.origin){ // a app: primeiro a rede (para receber atualizações), sem rede usa a cópia guardada
   // rede lenta: ao fim de 5 s mostra a cópia guardada, mas continua a descarregar a nova por trás para a próxima vez
-  const net=fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(V).then(k=>k.put(r.mode==='navigate'?'./index.html':r,c))}return res});
+  const net=fetch(r,{cache:'no-store'}).then(res=>{if(res.ok){const c=res.clone();caches.open(V).then(k=>k.put(r.mode==='navigate'?'./index.html':r,c))}return res});
   const old=()=>caches.match(r,{ignoreSearch:true}).then(m=>m||caches.match('./index.html'));
   e.waitUntil(net.catch(()=>{}));
   e.respondWith(new Promise(ok=>{let done=false;const t=setTimeout(()=>old().then(m=>{if(!done&&m){done=true;ok(m)}}),5000);
