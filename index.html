@@ -146,7 +146,7 @@ body.sideMin #tachoBox,body.sideMin #stops{display:none!important}
 #pinDlg .cancelR{background:#ffe1e1;color:#b42318;border-color:#f5b5b5}body.night #pinDlg .cancelR{background:#5a1f1f;color:#ffd5d5;border-color:#7a2a2a}
 .rb.wrongEx{background:#fff;color:#b42318;border:2px solid #e5322d;font-size:13px;white-space:nowrap}
 .clList{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto}.clList button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:14px;padding:10px 12px;font:700 16px Figtree,sans-serif;cursor:pointer}.clList i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800;border:2px solid #fff;box-shadow:0 0 0 1px #0002}.clList small{display:block;font-weight:600;color:var(--mute);font-size:13px}
-.alert.tr.ok .ic{background:#16a34a!important;color:#fff!important}
+.alert.tr.ok .ic{background:#16a34a!important;color:#fff!important}.alert.tr.ok{justify-content:center;min-height:49px;box-sizing:border-box}.alert.tr.ok strong{font-size:24px;line-height:1.1;white-space:nowrap}
 #start{height:56px;border-radius:28px;font-size:17px;padding:0 24px}
 .clrL{position:absolute;left:0;bottom:calc(100% + 12px);height:58px;border-radius:29px;font-size:17px;padding:0 22px;white-space:nowrap;z-index:4}
 body.small .toast{top:auto;bottom:84px}
@@ -1089,7 +1089,7 @@ const openInfo=()=>{
  $('infoDlg').showModal();
 };
 const alerts=(delay)=>{
- let al=delay>60?`<div class="card alert tr"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já incluído na hora de chegada</em></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong><em>Verifico de novo a cada 2 min</em></div></div>`;
+ let al=delay>60?`<div class="card alert tr"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já incluído na hora de chegada</em></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong></div></div>`;
  const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000&&!x.closed);
  if(nx)al=`<div class="card alert no"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+al;
  rt.notices.slice(0,1).forEach(n=>al+=`<div class="card alert no"><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(n.title||n.code)}</em></div></div>`);
