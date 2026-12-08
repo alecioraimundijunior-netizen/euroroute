@@ -64,7 +64,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .alert em{font-style:normal;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .speed{position:absolute;left:12px;bottom:12px;display:flex;align-items:flex-end;gap:9px;z-index:4}
 .spd{width:90px;height:90px;border-radius:50%;display:grid;place-content:center;text-align:center;border:4px solid transparent}
-.spd.over{border-color:var(--red)}.spd.over b{color:var(--red)}
+.spd.over{border-color:transparent}.spd{position:relative}.spRing{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);transform:rotate(-90deg);pointer-events:none}.spRing circle{fill:none;stroke-width:7}.spRing .bg{stroke:#8a94a333}.spRing .fg{stroke:#16a34a;stroke-linecap:round;transition:stroke-dasharray .6s,stroke .3s}.spRing .fg.near{stroke:#ff8a00}.spRing .fg.over{stroke:#e11d2e}.spd.over b{color:var(--red)}
 .spd b{font-size:38px;line-height:.9}.spd span{font-size:11px!important}.spd span{font-size:14px;color:var(--mute);font-weight:600}
 .lim{width:54px;height:54px;border-radius:50%;background:#fff;border:6px solid var(--red);display:grid;place-items:center;font-weight:800;font-size:20px;color:#11151c;margin-top:5px}
 .prof[hidden]{display:none!important}.prof{padding:8px 12px;font-size:14px;font-weight:600;display:flex;gap:10px;cursor:pointer;border:0;font-family:inherit}
@@ -228,7 +228,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="noOvt" id="noOvt" title="Proibido ultrapassar para pesados"><svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#d71920" stroke-width="9"/><g transform="translate(14,34)"><rect x="0" y="4" width="26" height="20" rx="2" fill="#d71920"/><path d="M26 10h7l5 6v8h-12z" fill="#d71920"/><circle cx="7" cy="27" r="4" fill="#d71920"/><circle cx="31" cy="27" r="4" fill="#d71920"/></g><g transform="translate(55,40)"><path d="M2 12l5-8h16l5 8v9H2z" fill="#11151c"/><circle cx="8" cy="22" r="3.6" fill="#11151c"/><circle cx="22" cy="22" r="3.6" fill="#11151c"/></g></svg></div>
   <div class="speed">
    <button class="rb stop clrL" id="clrRt" hidden>Apagar rota</button>
-   <div class="card spd" id="spdC"><b id="spd">–</b><span>km/h</span></div>
+   <div class="card spd" id="spdC"><svg class="spRing" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="bg"/><circle cx="50" cy="50" r="46" class="fg" id="spRing" pathLength="100" stroke-dasharray="0 100"/></svg><b id="spd">–</b><span>km/h</span></div>
    <div><button class="card prof" id="profBtn" title="Mudar perfil do camião" hidden></button><div class="lim" id="lim">90</div></div>
   </div>
   <div class="restrBox" id="restrBox"></div>
@@ -1322,7 +1322,7 @@ const onPos=p=>{
  layout();
  const sp=p.speed!=null&&p.speed>=0?Math.round(p.speed*3.6):null;$('spd').textContent=sp??'–';
  const sa=spanAt(nav.i),lim=Math.min(truckCap(),sa?.lim?Math.round(sa.lim*3.6/10)*10:truckCap());$('lim').textContent=lim;
- $('spdC').classList.toggle('over',sp!=null&&sp>lim+3);
+ $('spdC').classList.toggle('over',sp!=null&&sp>lim+3);{const r=$('spRing'),f=sp==null?0:Math.min(100,sp/Math.max(1,lim)*100);r.setAttribute('stroke-dasharray',(sp!=null&&sp>lim+3?'101 0':f.toFixed(1)+' 100'));r.classList.toggle('over',sp!=null&&sp>lim+3);r.classList.toggle('near',sp!=null&&sp<=lim+3&&sp>=lim-5)}
  /* limite mudou: som curto e suave e o sinal pisca (só depois de 2 leituras iguais, para não reagir a falhas) */
  if(lim!==nav.lim){if(nav.limC===lim)nav.limN=(nav.limN||0)+1;else{nav.limC=lim;nav.limN=1}
   if(nav.limN>=2){const had=nav.lim!=null;nav.lim=lim;nav.over=0;nav.overT=0;if(had&&limChime){chime(lim>(nav.limPrev||lim)?1:0);const L=$('lim');L.classList.remove('chg');void L.offsetWidth;L.classList.add('chg')}nav.limPrev=lim}}
