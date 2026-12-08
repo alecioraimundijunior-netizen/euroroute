@@ -645,7 +645,7 @@ const here=()=>new Promise((res,rej)=>{
 const fetchRoute=async(from,head,alts)=>{
  const p=P();const o=`${from.lat},${from.lng}`+(head!=null&&!isNaN(head)?`;course=${Math.round(head)}`:'');
  const q=new URLSearchParams({transportMode:'truck',origin:o,destination:`${dest.position.lat},${dest.position.lng}`,
-  return:'polyline,summary,actions,instructions,turnByTurnActions,tolls',currency:'EUR',spans:'speedLimit,maxSpeed,routeNumbers,countryCode',lang:'pt-PT',
+  return:'polyline,summary,actions,instructions,turnByTurnActions,tolls',currency:'EUR',spans:'speedLimit,maxSpeed,routeNumbers,countryCode,dynamicSpeedInfo',lang:'pt-PT',
   'vehicle[grossWeight]':Math.round(p.w*1000),'vehicle[height]':Math.round(p.h*100),'vehicle[width]':Math.round(p.wi*100),'vehicle[length]':Math.round(p.l*100),
   'vehicle[axleCount]':p.a,'vehicle[trailerCount]':p.t});
  const av=[noToll&&'tollRoad',avoidX.ferry&&'ferry',avoidX.tunnel&&'tunnel'].filter(Boolean);if(av.length)q.set('avoid[features]',av.join(','));
@@ -662,7 +662,7 @@ const build=route=>{
   const b=pts.length,f=H.geo.LineString.fromFlexiblePolyline(s.polyline).getLatLngAltArray();
   for(let i=0;i<f.length;i+=3)pts.push({lat:f[i],lng:f[i+1]});
   const tb=new Map((s.turnByTurnActions||[]).map(x=>[x.offset,x]));(s.actions||[]).forEach(x=>{const t=tb.get(x.offset);acts.push({...x,idx:b+(x.offset||0),sign:t?.signpost?.labels||null,exitNo:t?.exitSign?.number?.[0]?.value||'',next:t?.nextRoad?.number?.[0]?.value||'',road:(r=>r?[r.number?.[0]?.value,r.name?.[0]?.value].filter(Boolean).join(' · '):'')(t?.nextRoad||t?.currentRoad)})});
-  (s.spans||[]).forEach(x=>{const cc=x.countryCode||spans[spans.length-1]?.cc||'';spans.push({idx:b+x.offset,lim:x.maxSpeed||x.speedLimit,road:x.routeNumbers?.[0]?.value||'',cc})});
+  (s.spans||[]).forEach(x=>{const cc=x.countryCode||spans[spans.length-1]?.cc||'';spans.push({idx:b+x.offset,lim:x.maxSpeed||x.speedLimit,road:x.routeNumbers?.[0]?.value||'',cc,ts:x.dynamicSpeedInfo?.trafficSpeed,bs:x.dynamicSpeedInfo?.baseSpeed})});
   dur+=s.summary.duration;base+=s.summary.baseDuration??s.summary.duration;(s.notices||[]).forEach(n=>notices.push(n));ends.push(pts.length-1);
   (s.tolls||[]).forEach(t=>{const v=(t.fares||[]).map(f=>(f.convertedPrice||f.price)?.value).filter(x=>x!=null);if(v.length){toll+=Math.min(...v);tollN++}});
  });
@@ -696,6 +696,16 @@ const loadFuel=async r=>{
  }catch{}
 };
 /* perigos e avisos de trânsito (HERE Traffic) */
+/* trânsito vermelho na rota: troços seguidos com velocidade do trânsito abaixo de 40% da normal (ou < 15 km/h), com pelo menos 200 m */
+const jamZones=r=>{if(r._jz)return r._jz;const z=[];let cur=null;(r.spans||[]).forEach((x,i)=>{const red=x.ts!=null&&x.bs>0&&(x.ts<x.bs*.4||x.ts<4.2)&&x.bs>8;const a=r.cum[Math.min(x.idx,r.cum.length-1)],e=r.cum[Math.min((r.spans[i+1]?.idx??r.pts.length-1),r.cum.length-1)];
+ if(red){if(cur&&a-cur.end<150)cur.end=e;else{cur={along:a,end:e};z.push(cur)}}});return r._jz=z.filter(x=>x.end-x.along>=200)};
+/* aviso por voz uma vez, uns 5 km antes: acidente, trânsito parado, estrada cortada, perigo, ou trânsito vermelho na rota */
+const jamSaid=new Set();
+const warn5k=()=>{if(!rt||!nav.on)return;const A=nav.along,key=(t,al)=>{const q=rt.pts[Math.max(0,rt.cum.findIndex(c=>c>=al))]||{lat:0,lng:0};return t+'|'+q.lat.toFixed(3)+','+q.lng.toFixed(3)};
+ const inc=rt.inc.find(x=>x.along>A+300&&x.along-A<=5200&&!x.closed&&/^(Acidente|Trânsito parado|Veículo parado|Perigo|Estrada cortada|Mau tempo)/.test(x.nm||'')&&!incSaid.has(x.id)&&!jamSaid.has(key('i',x.along)));
+ if(inc){incSaid.add(inc.id);jamSaid.add(key('i',inc.along));say(`Atenção: ${inc.nm.toLowerCase()} daqui a ${Math.max(1,Math.round((inc.along-A)/1000))} quilómetros.`);return}
+ const jz=jamZones(rt).find(z=>z.end>A&&z.along-A<=5200&&!jamSaid.has(key('j',z.along)));
+ if(jz){jamSaid.add(key('j',jz.along));const d=jz.along-A,ln=jz.end-Math.max(jz.along,A);say(d>300?`Atenção: trânsito parado daqui a ${Math.max(1,Math.round(d/1000))} quilómetros, durante ${ln>=1000?(ln/1000).toFixed(ln<10000?1:0).replace(/\.0$/,'').replace('.',',')+' quilómetros':Math.round(ln/100)*100+' metros'}.`:`Atenção: trânsito parado à frente.`)}};
 const incSaid=new Set();let incMute=store.get('incMute',{});
 const loadInc=async r=>{
  try{const parts=await batch(rings(30000),c=>api(`https://data.traffic.hereapi.com/v7/incidents?in=circle:${c.lat},${c.lng};r=17000&locationReferencing=shape&lang=pt-PT`));
@@ -1109,6 +1119,7 @@ const openInfo=()=>{
 const alerts=(delay)=>{
  let al=delay>60?`<div class="card alert tr big"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já contado na hora de chegada</em></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong></div></div>`;
  const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000&&!x.closed);
+ if(!nx){const jz=(()=>{try{return jamZones(rt).find(z=>z.end>nav.along&&z.along-nav.along<15000)}catch{return null}})();if(jz){const d=jz.along-nav.along,ln=jz.end-Math.max(jz.along,nav.along);al=`<div class="card alert no big"><span class="ic">!</span><div><strong>Trânsito parado</strong><em>${esc(d>100?'a '+km(d)+' · ':'agora · ')}${esc(km(ln))} de fila</em></div></div>`+(delay>60?al:'')}}
  if(nx)al=`<div class="card alert no big"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+(delay>60?al:'');
  rt.notices.slice(0,1).forEach(n=>al+=`<div class="card alert no big"><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(n.title||n.code)}</em></div></div>`);
  try{al=wxCards()+al}catch{}if(regionTick.n)al+=regCard();
@@ -1276,6 +1287,7 @@ const onPos=p=>{
  if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');if(nav.sim)driven=0;via=null}
  const pw=wps.find(w=>w.along!=null&&w.along-nav.along<80);if(pw){wps=wps.filter(w=>w!==pw);say('Passou por '+pw.nm+'.');toast('Ponto de passagem feito: '+pw.nm);drawRoute()}
  const tlNow=driveLeft();if(nav.on&&tlNow<1800&&!nav.warned.drive){nav.warned.drive=1;const b=bestParks()[0];say(b?`Restam 30 minutos de condução. O parque ${b.nm} fica a ${Math.round(b.dist/1000)} quilómetros.`:'Restam 30 minutos de condução. Procure um parque.');if(b)toast('Restam 30 min de condução · '+b.nm)}
+ try{if(!hz)warn5k()}catch{}
  if(!hz&&Date.now()-(alerts.t||0)>8000&&!$('alerts').querySelector('.rad'))alerts(alerts.delay||0);
  if(hz){nav.warned[hz.id]=1;say(`Atenção: ${hz.nm} daqui a ${Math.round((hz.along-nav.along)/100)*100} metros.`);alerts(alerts.delay||0)}
  layout();
