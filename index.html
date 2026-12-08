@@ -1146,6 +1146,13 @@ const openInfo=()=>{
  $('infoList').innerHTML=rt.acts.filter(a=>a.instruction&&a.off+5>=along).map(a=>`<div class="ins"><svg viewBox="0 0 64 64">${arrow(a)}</svg><div>${esc(short(a.instruction))}${a.length>1000?`<span>Depois siga ${esc(km(a.length))}</span>`:''}</div><span class="k">${esc(km(Math.max(0,a.off-along)))}</span></div>`).join('');
  $('infoDlg').showModal();
 };
+/* tudo o que aparece na caixa da esquerda também é dito uma vez: obras, acidentes, trânsito parado, atraso no trânsito, avisos da rota */
+const cardSaid=new Set();const wkey=(t,al,st)=>{const q=rt.pts[Math.max(0,rt.cum.findIndex(c=>c>=al))]||{lat:0,lng:0};return t+st+'|'+q.lat.toFixed(3)+','+q.lng.toFixed(3)};
+const cardSay=(delay,nx)=>{if(!nav.on||!rt)return;const A=nav.along,kt=d=>d>=1000?`daqui a ${Math.round(d/1000)} ${Math.round(d/1000)>1?'quilómetros':'quilómetro'}`:`daqui a ${Math.round(d/100)*100} metros`;
+ if(nx&&!cardSaid.has('i'+nx.id)){cardSaid.add('i'+nx.id);const d=nx.along-A;if(d<=5200){jamSaid.add(wkey('i',nx.along,5));incSaid.add(nx.id)}if(d<=2200)jamSaid.add(wkey('i',nx.along,2));say(`Atenção: ${(nx.nm||'aviso').toLowerCase()} ${kt(d)}.`);return}
+ if(!nx){const jz=jamZones(rt).find(z=>z.end>A&&z.along-A<15000);if(jz&&!cardSaid.has(wkey('j',jz.along,0))){cardSaid.add(wkey('j',jz.along,0));const d=jz.along-A;if(d<=5200)jamSaid.add(wkey('j',jz.along,5));if(d<=2200)jamSaid.add(wkey('j',jz.along,2));say(d>300?`Atenção: trânsito parado ${kt(d)}.`:'Atenção: trânsito parado à frente.');return}}
+ const dm=Math.round((delay||0)/60);if(dm>=5){const step=Math.floor(dm/5)*5;if(step>(cardSay.dl||0)){cardSay.dl=step;say(`Trânsito na rota: mais ${dm} minutos, já contados na hora de chegada.`);return}}else if(dm<3)cardSay.dl=0;
+ const n=rt.notices[0];if(n){const t=n.title||n.code||'';if(t&&!cardSaid.has('n'+t)){cardSaid.add('n'+t);say('Aviso da rota: '+t)}}};
 const alerts=(delay)=>{
  let al=delay>60?`<div class="card alert tr big"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já contado na hora de chegada</em></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong></div></div>`;
  const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000&&!x.closed);
@@ -1153,7 +1160,7 @@ const alerts=(delay)=>{
  if(nx)al=`<div class="card alert no big"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+(delay>60?al:'');
  rt.notices.slice(0,1).forEach(n=>al+=`<div class="card alert no big"><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(n.title||n.code)}</em></div></div>`);
  try{al=wxCards()+al}catch{}if(regionTick.n)al+=regCard();
- $('alerts').innerHTML=al;alerts.delay=delay;alerts.t=Date.now();
+ $('alerts').innerHTML=al;alerts.delay=delay;alerts.t=Date.now();try{cardSay(delay,nx)}catch{}
 };
 const spanAt=i=>{if(!rt)return null;let s=null;for(const x of rt.spans){if(x.idx>i)break;s=x}return s};
 /* caixas de cima arrumadas sem se taparem: placas → manobra → "logo a seguir" → avisos; desenho da saída à direita ou, se não couber ao lado, por baixo.
