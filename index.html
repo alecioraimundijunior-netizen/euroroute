@@ -1316,6 +1316,14 @@ const manZ=(dist,past)=>past<80?18.2:dist<250?18.4:dist<450?18:dist<650?17.5:0;
 const autoZoom=(dist,spd,past=1e9)=>{const mz=manZ(dist,past);if(mz)return mz;if(!azOn)return 17;const kmh=(spd||0)*3.6;
  const zd=dist<400?17:dist<1000?16.5:dist<2500?15.8:dist<6000?15:dist<15000?14.3:13.6;
  const zs=kmh<25?17:kmh<50?16.3:kmh<75?15.6:15;return Math.min(17,Math.max(13.6,dist<1000?zd:Math.min(zd,zs+0.6)))};
+/* GPS da navegação: se ficar mais de 25 s sem posição (tablet a aquecer, ecrã bloqueado, app em segundo plano, túnel), volta a ligar o GPS sozinho.
+   Só diz "sem sinal" depois de 45 s sem posição, e "autorize" só se a localização estiver mesmo bloqueada */
+const gpsStart=()=>{if(!navigator.geolocation)return;try{if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch)}catch{}nav.fixT=nav.fixT||Date.now();
+ nav.watch=navigator.geolocation.watchPosition(g=>{nav.fixT=Date.now();if(nav.gpsLost){nav.gpsLost=0;toast('Sinal GPS de volta')}onPos({lat:g.coords.latitude,lng:g.coords.longitude,speed:g.coords.speed,head:g.coords.heading})},
+  e=>{if(e.code===1){toast('O GPS está bloqueado para o EuroRoute. Autorize a localização nas definições do tablet.');return}},{enableHighAccuracy:true,maximumAge:1000,timeout:20000})};
+setInterval(()=>{if(!nav.on||nav.sim)return;const gap=Date.now()-(nav.fixT||Date.now());if(gap>25000&&Date.now()-(gpsStart.t||0)>20000){gpsStart.t=Date.now();gpsStart()}
+ if(gap>45000&&!nav.gpsLost){nav.gpsLost=1;toast('A procurar sinal GPS…');say('Sem sinal de GPS. A tentar de novo.')}},5000);
+document.addEventListener('visibilitychange',async()=>{if(document.hidden||!nav.on||nav.sim)return;gpsStart();try{if(!nav.lock||nav.lock.released)nav.lock=await navigator.wakeLock?.request('screen')}catch{}});
 const lerpH=(a,b,k)=>{const d=((b-a+540)%360)-180;return(a+d*k+360)%360};
 const camTo=(at,h)=>{const now=performance.now();const c=cam.cur;
  cam.dur=cam.lastFix?Math.max(300,Math.min(1500,now-cam.lastFix)):600;cam.lastFix=now;
@@ -1711,7 +1719,7 @@ const startNav=async sim=>{
    const t=(nav.simAlong-c[i-1])/Math.max(1,c[i]-c[i-1]),a=rt.pts[i-1],b=rt.pts[i];onPos({lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t,speed:v})},1000)}
  else{
   if(!navigator.geolocation){toast('Sem GPS neste aparelho');return}
-  nav.watch=navigator.geolocation.watchPosition(g=>onPos({lat:g.coords.latitude,lng:g.coords.longitude,speed:g.coords.speed,head:g.coords.heading}),()=>toast('Sem sinal GPS. Autorize a localização.'),{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  nav.fixT=Date.now();nav.gpsLost=0;gpsStart();
  }
 };
 /* modo foco: a andar e com o mapa centrado, o mapa à volta fica esbatido; a rota, o camião, os nomes das estradas da rota e as caixas ficam nítidos.
