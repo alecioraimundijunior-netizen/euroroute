@@ -1783,7 +1783,8 @@ const startNav=async sim=>{
    Tocar, arrastar ou fazer zoom tira o foco; volta quando o mapa voltar a centrar no camião */
 let focusOn=false,focusHold=0,veil=null,rlGrp=null,rlKey='';
 const roadTag=t=>{const w=Math.min(380,24+t.length*13.5);return new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="42"><rect x="1.5" y="1.5" width="${w-3}" height="39" rx="10" fill="#0b0e13" stroke="#fff" stroke-width="3"/><text x="${w/2}" y="29" text-anchor="middle" font-family="Arial" font-weight="800" font-size="23" fill="#fff">${esc(t)}</text></svg>`,{anchor:{x:w/2,y:21}})};
-const focusLabels=k=>{if(!map||!rt)return;const at=al=>{const i=Math.max(0,rt.cum.findIndex(c=>c>=al));return rt.pts[i]||rt.pts[rt.pts.length-1]};const seen=new Set(),L=[];
+/* etiquetas pretas com o nome da estrada no mapa: desligadas a pedido (feias) */
+const focusLabels=k=>{return;if(!map||!rt)return;const at=al=>{const i=Math.max(0,rt.cum.findIndex(c=>c>=al));return rt.pts[i]||rt.pts[rt.pts.length-1]};const seen=new Set(),L=[];
  for(let j=Math.max(0,k-1);j<rt.acts.length&&L.length<5;j++){const a=rt.acts[j],t=(a.road||'').slice(0,28);if(!t||seen.has(t))continue;const s0=Math.max(a.off,nav.along+150);if(s0-nav.along>40000)break;const len=(rt.acts[j+1]?.off??rt.dist)-s0;if(len<120)continue;seen.add(t);L.push({t,p:at(s0+Math.min(len/2,1500))})}
  const key=L.map(x=>x.t).join('|');if(key===rlKey&&rlGrp)return;rlKey=key;if(rlGrp){map.removeObject(rlGrp);rlGrp=null}rlGrp=new H.map.Group({zIndex:15});L.forEach(x=>rlGrp.addObject(new H.map.Marker(x.p,{icon:roadTag(x.t)})));map.addObject(rlGrp)};
 const setFocus=v=>{if(v===focusOn)return;focusOn=v;
@@ -2330,7 +2331,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-08e',VER='v3.2';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-08f',VER='v3.3';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
