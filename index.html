@@ -55,7 +55,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .jv{position:absolute;right:16px;top:calc(16px + var(--sgH,0px));width:min(588px,calc(100% - 300px));z-index:5;border-radius:18px;overflow:hidden;display:none;box-shadow:0 14px 34px -14px #000a;background:#000}.jv svg{display:block;width:100%;height:auto}
 .then{position:absolute;left:12px;padding:7px 12px;font-size:14px;z-index:4;display:none;max-width:270px}
 .then span{color:var(--mute)}.then.soon{background:#ff6a1a;color:#fff;font-size:17px;font-weight:700;padding:9px 14px}.then{box-sizing:border-box}.then .tL1,.then .tL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.then .tL1{font-size:.85em}.then .tL2{font-size:1.15em;font-weight:800;margin-top:2px}.then i{font-style:normal}.then .tAr{width:24px;height:24px;vertical-align:-5px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.then.soon span{color:#fff;opacity:.9}
-.alerts{position:absolute;left:12px;top:var(--at,12px);width:270px;display:grid;gap:7px;z-index:4;overflow:hidden;align-content:start}
+.alerts{position:absolute;left:12px;top:var(--at,12px);width:270px;display:grid;gap:7px;z-index:4;overflow:hidden;align-content:start}.alerts .rin{animation:alUp .45s ease-out}@keyframes alUp{from{transform:translateY(60%);opacity:.3}to{transform:none;opacity:1}}
 .alert{padding:8px 10px;display:flex;gap:9px;align-items:center;font-size:13px;line-height:1.25}
 .alert .ic{flex:none;width:28px;height:28px;font-size:13px;border-radius:50%;display:grid;place-items:center;font-weight:800}
 .alert.tr .ic{background:#ffe7da;color:var(--org)}
@@ -1164,7 +1164,7 @@ const alerts=(delay)=>{
  if(nx)al=`<div class="card alert no big"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+(delay>60?al:'');
  rt.notices.slice(0,1).forEach(n=>al+=`<div class="card alert no big"><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(n.title||n.code)}</em></div></div>`);
  try{al=wxCards()+al}catch{}if(regionTick.n)al+=regCard();
- $('alerts').innerHTML=al;alerts.delay=delay;alerts.t=Date.now();try{cardSay(delay,nx)}catch{}
+ $('alerts').innerHTML=al;alerts.delay=delay;alerts.t=Date.now();try{cardSay(delay,nx)}catch{}try{alRot(false)}catch{}
 };
 const spanAt=i=>{if(!rt)return null;let s=null;for(const x of rt.spans){if(x.idx>i)break;s=x}return s};
 /* caixas de cima arrumadas sem se taparem: placas → manobra → "logo a seguir" → avisos; desenho da saída à direita ou, se não couber ao lado, por baixo.
@@ -1172,9 +1172,17 @@ const spanAt=i=>{if(!rt)return null;let s=null;for(const x of rt.spans){if(x.idx
 const uiZ=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uiz'))||1;
 const boxB=(e,wr)=>{if(!e||getComputedStyle(e).display==='none'||!e.offsetWidth)return null;const r=e.getBoundingClientRect();return{t:r.top-wr.top,b:r.bottom-wr.top,l:r.left-wr.left,r:r.right-wr.left}};
 const jvBot=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),j=boxB($('jv'),wr);return j?j.b+12:(parseFloat(W.style.getPropertyValue('--sgH'))||0)+16};
+/* avisos da esquerda: no máximo 5 (ou os que couberem acima da velocidade). Se houver mais, rodam como uma roleta:
+   a cada 4 s o de cima sai e entra um novo por baixo, a subir */
+const alRot=step=>{const al=$('alerts');if(!al)return;const cs=[...al.children];cs.forEach(c=>{c.style.display='';c.style.order='';c.classList.remove('rin')});if(!cs.length)return;
+ let V=0;const top=al.getBoundingClientRect().top;let h=0;for(const c of cs){const ch=c.getBoundingClientRect().height+7;if(V>=5||top+h+ch-7>(alRot.lim||1e9))break;h+=ch;V++}V=Math.max(1,V);
+ if(cs.length<=V){alRot.i=0;clearInterval(alRot.t);alRot.t=null;return}
+ if(step)alRot.i=((alRot.i||0)+1)%cs.length;const i0=(alRot.i||0)%cs.length;
+ cs.forEach((c,k)=>{const pos=(k-i0+cs.length)%cs.length;if(pos<V){c.style.order=pos;if(step)c.classList.add('rin')}else c.style.display='none'});
+ if(!alRot.t)alRot.t=setInterval(()=>alRot(true),4000)};
 const layout=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),z=uiZ(),sgE=$('sgBar'),sg=sgE.classList.contains('on')?sgE.getBoundingClientRect().bottom-wr.top+8:0;
  const man=$('man'),th=$('then'),jv=$('jv');man.style.top=(sg+12)/z+'px';const m=boxB(man,wr);let y=m?m.b+8:sg+12;
- th.style.top=y/z+'px';const t=boxB(th,wr);if(t)y=t.b+8;$('alerts').style.setProperty('--at',y/z+'px');try{const sp=document.querySelector('.speed').getBoundingClientRect(),al=$('alerts'),ar=al.getBoundingClientRect();const lim=((ar.left<sp.right&&ar.right>sp.left)?sp.top:wr.bottom)-8;al.style.maxHeight='none';[...al.children].forEach(c=>c.style.display='');[...al.children].forEach(c=>{if(c.getBoundingClientRect().bottom>lim)c.style.display='none'})}catch{}
+ th.style.top=y/z+'px';const t=boxB(th,wr);if(t)y=t.b+8;$('alerts').style.setProperty('--at',y/z+'px');try{const sp=document.querySelector('.speed').getBoundingClientRect(),al=$('alerts'),ar=al.getBoundingClientRect();alRot.lim=((ar.left<sp.right&&ar.right>sp.left)?sp.top:wr.bottom)-8;alRot(false)}catch{}
  jv.style.top=(sg+16)/z+'px';const j=boxB(jv,wr);if(j){const hit=[m,t].some(b=>b&&b.r>j.l-6);if(hit)jv.style.top=(y+4)/z+'px'}}
 
 /* calcular, recalcular, ou comparar com o trânsito */
