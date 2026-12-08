@@ -2265,7 +2265,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-08a',VER='v2.8';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-08b',VER='v2.9';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
