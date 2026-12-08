@@ -1074,6 +1074,23 @@ const thenTxt=a=>{const ac=a?.action||'',d=a?.direction,ins=short(a?.instruction
 /* o que já foi dito de cada manobra fica guardado pelo sítio da manobra (não pelo número dela na rota),
    por isso um recálculo da rota ou o GPS parado a saltar não fazem repetir o mesmo aviso */
 let spoken=new Map();const saidFor=a=>{const q=rt?.pts?.[a.idx]||{lat:0,lng:0},key=(a.action||'')+'|'+(a.exitNo||'')+'|'+q.lat.toFixed(3)+','+q.lng.toFixed(3);let v=spoken.get(key);if(!v){v={};spoken.set(key,v);if(spoken.size>400)spoken.delete(spoken.keys().next().value)}return v};
+/* seta da manobra desenhada no mapa por cima da rota: faixa branca com contorno azul-escuro, de ~70 m antes até depois da manobra, com ponta */
+let manArr=null,manArrK='';
+const ptAt=al=>{const i=Math.max(0,Math.min(rt.cum.length-2,idxAt(al))),a=rt.pts[i],b=rt.pts[i+1],l=rt.cum[i+1]-rt.cum[i],t=l>0?Math.max(0,Math.min(1,(al-rt.cum[i])/l)):0;return{lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t}};
+const offM=(p,brg,m)=>{const r=brg*Math.PI/180;return{lat:p.lat+Math.cos(r)*m/111320,lng:p.lng+Math.sin(r)*m/(111320*Math.cos(p.lat*Math.PI/180))}};
+const drawManArr=(a,dist)=>{if(!map)return;const want=a&&a.action!=='arrive'&&a.action!=='depart'&&a.action!=='continue'&&dist<900&&dist>-40&&store.get('manArr',true);const k=want?a.idx+'':'';if(k===manArrK)return;manArrK=k;
+ if(manArr){try{map.removeObject(manArr)}catch{}manArr=null}if(!want)return;
+ const rb=(a.action||'').startsWith('roundabout'),a0=Math.max(0,a.off-70),a1=Math.min(rt.dist-1,a.off+Math.min(rb?190:85,Math.max(30,a.length||85)));
+ const P=[];const i0=idxAt(a0),i1=idxAt(a1);P.push(ptAt(a0));for(let i=i0+1;i<=i1;i++)P.push(rt.pts[i]);const end=ptAt(a1);P.push(end);
+ const prev=P.length>2?P[P.length-2]:P[0];let bp=prev;for(let j=P.length-2;j>=0;j--){if(hav(P[j],end)>6){bp=P[j];break}}const brg=bearing(bp,end);
+ const tip=offM(end,brg,13),l=offM(end,brg+90,10),r=offM(end,brg-90,10),base=offM(end,brg,-1);
+ const ls=new H.geo.LineString();P.forEach(q=>ls.pushPoint(q));
+ const g=new H.map.Group({zIndex:12});
+ g.addObject(new H.map.Polyline(ls,{style:{lineWidth:15,strokeColor:'#0b2a4a',lineCap:'round',lineJoin:'round'}}));
+ g.addObject(new H.map.Polyline(ls,{style:{lineWidth:10,strokeColor:'#ffffff',lineCap:'round',lineJoin:'round'}}));
+ const tri=new H.geo.LineString();[tip,l,base,r].forEach(q=>tri.pushPoint(q));
+ g.addObject(new H.map.Polygon(tri,{style:{fillColor:'#ffffff',strokeColor:'#0b2a4a',lineWidth:3}}));
+ map.addObject(g);manArr=g};
 const arrow=a=>{const d=a?.direction,ac=a?.action;let p='M32 58V10M18 24l14-14 14 14';
  if(ac==='arrive')p='M32 8a14 14 0 0 1 14 14c0 12-14 30-14 30S18 34 18 22A14 14 0 0 1 32 8z';
  else if(ac&&ac.startsWith('roundabout'))p='M32 58V40M32 40a10 10 0 1 1 10-10M42 30l8-14M38 14h12v12';
@@ -1263,7 +1280,7 @@ const onPos=p=>{
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed,(()=>{const b=rt.acts[k-1];return b&&b.action!=='depart'?nav.along-b.off:1e9})());
  ovtShow();restrShow();repNear();roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}try{wxTickW(p)}catch{}
- if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}try{wxTick()}catch{}
+ if(a){const dist=a.off-nav.along;showMan(a,dist);try{drawManArr(a,dist)}catch{}showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}try{wxTick()}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
   if(nx&&gap<1500){$('then').style.display='block';$('then').classList.toggle('soon',!!close);$('then').innerHTML=`<div class="tL1"><span>${close?'Logo a seguir':'Depois'}</span> <b>${esc(km(gap))}</b></div><div class="tL2"><svg class="tAr" viewBox="0 0 64 64">${arrow(nx)}</svg><i>${esc(thenTxt(nx))}</i></div>`}else $('then').style.display='none';
   const s=saidFor(a);const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
@@ -1750,7 +1767,7 @@ $('wxBtn').onclick=()=>{const L=wxLast;if(!L)return;const a=L.a,p=nav.pos||lastG
 $('wxExp').onclick=async()=>{if(!wx.length){toast('Ainda não há saídas erradas guardadas');return}const txt=JSON.stringify(wx,null,1),f=new File([txt],'saidas-erradas.json',{type:'application/json'});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Saídas erradas EuroRoute'});return}}catch(e){if(e&&e.name==='AbortError')return}
  const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download='saidas-erradas.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
-const stopNav=()=>{try{$('wxBtn').hidden=true}catch{}try{setFocus(false)}catch{}try{$('sgBar').classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px')}catch{}$('roadNm')?.classList.remove('on');
+const stopNav=()=>{try{drawManArr(null,1e9)}catch{}try{$('wxBtn').hidden=true}catch{}try{setFocus(false)}catch{}try{$('sgBar').classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px')}catch{}$('roadNm')?.classList.remove('on');
  tripEnd();nav.on=false;cam.cur=cam.tgt=null;cam.z=17;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
  try{nav.lock?.release()}catch{}
  $('stop').hidden=$('center').hidden=true;$('start').hidden=$('sim').hidden=false;$('then').style.display='none';
