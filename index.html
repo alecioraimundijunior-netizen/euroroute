@@ -591,7 +591,7 @@ const start=()=>{
  if(mapSty!=='vector')setTimeout(applyBase,0);
  blueGrp=new H.map.Group({zIndex:1});map.addObject(blueGrp);
  map.addEventListener('mapviewchangestart',()=>{if(!liteOn||nav.on)return;blueGrp?.setVisibility(false);ambGrp?.setVisibility(false)});
- map.addEventListener('mapviewchangeend',()=>{clearTimeout(blueT);blueT=setTimeout(loadBlue,liteOn?1200:700);mineVis();clearTimeout(ambT);ambT=setTimeout(()=>{loadAmb();if(ambGrp)ambGrp.setVisibility(ambOn&&map.getZoom()>=(liteOn?10:9))},liteOn?1200:900)});
+ map.addEventListener('mapviewchangeend',()=>{try{const z=map.getZoom();if(Math.abs(z-(drawClusters.z??-9))>=.5){drawClusters.z=z;drawClusters()}}catch{}clearTimeout(blueT);blueT=setTimeout(loadBlue,liteOn?1200:700);mineVis();clearTimeout(ambT);ambT=setTimeout(()=>{loadAmb();if(ambGrp)ambGrp.setVisibility(ambOn&&map.getZoom()>=(liteOn?10:9))},liteOn?1200:900)});
  setTimeout(drawMine,0);
  map.addEventListener('longpress',e=>{const c=e.currentPointer;if(!c)return;const g=map.screenToGeo(c.viewportX,c.viewportY);if(g)openPin({lat:g.lat,lng:g.lng})});
  map.addEventListener('contextmenu',e=>{e.originalEvent?.preventDefault?.();const g=map.screenToGeo(e.viewportX,e.viewportY);if(g)openPin({lat:g.lat,lng:g.lng})});
@@ -913,7 +913,11 @@ const drawAmb=()=>{if(!map)return;if(ambGrp){map.removeObject(ambGrp);ambGrp=nul
 const CL_M=150;let clGrp=null;
 const clInfo=d=>{const o=d.o;if(d.t==='mine'){const c=PCAT[o.cat]||PCAT.other;return{nm:o.nm,sub:'★ Os meus pontos · '+c[2],i:c[0],c:isSnap(o)?'#0d9488':c[1],pos:{lat:o.lat,lng:o.lng}}}
  return{nm:o.nm||'Ponto',sub:[o.lay&&'Área de repouso',o.sa&&'Área de serviço',o.park&&!o.lay&&'Parque de camiões',o.fuel&&'Gasóleo',isPaid(o)&&'🔒 Pago',o.park&&o.fee===0&&'Grátis',isSnap(o)&&'SNAP'].filter(Boolean).join(' · '),i:o.i||(o.park?'P':'⛽'),c:isPaid(o)?PAID:isSnap(o)?'#0d9488':o.lay?'#7c3aed':o.park?'#ff6a1a':'#2f8f5b',pos:o.pos}};
-const clusters=list=>{const out=[];list.forEach(d=>{const p=clInfo(d).pos;if(!p)return;const g=out.find(g=>closeTo(g.pos,p,CL_M));if(g){g.items.push(d)}else out.push({pos:p,items:[d]})});return out.filter(g=>g.items.length>1)};
+/* grupos: o raio acompanha o zoom (~70 px no ecrã, nunca menos de 150 m) e grupos que ficam colados juntam-se num só, no meio deles */
+const clR=()=>{try{const z=map.getZoom(),c=map.getCenter();return Math.max(CL_M,70*156543*Math.cos(c.lat*Math.PI/180)/Math.pow(2,z))}catch{return CL_M}};
+const clusters=list=>{const R=clR(),out=[];list.forEach(d=>{const p=clInfo(d).pos;if(!p)return;const g=out.find(g=>closeTo(g.pos,p,R));if(g){g.items.push(d);g.sl+=p.lat;g.sg+=p.lng;g.pos={lat:g.sl/g.items.length,lng:g.sg/g.items.length}}else out.push({pos:{...p},items:[d],sl:p.lat,sg:p.lng})});
+ for(let ch=true;ch;){ch=false;for(let i=0;i<out.length&&!ch;i++)for(let j=i+1;j<out.length;j++)if(closeTo(out[i].pos,out[j].pos,R*1.5)){const a=out[i],b=out.splice(j,1)[0];a.items.push(...b.items);a.sl+=b.sl;a.sg+=b.sg;a.pos={lat:a.sl/a.items.length,lng:a.sg/a.items.length};ch=true;break}}
+ return out.filter(g=>g.items.length>1)};
 const clIcon=n=>new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="46" height="46" viewBox="0 0 46 46"><rect x="9" y="3" width="32" height="32" rx="9" fill="#94a3b8" stroke="#fff" stroke-width="2"/><rect x="5" y="7" width="32" height="32" rx="9" fill="#475569" stroke="#fff" stroke-width="2"/><rect x="1" y="11" width="32" height="32" rx="9" fill="#11151c" stroke="#fff" stroke-width="3"/><text x="17" y="33" text-anchor="middle" font-family="Arial" font-weight="800" font-size="17" fill="#fff">${n}</text></svg>`,{anchor:{x:20,y:26}});
 const openCluster=items=>{$('clT').textContent=`${items.length} pontos neste sítio`;$('clList').innerHTML=items.map((d,k)=>{const x=clInfo(d);return`<button type="button" data-k="${k}"><i style="background:${x.c}">${esc(String(x.i).slice(0,2))}</i><span>${esc(x.nm)}<small>${esc(x.sub)}</small></span></button>`}).join('');
  $('clList').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;$('clDlg').close();openPoi(items[+b.dataset.k])};if(!$('clDlg').open)$('clDlg').showModal()};
