@@ -1057,6 +1057,9 @@ const thenTxt=a=>{const ac=a?.action||'',d=a?.direction,ins=short(a?.instruction
  if(a?.exitNo)return'Saída '+a.exitNo;if(ac==='arrive')return'Destino';
  const sd=d==='left'?'esquerda':d==='right'?'direita':'';if(ac==='turn'&&sd)return'Vire à '+sd;if((ac==='keep'||ac==='exit'||ac==='ramp')&&sd)return(ac==='keep'?'Mantenha-se à ':'Saia à ')+sd;
  return ins.replace(/\s+(em direção a|para|na direção de|em direção à|em direção ao)\s.*$/i,'').replace(/^(Saia|Siga|Continue)\s+(na|pela|para a|para o)\s+/i,'$1 ').slice(0,40)};
+/* o que já foi dito de cada manobra fica guardado pelo sítio da manobra (não pelo número dela na rota),
+   por isso um recálculo da rota ou o GPS parado a saltar não fazem repetir o mesmo aviso */
+let spoken=new Map();const saidFor=a=>{const q=rt?.pts?.[a.idx]||{lat:0,lng:0},key=(a.action||'')+'|'+(a.exitNo||'')+'|'+q.lat.toFixed(3)+','+q.lng.toFixed(3);let v=spoken.get(key);if(!v){v={};spoken.set(key,v);if(spoken.size>400)spoken.delete(spoken.keys().next().value)}return v};
 const arrow=a=>{const d=a?.direction,ac=a?.action;let p='M32 58V10M18 24l14-14 14 14';
  if(ac==='arrive')p='M32 8a14 14 0 0 1 14 14c0 12-14 30-14 30S18 34 18 22A14 14 0 0 1 32 8z';
  else if(ac&&ac.startsWith('roundabout'))p='M32 58V40M32 40a10 10 0 1 1 10-10M42 30l8-14M38 14h12v12';
@@ -1238,7 +1241,7 @@ const onPos=p=>{
  for(let i=lo;i<hi;i++){const r=proj(p,pts[i],pts[i+1]);if(r.d<best.d)best={d:r.d,i,t:r.t}}
  nav.offD=best.d;const now=Date.now(),dt=nav.last?(now-nav.last)/1000:0;nav.last=now;
  if(nav.sim){if(p.speed>1.5&&dt<10)driven+=dt*nav.mult}else logMotion(p.speed,now);
- if(!nav.sim&&best.d>60){nav.off++;if(nav.off>=3&&!nav.busy&&!navigator.onLine){nav.off=0;nav.needRe=1;if(!nav.warned.offline){nav.warned.offline=1;say('Sem rede. Volte à rota. Recalculo assim que houver rede.');toast('Sem rede: volte à rota. Recalculo quando a rede voltar.')}}
+ if(!nav.sim&&best.d>60&&(p.speed||0)>1.5){nav.off++;if(nav.off>=3&&!nav.busy&&!navigator.onLine){nav.off=0;nav.needRe=1;if(!nav.warned.offline){nav.warned.offline=1;say('Sem rede. Volte à rota. Recalculo assim que houver rede.');toast('Sem rede: volte à rota. Recalculo quando a rede voltar.')}}
  if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');plan(p,'desvio')}}else nav.off=0;
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
@@ -1247,9 +1250,9 @@ const onPos=p=>{
  if(a){const dist=a.off-nav.along;showMan(a,dist);showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}try{wxTick()}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
   if(nx&&gap<1500){$('then').style.display='block';$('then').classList.toggle('soon',!!close);$('then').innerHTML=`<div class="tL1"><span>${close?'Logo a seguir':'Depois'}</span> <b>${esc(km(gap))}</b></div><div class="tL2"><svg class="tAr" viewBox="0 0 64 64">${arrow(nx)}</svg><i>${esc(thenTxt(nx))}</i></div>`}else $('then').style.display='none';
-  const s=nav.said[k]||(nav.said[k]={});const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
+  const s=saidFor(a);const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
   /* manobras seguidas: diz as duas juntas e a seguinte fica avisada */
-  const both=t=>{if(!close)return t;const n=short(nx.instruction).replace(/ em direção a.*$/,'');const ns=nav.said[k+1]||(nav.said[k+1]={});ns.n1k=1;return t+(gap<250?' e logo a seguir, ':` e depois de ${Math.round(gap/50)*50} metros, `)+n.charAt(0).toLowerCase()+n.slice(1)};
+  const both=t=>{if(!close)return t;const n=short(nx.instruction).replace(/ em direção a.*$/,'');const ns=saidFor(nx);ns.n1k=1;return t+(gap<250?' e logo a seguir, ':` e depois de ${Math.round(gap/50)*50} metros, `)+n.charAt(0).toLowerCase()+n.slice(1)};
   if(a.action==='arrive'&&dist<30&&!wps.length){if(!s.end){s.end=1;arrived()}}
   else if(dist<60&&!s.now){s.now=s.n300=s.n1k=1;say(both(cut))}
   else if(dist<350&&dist>=60&&!s.n300){s.n300=s.n1k=1;say('Daqui a '+(Math.round(dist/50)*50)+' metros, '+both(cut))}
@@ -1681,7 +1684,7 @@ const tripEnd=()=>{const tr=nav.trip;if(!tr||!nav.on)return;nav.trip=null;tr.dur
  if(tr.dur<120&&tr.km<200)trips=trips.filter(x=>x!==tr);store.set('trips',trips)};
 const startNav=async sim=>{
  if(!sim){const l=tlog[tlog.length-1],gap=!l||Date.now()-l.t>20*60000;if(gap&&!(drvSet&&Date.now()-drvSet.at<20*60000))setTimeout(()=>openDrv(true),1200)}
- if(!sim)tripStart();nav.on=true;nav.sim=sim;nav.cc=undefined;nav.lim=null;nav.limC=null;nav.over=0;nav.overT=0;nav.last=0;nav.off=0;follow=true;nav.said={};nav.warned={};nav.mult=4;
+ if(!sim)tripStart();nav.on=true;nav.sim=sim;nav.cc=undefined;nav.lim=null;nav.limC=null;nav.over=0;nav.overT=0;nav.last=0;nav.off=0;follow=true;nav.said={};spoken=new Map();nav.warned={};nav.mult=4;
  $('start').hidden=$('sim').hidden=true;$('stop').hidden=false;$('center').hidden=true;$('search').style.display='none';
  map.getViewPort().setPadding(260,40,40,40);
  try{nav.lock=await navigator.wakeLock?.request('screen')}catch{}
@@ -2241,7 +2244,7 @@ window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},
 document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const f=d.querySelector('form');if(f&&!f.querySelector('.x')){const b=document.createElement('button');b.className='x xa';b.type='button';b.onclick=()=>d.close('');b.setAttribute('aria-label','Fechar');b.textContent='✕';f.prepend(b)}
  let down=null;d.addEventListener('pointerdown',e=>{down=e.target===d?{x:e.clientX,y:e.clientY}:null});
  d.addEventListener('click',e=>{if(e.target!==d||!down)return;const r=d.getBoundingClientRect(),x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom){d.close('')}down=null})});
-const BUILD='2026-12-07g',VER='v2.7';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-08a',VER='v2.8';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
