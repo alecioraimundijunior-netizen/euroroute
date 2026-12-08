@@ -713,11 +713,12 @@ const jamZones=r=>{if(r._jz)return r._jz;const z=[];let cur=null;(r.spans||[]).f
  if(red){if(cur&&a-cur.end<150)cur.end=e;else{cur={along:a,end:e};z.push(cur)}}});return r._jz=z.filter(x=>x.end-x.along>=200)};
 /* aviso por voz uma vez, uns 5 km antes: acidente, trânsito parado, estrada cortada, perigo, ou trânsito vermelho na rota */
 const jamSaid=new Set();
-const warn5k=()=>{if(!rt||!nav.on)return;const A=nav.along,key=(t,al)=>{const q=rt.pts[Math.max(0,rt.cum.findIndex(c=>c>=al))]||{lat:0,lng:0};return t+'|'+q.lat.toFixed(3)+','+q.lng.toFixed(3)};
- const inc=rt.inc.find(x=>x.along>A+300&&x.along-A<=5200&&!x.closed&&/^(Acidente|Trânsito parado|Veículo parado|Perigo|Estrada cortada|Mau tempo)/.test(x.nm||'')&&!incSaid.has(x.id)&&!jamSaid.has(key('i',x.along)));
- if(inc){incSaid.add(inc.id);jamSaid.add(key('i',inc.along));say(`Atenção: ${inc.nm.toLowerCase()} daqui a ${Math.max(1,Math.round((inc.along-A)/1000))} quilómetros.`);return}
- const jz=jamZones(rt).find(z=>z.end>A&&z.along-A<=5200&&!jamSaid.has(key('j',z.along)));
- if(jz){jamSaid.add(key('j',jz.along));const d=jz.along-A,ln=jz.end-Math.max(jz.along,A);say(d>300?`Atenção: trânsito parado daqui a ${Math.max(1,Math.round(d/1000))} quilómetros, durante ${ln>=1000?(ln/1000).toFixed(ln<10000?1:0).replace(/\.0$/,'').replace('.',',')+' quilómetros':Math.round(ln/100)*100+' metros'}.`:`Atenção: trânsito parado à frente.`)}};
+const warn5k=()=>{if(!rt||!nav.on)return;const A=nav.along,key=(t,al,st)=>{const q=rt.pts[Math.max(0,rt.cum.findIndex(c=>c>=al))]||{lat:0,lng:0};return t+st+'|'+q.lat.toFixed(3)+','+q.lng.toFixed(3)},stg=d=>d<=2200?2:5;
+ const kmTxt=d=>`daqui a ${Math.max(1,Math.round(d/1000))} ${Math.round(d/1000)>1?'quilómetros':'quilómetro'}`;
+ const inc=rt.inc.find(x=>{const d=x.along-A;return d>250&&d<=5200&&!x.closed&&/^(Acidente|Trânsito parado|Veículo parado|Perigo|Estrada cortada|Mau tempo)/.test(x.nm||'')&&!jamSaid.has(key('i',x.along,stg(d)))});
+ if(inc){const d=inc.along-A;incSaid.add(inc.id);jamSaid.add(key('i',inc.along,stg(d)));if(stg(d)===2)jamSaid.add(key('i',inc.along,5));say(`Atenção: ${inc.nm.toLowerCase()} ${kmTxt(d)}.`);return}
+ const jz=jamZones(rt).find(z=>{const d=z.along-A;return z.end>A&&d<=5200&&!jamSaid.has(key('j',z.along,d<=300?2:stg(d)))});
+ if(jz){const d=jz.along-A,st=d<=300?2:stg(d);jamSaid.add(key('j',jz.along,st));if(st===2)jamSaid.add(key('j',jz.along,5));const ln=jz.end-Math.max(jz.along,A);say(d>300?`Atenção: trânsito parado ${kmTxt(d)}, durante ${ln>=1000?(ln/1000).toFixed(ln<10000?1:0).replace(/\.0$/,'').replace('.',',')+' quilómetros':Math.round(ln/100)*100+' metros'}.`:`Atenção: trânsito parado à frente.`)}};
 const incSaid=new Set();let incMute=store.get('incMute',{});
 const loadInc=async r=>{
  try{const parts=await batch(rings(30000),c=>api(`https://data.traffic.hereapi.com/v7/incidents?in=circle:${c.lat},${c.lng};r=17000&locationReferencing=shape&lang=pt-PT`));
