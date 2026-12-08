@@ -295,7 +295,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  </div>
  <div class="sbox"><h3 class="sh">Mapa</h3>
  <p class="hint" style="margin:0 0 6px">Mapa online (HERE). Toque para experimentar; muda logo.</p>
- <div class="chips" id="mapSty" style="padding:0 0 8px"><button type="button" data-s="logistics">Camionista</button><button type="button" data-s="vector">Normal</button><button type="button" data-s="lite">Simples</button><button type="button" data-s="explore">Detalhado</button><button type="button" data-s="topo">Relevo</button></div>
+ <div class="chips" id="mapSty" style="padding:0 0 8px"><button type="button" data-s="logistics">Camionista</button><button type="button" data-s="vector">Normal</button><button type="button" data-s="lite">Simples</button><button type="button" data-s="explore">Detalhado</button><button type="button" data-s="topo">Relevo</button><button type="button" data-s="tomtom">TomTom</button></div>
  <p class="hint" style="margin:0 0 6px">Mapa do tablet (sem rede):</p>
  <div class="chips" id="omSty" style="padding:0 0 8px"><button type="button" data-f="light">Claro</button><button type="button" data-f="white">Branco</button><button type="button" data-f="grayscale">Cinzento</button></div>
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
@@ -616,13 +616,17 @@ const hereRaster=res=>new H.map.layer.TileLayer(new H.map.provider.ImageTileProv
 if(!store.get('mapSty2',0)){store.set('mapSty','logistics');store.set('mapSty2',1)}
 let mapSty=store.get('mapSty','logistics'),omFl=store.get('omFl','light');const rCache={};
 const hereR=(res,sty)=>rCache[res+sty]||(rCache[res+sty]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:2,max:20,tileSize:256,getURL:(x,y,z)=>`https://maps.hereapi.com/v3/${res}/mc/${z}/${x}/${y}/png?style=${sty}&size=256&lang=pt&apiKey=${encodeURIComponent(key)}`})));
+/* mapa da TomTom (só o desenho do mapa; rotas, trânsito e avisos continuam da HERE). A chave da TomTom é escrita no tablet e fica só nele (er.ttKey) */
+let ttKey=store.get('ttKey','');
+const ttR=st=>rCache['tt'+st]||(rCache['tt'+st]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:256,getURL:(x,y,z)=>`https://api.tomtom.com/map/1/tile/basic/${st}/${z}/${x}/${y}.png?key=${encodeURIComponent(ttKey)}&tileSize=256&language=pt-PT`})));
 /* mapa base: vetorial da HERE (trânsito já por baixo dos nomes) ou estilos de imagem: fundo + trânsito + só os nomes por cima */
 const applyBase=()=>{if(!map)return;const tl=layers.vector.normal.traffic,tr=layers.vector.traffic.map;
  Object.values(rCache).forEach(l=>{try{map.removeLayer(l)}catch{}});try{map.removeLayer(tr)}catch{}
  if(!night&&mapSty==='vector'){map.setBaseLayer(tl||layers.vector.normal.map);if(!tl)map.addLayer(tr);return}
- const sty=(mapSty==='vector'?'logistics':mapSty)+(night?'.night':'.day');map.setBaseLayer(hereR('background',sty));try{map.addLayer(tr)}catch{}try{map.addLayer(hereR('label',sty))}catch{}};
+ if(mapSty==='tomtom'&&ttKey){map.setBaseLayer(ttR(night?'night':'main'));try{map.addLayer(tr)}catch{}return}
+ const sty=(mapSty==='vector'||mapSty==='tomtom'?'logistics':mapSty)+(night?'.night':'.day');map.setBaseLayer(hereR('background',sty));try{map.addLayer(tr)}catch{}try{map.addLayer(hereR('label',sty))}catch{}};
 const styMark=()=>{[...$('mapSty').children].forEach(b=>b.classList.toggle('on',b.dataset.s===mapSty));[...$('omSty').children].forEach(b=>b.classList.toggle('on',b.dataset.f===omFl))};styMark();
-$('mapSty').onclick=e=>{const v=e.target.dataset.s;if(!v)return;mapSty=v;store.set('mapSty',v);styMark();applyBase();toast('Estilo do mapa: '+e.target.textContent)};
+$('mapSty').onclick=e=>{const v=e.target.dataset.s;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}mapSty=v;store.set('mapSty',v);styMark();applyBase();toast('Estilo do mapa: '+e.target.textContent)};
 $('omSty').onclick=e=>{const v=e.target.dataset.f;if(!v)return;omFl=v;store.set('omFl',v);styMark();if(omap)omap.setStyle(omStyle());toast('Mapa do tablet: '+e.target.textContent)};
 const setNight=()=>{try{setFocus(false)}catch{}night=!night;document.body.classList.toggle('night',night);$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';applyBase();if(omap)omap.setStyle(omStyle())};
 $('night').onclick=setNight;
