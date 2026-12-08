@@ -2,7 +2,7 @@
 <html lang="pt">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#2563ff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,12 +22,12 @@
 :root{--panel:#fff;--ink:#11151c;--mute:#5d6674;--line:#e6e9ee;--route:#2563ff;--org:#ff6a1a;--red:#e5322d;--soft:#fff2ea;--green:#2f8f5b}
 body.night{--panel:#141920;--ink:#eef2f7;--mute:#93a0b0;--line:#232a35;--soft:#2a1a10}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%}
+html{touch-action:manipulation}html,body{margin:0;height:100%}
 body{font:16px/1.4 Figtree,system-ui,sans-serif;color:var(--ink);background:#05070a;overflow:hidden}
 b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .app{display:flex;height:100vh;height:100dvh;position:relative}
 .mapw{position:relative;flex:1}
-#map{position:absolute;inset:0}
+#map{position:absolute;inset:0;touch-action:none}#omap{touch-action:none}
 #omap{position:absolute;inset:0;display:none;z-index:1;background:#e8e6e1}#omap.on{display:block}body.night #omap{background:#1c2129}
 .omtag{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;background:#11151c;color:#fff;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;display:none}#omap.on~.omtag{display:block}
 .poid div{padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.poid div b{display:inline-block;min-width:110px;color:var(--mute);font-weight:600}.poid a{color:var(--route)}
@@ -633,6 +633,10 @@ const setNight=()=>{try{setFocus(false)}catch{}night=!night;document.body.classL
 $('night').onclick=setNight;
 /* modo noite automático: altura do sol na posição atual; abaixo de -3° (logo depois do pôr do sol) passa a noite, acima volta a dia.
    Só muda quando o sol passa esse ponto: se o motorista trocar à mão, fica como escolheu até à próxima mudança */
+/* o zoom com dois dedos é só do mapa: a página (botões e caixas) nunca aumenta */
+['gesturestart','gesturechange'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!e.target.closest('#map,#omap'))e.preventDefault()},{passive:false});
+document.addEventListener('dblclick',e=>{if(!e.target.closest('#map,#omap,input,textarea'))e.preventDefault()},{passive:false});
 const sunElev=(p,t=new Date())=>{const rd=Math.PI/180,d=(t.getTime()/86400000)-10957.5,g=(357.529+.98560028*d)*rd,q=280.459+.98564736*d,L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*rd,e=(23.439-.00000036*d)*rd;
  const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),dec=Math.asin(Math.sin(e)*Math.sin(L)),gmst=(18.697374558+24.06570982441908*d)%24,ha=((gmst*15+p.lng)*rd-ra);
  return Math.asin(Math.sin(p.lat*rd)*Math.sin(dec)+Math.cos(p.lat*rd)*Math.cos(dec)*Math.cos(ha))/rd};
