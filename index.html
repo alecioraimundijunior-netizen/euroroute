@@ -55,7 +55,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .jv{position:absolute;right:16px;top:calc(16px + var(--sgH,0px));width:min(588px,calc(100% - 300px));z-index:5;border-radius:18px;overflow:hidden;display:none;box-shadow:0 14px 34px -14px #000a;background:#000}.jv svg{display:block;width:100%;height:auto}
 .then{position:absolute;left:12px;padding:7px 12px;font-size:14px;z-index:4;display:none;max-width:270px}
 .then span{color:var(--mute)}.then.soon{background:#ff6a1a;color:#fff;font-size:17px;font-weight:700;padding:9px 14px}.then{box-sizing:border-box}.then .tL1,.then .tL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.then .tL1{font-size:.85em}.then .tL2{font-size:1.15em;font-weight:800;margin-top:2px}.then i{font-style:normal}.then .tAr{width:24px;height:24px;vertical-align:-5px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.then.soon span{color:#fff;opacity:.9}
-.alerts{position:absolute;left:12px;top:var(--at,12px);width:270px;display:grid;gap:7px;z-index:4}
+.alerts{position:absolute;left:12px;top:var(--at,12px);width:270px;display:grid;gap:7px;z-index:4;overflow:hidden;align-content:start}
 .alert{padding:8px 10px;display:flex;gap:9px;align-items:center;font-size:13px;line-height:1.25}
 .alert .ic{flex:none;width:28px;height:28px;font-size:13px;border-radius:50%;display:grid;place-items:center;font-weight:800}
 .alert.tr .ic{background:#ffe7da;color:var(--org)}
@@ -228,7 +228,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="noOvt" id="noOvt" title="Proibido ultrapassar para pesados"><svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#d71920" stroke-width="9"/><g transform="translate(14,34)"><rect x="0" y="4" width="26" height="20" rx="2" fill="#d71920"/><path d="M26 10h7l5 6v8h-12z" fill="#d71920"/><circle cx="7" cy="27" r="4" fill="#d71920"/><circle cx="31" cy="27" r="4" fill="#d71920"/></g><g transform="translate(55,40)"><path d="M2 12l5-8h16l5 8v9H2z" fill="#11151c"/><circle cx="8" cy="22" r="3.6" fill="#11151c"/><circle cx="22" cy="22" r="3.6" fill="#11151c"/></g></svg></div>
   <div class="speed">
    <button class="rb stop clrL" id="clrRt" hidden>Apagar rota</button>
-   <div class="card spd" id="spdC"><div class="fire" id="fire" aria-hidden="true"></div><svg class="spRing" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="bg"/><circle cx="50" cy="50" r="46" class="fg" id="spRing" pathLength="100" stroke-dasharray="0 100"/></svg><b id="spd">–</b><span>km/h</span></div>
+   <div class="card spd" id="spdC"><div class="fire" id="fire" aria-hidden="true"></div><svg class="spRing" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="bg"/><circle cx="50" cy="50" r="46" class="fg" id="spRing" pathLength="100" stroke-dasharray="0 100" style="opacity:0"/></svg><b id="spd">–</b><span>km/h</span></div>
    <div><button class="card prof" id="profBtn" title="Mudar perfil do camião" hidden></button><div class="lim" id="lim">90</div></div>
   </div>
   <div class="restrBox" id="restrBox"></div>
@@ -1174,7 +1174,7 @@ const boxB=(e,wr)=>{if(!e||getComputedStyle(e).display==='none'||!e.offsetWidth)
 const jvBot=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),j=boxB($('jv'),wr);return j?j.b+12:(parseFloat(W.style.getPropertyValue('--sgH'))||0)+16};
 const layout=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),z=uiZ(),sgE=$('sgBar'),sg=sgE.classList.contains('on')?sgE.getBoundingClientRect().bottom-wr.top+8:0;
  const man=$('man'),th=$('then'),jv=$('jv');man.style.top=(sg+12)/z+'px';const m=boxB(man,wr);let y=m?m.b+8:sg+12;
- th.style.top=y/z+'px';const t=boxB(th,wr);if(t)y=t.b+8;$('alerts').style.setProperty('--at',y/z+'px');
+ th.style.top=y/z+'px';const t=boxB(th,wr);if(t)y=t.b+8;$('alerts').style.setProperty('--at',y/z+'px');try{const sp=document.querySelector('.speed').getBoundingClientRect(),al=$('alerts'),ar=al.getBoundingClientRect();const lim=((ar.left<sp.right&&ar.right>sp.left)?sp.top:wr.bottom)-8;al.style.maxHeight='none';[...al.children].forEach(c=>c.style.display='');[...al.children].forEach(c=>{if(c.getBoundingClientRect().bottom>lim)c.style.display='none'})}catch{}
  jv.style.top=(sg+16)/z+'px';const j=boxB(jv,wr);if(j){const hit=[m,t].some(b=>b&&b.r>j.l-6);if(hit)jv.style.top=(y+4)/z+'px'}}
 
 /* calcular, recalcular, ou comparar com o trânsito */
@@ -1338,7 +1338,7 @@ const onPos=p=>{
  layout();
  const sp=p.speed!=null&&p.speed>=0?Math.round(p.speed*3.6):null;$('spd').textContent=sp??'–';
  const sa=spanAt(nav.i),lim=Math.min(truckCap(),sa?.lim?Math.round(sa.lim*3.6/10)*10:truckCap());$('lim').textContent=lim;
- $('spdC').classList.toggle('over',sp!=null&&sp>lim+3);{const r=$('spRing'),f=sp==null?0:Math.min(100,sp/Math.max(1,lim)*100);r.setAttribute('stroke-dasharray',(sp!=null&&sp>lim+3?'none':f.toFixed(1)+' 100'));r.classList.toggle('over',sp!=null&&sp>lim+3);r.classList.toggle('near',sp!=null&&sp<=lim+3&&sp>=lim-5);$('spdC').classList.toggle('hot',sp!=null&&sp>95)}
+ $('spdC').classList.toggle('over',sp!=null&&sp>lim+3);{const r=$('spRing'),f=sp==null?0:Math.min(100,sp/Math.max(1,lim)*100);r.setAttribute('stroke-dasharray',(sp!=null&&sp>lim+3?'none':f.toFixed(1)+' 100'));r.style.opacity=f<1?0:1;r.classList.toggle('over',sp!=null&&sp>lim+3);r.classList.toggle('near',sp!=null&&sp<=lim+3&&sp>=lim-5);$('spdC').classList.toggle('hot',sp!=null&&sp>95)}
  /* limite mudou: som curto e suave e o sinal pisca (só depois de 2 leituras iguais, para não reagir a falhas) */
  if(lim!==nav.lim){if(nav.limC===lim)nav.limN=(nav.limN||0)+1;else{nav.limC=lim;nav.limN=1}
   if(nav.limN>=2){const had=nav.lim!=null;nav.lim=lim;nav.over=0;nav.overT=0;if(had&&limChime){chime(lim>(nav.limPrev||lim)?1:0);const L=$('lim');L.classList.remove('chg');void L.offsetWidth;L.classList.add('chg')}nav.limPrev=lim}}
@@ -1441,7 +1441,7 @@ const lyOpen=()=>{$('setDlg').open&&$('setDlg').close();$('menuDlg').open&&$('me
    b.onpointerup=b.onpointercancel=()=>{b.onpointermove=b.onpointerup=null;lyClamp(g,prev);lySave()}}});
  w.classList.add('lyEdit');ovtShow();lyChips();lyApply()};
 /* ajuste do ecrã: nada sai do ecrã e nada fica por cima de outra coisa. Se não houver sítio livre, volta para onde estava */
-const lyRect=g=>{const rs=lyEls(g).filter(e=>!e.classList.contains('lhide')).map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);if(!rs.length)return null;
+const lyRect=g=>{const rs=lyEls(g).filter(e=>!e.classList.contains('lhide')&&e.id!=='alerts'&&e.id!=='then').map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);if(!rs.length)return null;
  return{l:Math.min(...rs.map(r=>r.left)),t:Math.min(...rs.map(r=>r.top)),r:Math.max(...rs.map(r=>r.right)),b:Math.max(...rs.map(r=>r.bottom))}};
 const lyHit=(a,b,m=4)=>a.l<b.r+m&&a.r>b.l-m&&a.t<b.b+m&&a.b>b.t-m;
 const lyClamp=(g,prev)=>{const wr=document.querySelector('.mapw').getBoundingClientRect(),c=lay[g.k];if(!c)return;const M=4;
