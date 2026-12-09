@@ -788,7 +788,12 @@ const drawRoute=()=>{
  routeGrp=new H.map.Group();
  const ls=new H.geo.LineString();rt.pts.forEach(p=>ls.pushPoint(p));
  routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:11,strokeColor:'rgba(255,255,255,.28)'}}));
- routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:7,strokeColor:'rgba(37,99,255,.5)'}}));
+ routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:8,strokeColor:'rgba(21,80,255,.92)'}}));
+ /* trânsito na própria linha da rota: laranja onde está lento (e 300 m antes do parado), vermelho onde está parado */
+ try{const P=rt.pts,n=P.length,c=new Uint8Array(n),sp=rt.spans||[];
+  sp.forEach((x,i)=>{if(x.ts==null||!(x.bs>8))return;const k=(x.ts<x.bs*.4||x.ts<4.2)?2:x.ts<x.bs*.7?1:0;if(!k)return;const e=Math.min(n-1,sp[i+1]?.idx??n-1);for(let j=Math.max(0,x.idx);j<e;j++)c[j]=k});
+  for(let j=1;j<n;j++)if(c[j]===2&&c[j-1]!==2){const a=rt.cum[j];for(let q=j-1;q>=0&&a-rt.cum[q]<300;q--)if(!c[q])c[q]=1}
+  for(let j=0;j<n-1;){const k=c[j];if(!k){j++;continue}let e=j;while(e<n-1&&c[e]===k)e++;const l=new H.geo.LineString();for(let q=j;q<=e;q++)l.pushPoint(P[q]);routeGrp.addObject(new H.map.Polyline(l,{style:{lineWidth:8,strokeColor:k===2?'#e11d2e':'#ff8a00',lineCap:'round'},zIndex:1}));j=e}}catch{}
  if(!nav.on)routeGrp.addObject(new H.map.Marker(rt.pts[0],{icon:dot('A','#2563ff')}));
  wps.forEach((w,k)=>{const mk=new H.map.Marker(w.pos,{icon:dot(k+1,'#0891b2',32),zIndex:15});mk.setData({wp:w});mk.addEventListener('tap',()=>wpTap(w));routeGrp.addObject(mk)});
  routeGrp.addObject(new H.map.Marker(dest.position,{icon:dot('B','#11151c')}));
@@ -2430,7 +2435,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-09h',VER='v3.6';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-09i',VER='v3.6';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
