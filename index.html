@@ -75,7 +75,7 @@ body.night .H_ctl .H_btn,body.night .H_ctl .H_grp,body.night .H_zoom,body.night 
 .man .t{font-size:15px;font-weight:700;margin-top:5px;line-height:1.2}
 .jv{position:absolute;right:16px;top:calc(16px + var(--sgH,0px));width:min(588px,calc(100% - 300px));z-index:5;border-radius:18px;overflow:hidden;display:none;box-shadow:0 14px 34px -14px #000a;background:#000}.jv svg{display:block;width:100%;height:auto}
 .then{position:absolute;left:12px;padding:7px 12px;font-size:14px;z-index:4;display:none;max-width:270px}
-.then span{color:var(--mute)}.then.soon{background:#ff6a1a;color:#fff;font-size:17px;font-weight:700;padding:9px 14px}.then{box-sizing:border-box}.then .tL1,.then .tL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.then .tL1{font-size:.85em}.then .tL2{font-size:1.15em;font-weight:800;margin-top:2px}.then i{font-style:normal}.then .tAr{width:24px;height:24px;vertical-align:-5px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.then.soon span{color:#fff;opacity:.9}
+.then span{color:var(--mute)}.then.soon{background:#ff6a1a;color:#fff;font-size:17px;font-weight:700;padding:9px 14px}.then{box-sizing:border-box;width:270px}.then .tL1,.then .tL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.then .tL1{font-size:.85em}.then .tL2{font-size:1.15em;font-weight:800;margin-top:2px}.then i{font-style:normal}.then .tAr{width:24px;height:24px;vertical-align:-5px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.then.soon span{color:#fff;opacity:.9}
 .alerts{position:absolute;left:12px;top:var(--at,12px);width:270px;display:grid;gap:7px;z-index:4;overflow:hidden;align-content:start}.alerts .rin{animation:alUp .45s ease-out}@keyframes alUp{from{transform:translateY(60%);opacity:.3}to{transform:none;opacity:1}}
 .alert{padding:8px 10px;display:flex;gap:9px;align-items:center;font-size:13px;line-height:1.25}
 .alert .ic{flex:none;width:28px;height:28px;font-size:13px;border-radius:50%;display:grid;place-items:center;font-weight:800}
@@ -1357,7 +1357,8 @@ const onPos=p=>{
  ovtShow();restrShow();repNear();roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}try{wxTickW(p)}catch{}
  if(a){const dist=a.off-nav.along;showMan(a,dist);try{drawManArr(a,dist)}catch{}showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}try{wxTick()}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
-  if(nx&&gap<1500){$('then').style.display='block';$('then').classList.toggle('soon',!!close);$('then').innerHTML=`<div class="tL1"><span>${close?'Logo a seguir':'Depois'}</span> <b>${esc(km(gap))}</b></div><div class="tL2"><svg class="tAr" viewBox="0 0 64 64">${arrow(nx)}</svg><i>${esc(thenTxt(nx))}</i></div>`}else $('then').style.display='none';
+  /* caixa laranja só a 1 km da manobra atual, quando a seguinte vem logo depois */
+   if(nx&&gap<1500&&dist<=1000){$('then').style.display='block';$('then').classList.toggle('soon',!!close);$('then').innerHTML=`<div class="tL1"><span>${close?'Logo a seguir':'Depois'}</span> <b>${esc(km(gap))}</b></div><div class="tL2"><svg class="tAr" viewBox="0 0 64 64">${arrow(nx)}</svg><i>${esc(thenTxt(nx))}</i></div>`}else $('then').style.display='none';
   const s=saidFor(a);const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
   /* manobras seguidas: diz as duas juntas e a seguinte fica avisada */
   const both=t=>{if(!close)return t;const n=short(nx.instruction).replace(/ em direção a.*$/,'');const ns=saidFor(nx);ns.n1k=1;return t+(gap<250?' e logo a seguir, ':` e depois de ${Math.round(gap/50)*50} metros, `)+n.charAt(0).toLowerCase()+n.slice(1)};
@@ -2429,7 +2430,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-09g',VER='v3.5';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-09h',VER='v3.6';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
