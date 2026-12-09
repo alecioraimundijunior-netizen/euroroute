@@ -38,11 +38,11 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 dialog.sumD{width:min(940px,96vw);max-height:94vh;padding:0;overflow:auto;background:#0b0e13;color:#eef2f7;border-radius:22px}
 .sumD .sdh{display:flex;align-items:center;gap:12px;padding:18px 22px;background:linear-gradient(90deg,#1747d6,#2563ff);color:#fff}.sumD .sdh>div{flex:1;min-width:0}.sumD .sdh small{font:700 12px Figtree,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.8}.sumD .sdh h2{margin:2px 0 0;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sumD .sdh .x{background:#fff3;color:#fff}
 #sumBody{padding:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.st{background:#161b23;border:1px solid #232a35;border-radius:16px;padding:14px 16px;min-width:0}.st small{display:block;font:700 12px Figtree,sans-serif;color:#93a0b0;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}.st b{display:block;font:800 30px/1.05 Figtree,sans-serif;white-space:nowrap}.st i{display:block;font-style:normal;font-size:13px;color:#93a0b0;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.st.hero{grid-column:span 2;background:linear-gradient(135deg,#101826,#16233b);border-color:#244078}.st.hero b{font-size:52px}.st.wide{grid-column:span 2}.st.full{grid-column:1/-1}
-.st.or b{color:#ff8a00}.st.gr b{color:#22c55e}.st.rd b{color:#ff4d5e}.st.bl b{color:#60a5fa}
+#sumBody .st{background:#161b23;border:1px solid #232a35;border-radius:16px;padding:14px 16px;min-width:0}#sumBody .st small{display:block;font:700 12px Figtree,sans-serif;color:#93a0b0;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}#sumBody .st b{display:block;font:800 30px/1.05 Figtree,sans-serif;white-space:nowrap}#sumBody .st i{display:block;font-style:normal;font-size:13px;color:#93a0b0;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sumBody .st.hero{grid-column:span 2;background:linear-gradient(135deg,#101826,#16233b);border-color:#244078}#sumBody .st.hero b{font-size:52px}#sumBody .st.wide{grid-column:span 2}#sumBody .st.full{grid-column:1/-1}
+#sumBody .st.or b{color:#ff8a00}#sumBody .st.gr b{color:#22c55e}#sumBody .st.rd b{color:#ff4d5e}#sumBody .st.bl b{color:#60a5fa}
 .sbar{height:10px;border-radius:5px;background:#232a35;margin-top:10px;overflow:hidden}.sbar>div{height:100%;background:linear-gradient(90deg,#2563ff,#22c55e);border-radius:5px}
-@media(max-width:700px){#sumBody{grid-template-columns:repeat(2,1fr)}.st.hero b{font-size:40px}.st b{font-size:24px}}
+@media(max-width:700px){#sumBody{grid-template-columns:repeat(2,1fr)}#sumBody .st.hero b{font-size:40px}#sumBody .st b{font-size:24px}}
 #spdC{cursor:pointer}
 
 /* teclado próprio da app: pequeno, em baixo, não tapa os resultados */
@@ -1188,7 +1188,9 @@ const panel=(along,force)=>{
  else if(rem>tl){pauseAt=along+left*(tl/rem);$('tachoP').textContent=`A viagem passa o limite: pausa de 45 min daqui a ${km(pauseAt-along)}. No menu, toque em P Parques para escolher o parque.`}
  else $('tachoP').textContent=`${hm(lim-tl)} de 4 h 30 conduzidas. Chega sem pausa obrigatória.`;
  const items=[...wps.filter(w=>w.along!=null).map((w,k)=>({along:w.along,nm:w.nm,sub:'Ponto de passagem',c:'d-wp',i:String(k+1),hl:1})),...rt.inc.map(x=>({...x})),...rt.fuel.filter(x=>x.good).map(x=>({...x})),...camItems()].filter(x=>x.along>along-50);
- const vp=via&&items.find(x=>x.park&&x.nm===via.nm);if(vp){vp.hl=1;vp.sub='Paragem escolhida · pausa de 45 min';pauseAt=null}
+ const vp=via&&items.find(x=>x.park&&x.nm===via.nm);if(vp){vp.hl=1;vp.viaX=1;vp.sub='Paragem escolhida · toque para desmarcar';pauseAt=null}
+ /* a paragem escolhida fica sempre na lista (mesmo que o parque já não venha na lista de postos da rota nova) */
+ else if(via&&rt.viaAlong!=null&&rt.viaAlong>along-50){items.push({along:rt.viaAlong,nm:via.nm,sub:'Paragem escolhida · toque para desmarcar',c:'d-park',i:'P',hl:1,viaX:1,pos:via.pos});pauseAt=null}
  if(pauseAt){const pk=items.filter(x=>x.park&&x.along<=pauseAt).pop();if(pk){pk.hl=1;pk.nm+=' · pausa';pk.sub='Pausa de 45 min sugerida aqui'}else items.push({along:pauseAt,nm:'Pausa obrigatória 45 min',sub:'Sem parque de camiões antes deste ponto',c:'d-park',i:'P',hl:1})}
  items.sort((a,b)=>a.along-b.along);
  const tShort=sec=>{const m=Math.max(0,Math.round(sec/60));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')},r0=remTime(along);
@@ -1196,9 +1198,11 @@ const panel=(along,force)=>{
  rows.unshift({km:'',nm:nav.on?'Você está aqui':'Partida',sub:nav.on?(spanAt(nav.i)?.road||''):origin?.label||'',c:'',i:'▲'});
  if(rows.length===1)rows.push({km:'',nm:'Sem perigos nem avisos',sub:'A procurar postos e avisos ao longo da rota',c:'',i:''});
  rows.push({km:km(left),t:tShort(rem),nm:dest.address.label,sub:'Chegada '+clock(arr),c:'d-end',i:'●'});
- panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&s.src.pos?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}${s.t?`<small>${esc(s.t)}</small>`:''}</span><span class="dot ${s.c||''}">${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
+ panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&(s.src.pos||s.src.viaX)?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}${s.t?`<small>${esc(s.t)}</small>`:''}</span><span class="dot ${s.c||''}">${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
 };
-$('stops').addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;const x=panel.rows?.[+k]?.src;if(!x||!x.pos)return;
+$('stops').addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;const x=panel.rows?.[+k]?.src;if(!x)return;
+ if(x.viaX&&via){if(Date.now()-(panel.viaArm||0)<6000){panel.viaArm=0;const n=via.nm;via=null;toast('Paragem retirada: '+n);say('Paragem retirada.');plan(nav.on?nav.pos:null,'parque')}else{panel.viaArm=Date.now();toast('Toque outra vez para deixar de parar em '+via.nm)}return}
+ if(!x.pos)return;
  const t=x.c==='d-radar'||x.c==='d-zone'?'cam':x.c==='d-jam'||x.c==='d-work'?'inc':(x.park||x.fuel)?'place':null;if(t)openPoi({t,o:rt.fuel.find(f=>f.id===x.id)||x,list:1})});
 /* lista completa de manobras: abre no menu, em "Ver informação da rota" */
 const openInfo=()=>{
