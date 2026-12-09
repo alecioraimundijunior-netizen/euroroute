@@ -793,13 +793,15 @@ const build=route=>{
 };
 /* postos ao longo da rota (HERE Browse) */
 const INC={accident:['Acidente','d-jam','!'],disabledVehicle:['Veículo parado na berma','d-jam','!'],roadHazard:['Perigo na estrada','d-jam','!'],construction:['Obras','d-work','O'],laneRestriction:['Via condicionada','d-work','O'],roadClosure:['Estrada cortada','d-jam','X'],congestion:['Trânsito parado','d-jam','!'],weather:['Mau tempo','d-jam','!'],massTransit:['Aviso','d-work','!'],plannedEvent:['Evento','d-work','!'],other:['Aviso','d-work','!']};
+/* nomes de parques/postos que a HERE manda em inglês → português */
+const ptNm=t=>String(t||'').replace(/^lay[\s-]?by\b\s*/i,'Berma ').replace(/\btruck\s*stop\b/ig,'Paragem de camiões').replace(/\btruck\s*park(?:ing)?\b/ig,'Parque de camiões').replace(/\blorry\s*park\b/ig,'Parque de camiões').replace(/\brest\s*area\b/ig,'Área de repouso').replace(/\bservice\s*area\b/ig,'Área de serviço').replace(/\bpicnic\s*area\b/ig,'Área de piquenique').replace(/\bcar\s*park\b/ig,'Parque').replace(/\bparking\s*lot\b/ig,'Parque').replace(/\s{2,}/g,' ').trim();
 const loadFuel=async r=>{
  try{const parts=await batch(rings(24000),c=>api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&in=circle:${c.lat},${c.lng};r=14000&categories=700-7600-0116,700-7900-0131,700-7900-0132,400-4300-0199&limit=100&lang=pt-PT`));
   if(r!==rt)return;const out=[];
   parts.flatMap(d=>d.items||[]).forEach(it=>{const L=locate(it.position);const ids=(it.categories||[]).map(c=>c.id);
    const park=ids.some(c=>c==='700-7900-0131'||c==='700-7900-0132'),fuel=ids.some(c=>c==='700-7600-0116'||c==='400-4300-0199');if(L.d>(park?2000:500))return;const svc=ids.includes('700-7900-0132'),sa=ids.includes('400-4300-0199'),ch=(it.chains||[]).map(c=>c.name).join(' '),h24=(it.openingHours||[]).some(o=>(o.text||[]).some(t=>/00:00\s*-\s*24:00/.test(t)));
-   const o=out.find(o=>Math.abs(o.along-L.along)<1500&&Math.abs(o.away-L.d)<700);if(o){o.park=o.park||park;o.fuel=o.fuel||fuel;o.svc=o.svc||svc;o.sa=o.sa||sa;o.ch=o.ch||ch;o.h24=o.h24||h24;if(park&&!o.parkPos){o.parkPos=it.position;o.nm=it.title;o.id=it.id}return}
-   out.push({along:L.along,away:L.d,nm:it.title,id:it.id,city:it.address?.city||'',pos:it.position,parkPos:park?it.position:null,park,fuel,svc,sa,ch,h24})});
+   const o=out.find(o=>Math.abs(o.along-L.along)<1500&&Math.abs(o.away-L.d)<700);if(o){o.park=o.park||park;o.fuel=o.fuel||fuel;o.svc=o.svc||svc;o.sa=o.sa||sa;o.ch=o.ch||ch;o.h24=o.h24||h24;if(park&&!o.parkPos){o.parkPos=it.position;o.nm=ptNm(it.title);o.id=it.id}return}
+   out.push({along:L.along,away:L.d,nm:ptNm(it.title),id:it.id,city:it.address?.city||'',pos:it.position,parkPos:park?it.position:null,park,fuel,svc,sa,ch,h24})});
   const bb=rt.pts.reduce((b,q)=>[Math.min(b[0],q.lat),Math.max(b[1],q.lat),Math.min(b[2],q.lng),Math.max(b[3],q.lng)],[90,-90,180,-180]);
   myPois.filter(m=>(m.cat==='park'||m.cat==='fuel')&&m.lat>bb[0]-.03&&m.lat<bb[1]+.03&&m.lng>bb[2]-.04&&m.lng<bb[3]+.04).forEach(m=>{const pos={lat:m.lat,lng:m.lng},L=locate(pos);if(L.d>2000)return;
    const o=out.find(o=>hav(o.parkPos||o.pos,pos)<300);if(o){o.mine=m.nm;if(m.cat==='park'){o.park=true;o.parkPos=o.parkPos||pos}return}
@@ -1001,7 +1003,7 @@ const loadAmb=async()=>{if(!map)return;const z=map.getZoom(),zA=liteOn?10:9;if(!
  if(todo.length>(liteOn?6:12))todo.length=liteOn?6:12;
  await Promise.all(todo.map(async([la,ln,k])=>{ambCells.set(k,{t:now,items:[]});try{const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${((la+.5)*C).toFixed(4)},${((ln+.5)*C).toFixed(4)}&in=bbox:${(ln*C).toFixed(4)},${(la*C).toFixed(4)},${((ln+1)*C).toFixed(4)},${((la+1)*C).toFixed(4)}&categories=700-7600-0116,700-7900-0131,700-7900-0132,400-4300-0199&limit=100&lang=pt-PT`);
   const items=[];(d.items||[]).forEach(it=>{const ids=(it.categories||[]).map(c=>c.id),ch=(it.chains||[]).map(c=>c.name).join(' '),park=ids.some(c=>c.startsWith('700-7900-013')),sa=ids.includes('400-4300-0199'),fuel=ids.includes('700-7600-0116')||sa,svc=ids.includes('700-7900-0132');
-   if(!(park||sa||(fuel&&BIGF.test(it.title+' '+ch))))return;items.push({id:it.id,nm:it.title,pos:it.position,city:it.address?.city||'',park,fuel,sa,svc,ch,parkPos:park?it.position:null,amb:1})});ambCells.get(k).items=items}catch{ambCells.delete(k)}}));
+   if(!(park||sa||(fuel&&BIGF.test(it.title+' '+ch))))return;items.push({id:it.id,nm:ptNm(it.title),pos:it.position,city:it.address?.city||'',park,fuel,sa,svc,ch,parkPos:park?it.position:null,amb:1})});ambCells.get(k).items=items}catch{ambCells.delete(k)}}));
  drawAmb();loadLayAmb()};
 /* áreas de repouso perto do camião, mesmo sem rota (OpenStreetMap), em células de ~30 km guardadas 30 min */
 const layCells=new Map(),OVP=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let layBusy=false;
@@ -2192,10 +2194,10 @@ const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ')
  else if(sKind==='addr'||sKind==='online'){const rc=recent.filter(r=>r.pos).map(r=>({nm:r.label,sub:'🕘 Pesquisado antes',pos:r.pos,q:r.q})).filter(f);if(q.length<3){sItems=rc;sRender.empty=sKind==='addr'?'Escreva pelo menos 3 letras.':'Escreva o nome do sítio.';return sRender()}
   const c=herePos(),u=sKind==='addr'?`https://autosuggest.search.hereapi.com/v1/autosuggest?q=${encodeURIComponent(q)}&at=${c.lat},${c.lng}&lang=pt-PT&limit=10&result_types=address,place,city,area`:`https://discover.search.hereapi.com/v1/discover?q=${encodeURIComponent(q)}&at=${c.lat},${c.lng}&lang=pt-PT&limit=15`;
   if(useTT()){const d=await ttApi(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?language=pt-PT&limit=12&typeahead=true&lat=${c.lat}&lon=${c.lng}`);if($('sIn').value.trim()!==q)return;sItems=rc.slice(0,3).concat((d.results||[]).filter(x=>x.position).map(x=>({nm:x.poi?.name||x.address?.freeformAddress||'',sub:x.poi?.name?x.address?.freeformAddress||'':[x.address?.municipality,x.address?.country].filter(Boolean).join(', '),pos:{lat:x.position.lat,lng:x.position.lon},k:x.dist!=null?km(x.dist):''})));return sRender()}
-  const d=await api(u);if($('sIn').value.trim()!==q)return;sItems=(d.items||[]).filter(x=>x.position).map(x=>({nm:x.title,sub:x.address?.label!==x.title?x.address?.label:(x.categories?.[0]?.name||''),pos:x.position,k:x.distance!=null?km(x.distance):''}))}
+  const d=await api(u);if($('sIn').value.trim()!==q)return;sItems=(d.items||[]).filter(x=>x.position).map(x=>({nm:ptNm(x.title),sub:x.address?.label!==x.title?x.address?.label:(x.categories?.[0]?.name||''),pos:x.position,k:x.distance!=null?km(x.distance):''}))}
  else if(sKind==='places'){const cats={park:'700-7900-0131,700-7900-0132',fuel:'700-7600-0116',sa:'400-4300-0199',svc:'700-7900-0132'}[sCat];
   if(rt&&nav.on||rt){sItems=rt.fuel.filter(x=>x.along>(nav.along||0)&&(sCat==='park'?x.park:sCat==='fuel'?x.fuel:sCat==='sa'?x.sa:x.svc)).map(x=>({nm:x.nm,sub:'Na rota · '+[x.city,x.mine&&'★'].filter(Boolean).join(' '),pos:x.parkPos||x.pos,k:km(x.along-(nav.along||0))}))}else sItems=[];
-  if(!sItems.length){const c=herePos();const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&categories=${cats}&limit=40&lang=pt-PT`);sItems=(d.items||[]).map(x=>({nm:x.title,sub:x.address?.label||'',pos:x.position,k:km(x.distance||0)}))}
+  if(!sItems.length){const c=herePos();const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&categories=${cats}&limit=40&lang=pt-PT`);sItems=(d.items||[]).map(x=>({nm:ptNm(x.title),sub:x.address?.label||'',pos:x.position,k:km(x.distance||0)}))}
   sItems=sItems.filter(f)}
  else if(sKind==='saved'){sItems=[...favs.map(x=>({nm:x.nm,sub:'Parque guardado'+(x.city?' · '+x.city:''),pos:x.pos})),...myPois.map(m=>({nm:m.nm,sub:'★ '+(PCAT[m.cat]||PCAT.other)[2],pos:{lat:m.lat,lng:m.lng}}))].filter(f);sItems.forEach(x=>x.k=distTxt(x.pos));sRender.empty=myPois.length||favs.length?'Nada encontrado.':'Ainda não tem pontos guardados. Importe-os em Configurações.'}
  else if(sKind==='hist'){sItems=recent.map(r=>({nm:r.label,sub:r.q&&r.q!==r.label?r.q:'',pos:r.pos,q:r.q})).filter(f);sRender.empty='Ainda não há destinos no histórico.'}
@@ -2220,7 +2222,7 @@ const arrived=()=>{const at=nav.pos;wps=[];say('Chegou ao destino.');tripEnd();n
 const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.dataset.lat?{lat:+d.dataset.lat,lng:+d.dataset.lng}:await here().catch(()=>null);if(!p){toast('Sem GPS');return}
  try{const r=await api(`https://browse.search.hereapi.com/v1/browse?at=${p.lat},${p.lng}&categories=700-7900-0131,700-7900-0132&limit=10&lang=pt-PT`);
   const mine=[...favs.map(f=>({nm:f.nm,pos:f.pos})),...myPois.filter(m=>m.cat==='park').map(m=>({nm:m.nm,pos:{lat:m.lat,lng:m.lng}}))].map(x=>({...x,d:hav(p,x.pos)})).filter(x=>x.d<30000);
-  const all=[...mine,...(r.items||[]).map(x=>({nm:x.title,pos:x.position,d:x.distance??hav(p,x.position)}))].sort((a,b)=>a.d-b.d);const b=all[0];
+  const all=[...mine,...(r.items||[]).map(x=>({nm:ptNm(x.title),pos:x.position,d:x.distance??hav(p,x.position)}))].sort((a,b)=>a.d-b.d);const b=all[0];
   if(!b){toast('Não encontrei parques de camiões perto');say('Não encontrei parques de camiões perto.');return}
   toast(`Parque mais próximo: ${b.nm} (${km(b.d)})`);$('from').value='A minha localização';pinFrom=null;await goPlace(b.pos,b.nm);if(rt)startNav(false)}catch(e){toast(e.message)}};
 const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;setTimeout(()=>{try{drawAmb();drawMine()}catch{}},0);dest=null;via=null;wps=[];renderWps();clearTrip();
@@ -2346,7 +2348,7 @@ let aiPlace={t:0,p:null,txt:''},aiNear=[];
 const aiWhere=async()=>{const p=await aiPos();if(!p)return null;if(!aiPlace.p||hav(aiPlace.p,p)>800||Date.now()-aiPlace.t>300000){aiPlace={t:Date.now(),p,txt:await revgeo(p)||''}}return{p,txt:aiPlace.txt}};
 const NEAR={parque:'700-7900-0131,700-7900-0132',posto:'700-7600-0116',area_servico:'400-4300-0199',restaurante:'100-1000',oficina:'700-7850',supermercado:'600-6300-0066',lavagem:'700-7600-0322'};
 const nearFind=async(cat,q,p)=>{const u=q?`https://discover.search.hereapi.com/v1/discover?q=${encodeURIComponent(q)}&at=${p.lat},${p.lng}&limit=8&lang=pt-PT`:`https://browse.search.hereapi.com/v1/browse?at=${p.lat},${p.lng}&categories=${NEAR[cat]||NEAR.parque}&limit=8&lang=pt-PT`;
- const d=await api(u);let out=(d.items||[]).map(x=>({nome:x.title,pos:x.position,distancia_m:Math.round(x.distance??hav(p,x.position)),morada:x.address?.label||''}));
+ const d=await api(u);let out=(d.items||[]).map(x=>({nome:ptNm(x.title),pos:x.position,distancia_m:Math.round(x.distance??hav(p,x.position)),morada:x.address?.label||''}));
  if(cat==='parque'&&!q){const mine=[...favs.map(f=>({nome:f.nm+' (guardado)',pos:f.pos})),...myPois.filter(m=>m.cat==='park').map(m=>({nome:m.nm+' (meu ponto)',pos:{lat:m.lat,lng:m.lng}}))].map(x=>({...x,distancia_m:Math.round(hav(p,x.pos)),morada:''})).filter(x=>x.distancia_m<30000);out=[...mine,...out]}
  return out.sort((a,b)=>a.distancia_m-b.distancia_m)};
 const aiRun=async(n,a)=>{a=a||{};const wait=()=>new Promise(r=>{const w=()=>nav.busy?setTimeout(w,300):r();setTimeout(w,300)});
@@ -2550,7 +2552,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-09o',VER='v4.0';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-09p',VER='v4.1';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
