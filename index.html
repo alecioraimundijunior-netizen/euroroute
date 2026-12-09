@@ -29,6 +29,8 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .mapw{position:relative;flex:1}
 #map{position:absolute;inset:0;touch-action:none}#omap{touch-action:none}
 #omap{position:absolute;inset:0;display:none;z-index:1;background:#e8e6e1}#omap.on{display:block}body.night #omap{background:#1c2129}
+/* modo noite: botões do mapa (camadas, + e −, GPS) escuros com o símbolo branco */
+body.night .H_ctl .H_btn,body.night .H_ctl .H_grp,body.night .H_zoom,body.night .H_overlay{background:#0b0e13!important;color:#fff!important;border-color:#2a313c!important}body.night .H_ctl .H_icon,body.night .H_ctl .H_icon *{fill:#fff!important}body.night .H_zoom .H_btn+.H_btn,body.night .H_ctl .H_grp>.H_btn{border-color:#2a313c!important}body.night .rb.loc:not(.on){background:#0b0e13;color:#fff}body.night .rb.loc.on{color:#fff}
 .omtag{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;background:#11151c;color:#fff;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;display:none}#omap.on~.omtag{display:block}
 .poid div{padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.poid div b{display:inline-block;min-width:110px;color:var(--mute);font-weight:600}.poid a{color:var(--route)}
 .mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.mrow b{font-size:15px}.mrow span{font-size:13px;color:var(--mute)}
@@ -322,7 +324,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  </div>
  <div class="sbox"><h3 class="sh">Avisos e sons</h3>
  <label class="chk"><input type="checkbox" id="sLimChg"><span><b>Som quando o limite muda</b><br>Duas notas suaves e o sinal do limite pisca.</span></label>
- <label class="chk"><input type="checkbox" id="sOver"><span><b>Aviso de excesso de velocidade</b><br>Uma vez só, com calma: “O limite aqui é …”. Não repete até baixar a velocidade ou o limite mudar.</span></label>
+ <label class="chk"><input type="checkbox" id="sOver"><span><b>Dizer o limite quando muda</b><br>Uma vez só, quando o limite da estrada muda: “Limite 90.” Não repete.</span></label>
  <label class="chk"><input type="checkbox" id="sBeep"><span><b>Apito no radar</b><br>Pi-pi-pi ao passar num radar fixo (mais rápido se for acima do limite). Não apita onde a lei não deixa.</span></label>
  </div>
  <div class="sbox"><h3 class="sh">Voz</h3>
@@ -1351,9 +1353,12 @@ const onPos=p=>{
  $('spdC').classList.toggle('over',sp!=null&&sp>lim+3);{/* conta-rotações: o limite fica a 85% do arco; acima do limite entra no vermelho */const f=sp==null?0:Math.min(100,sp/Math.max(1,lim)*85);$('spRing').setAttribute('stroke-dasharray',f.toFixed(1)+' 100');$('spFill').style.opacity=f<1?0:1;$('spdC').classList.toggle('hot',sp!=null&&sp>95)}
  /* limite mudou: som curto e suave e o sinal pisca (só depois de 2 leituras iguais, para não reagir a falhas) */
  if(lim!==nav.lim){if(nav.limC===lim)nav.limN=(nav.limN||0)+1;else{nav.limC=lim;nav.limN=1}
-  if(nav.limN>=2){const had=nav.lim!=null;nav.lim=lim;nav.over=0;nav.overT=0;if(had&&limChime){chime(lim>(nav.limPrev||lim)?1:0);const L=$('lim');L.classList.remove('chg');void L.offsetWidth;L.classList.add('chg')}nav.limPrev=lim}}
+  if(nav.limN>=2){const had=nav.lim!=null;nav.lim=lim;nav.over=0;nav.overT=0;if(had&&limChime){chime(lim>(nav.limPrev||lim)?1:0);const L=$('lim');L.classList.remove('chg');void L.offsetWidth;L.classList.add('chg')}
+   /* o limite mudou (80→90, 90→70…): diz uma só vez o novo limite; não repete o mesmo valor nem fala outra vez antes de 20 s */
+   if(had&&overWarn&&lim!==nav.limSaid&&Date.now()-(nav.limSaidT||0)>20000){nav.limSaid=lim;nav.limSaidT=Date.now();setTimeout(()=>say(`Limite ${lim}.`),limChime?400:0)}
+   nav.limPrev=lim}}
  /* passou o limite: um aviso calmo, uma só vez, até voltar abaixo do limite ou o limite mudar */
- if(overWarn&&sp!=null&&nav.lim){if(sp>nav.lim+5){nav.overT=nav.overT||Date.now();if(!nav.over&&Date.now()-nav.overT>4000){nav.over=1;chime(0);setTimeout(()=>say(`O limite aqui é ${nav.lim}.`),350)}}else if(sp<=nav.lim){nav.overT=0;nav.over=0}}
+ if(overWarn&&sp!=null&&nav.lim){if(sp>nav.lim+5){nav.overT=nav.overT||Date.now();if(!nav.over&&Date.now()-nav.overT>4000){nav.over=1}}else if(sp<=nav.lim){nav.overT=0;nav.over=0}}
  const A=pts[best.i],B=pts[Math.min(pts.length-1,best.i+1)];
  const on=best.d<40,at=on?{lat:A.lat+(B.lat-A.lat)*best.t,lng:A.lng+(B.lng-A.lng)*best.t}:p;if(!nav.sim)publish(false,p);truckM.setVisibility(true);
  /* rumo: direção da estrada uns 40 m à frente (os pontos da rota podem estar colados e dar rumos errados); fora da rota usa o rumo do GPS */
@@ -2338,7 +2343,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  const N=36,pt=a=>{const r=a*Math.PI/180;return(50+46*Math.cos(r)).toFixed(2)+' '+(50+46*Math.sin(r)).toFixed(2)};let h='';
  for(let i=0;i<N;i++){const a0=135+270*i/N,a1=135+270*(i+1)/N+(i<N-1?.6:0);h+=`<path d="M${pt(a0)}A46 46 0 0 1 ${pt(a1)}" stroke="${col((i+.5)/N)}"/>`}
  $('spTrk').innerHTML=h;$('spFill').innerHTML=h}
-const BUILD='2026-12-09b',VER='v3.4';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-09c',VER='v3.4';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
