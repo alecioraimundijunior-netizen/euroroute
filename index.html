@@ -29,6 +29,14 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .mapw{position:relative;flex:1}
 #map{position:absolute;inset:0;touch-action:none}#omap{touch-action:none}
 #omap{position:absolute;inset:0;display:none;z-index:1;background:#e8e6e1}#omap.on{display:block}body.night #omap{background:#1c2129}
+/* teclado próprio da app: pequeno, em baixo, não tapa os resultados */
+.kb{position:fixed;left:50%;bottom:0;translate:-50% 0;width:min(760px,100vw);box-sizing:border-box;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:#d5d9e0;border-radius:14px 14px 0 0;box-shadow:0 -8px 24px -10px #0006;z-index:2147483000;display:none;user-select:none;-webkit-user-select:none;touch-action:manipulation;margin:0;border:0}
+.kb.on{display:block}.kb .r{display:flex;gap:5px;margin:0 0 5px}.kb .r:last-child{margin:0}
+.kb button{flex:1 1 0;min-width:0;height:40px;border:0;border-radius:8px;background:#fff;color:#11151c;font:600 19px Figtree,Arial,sans-serif;box-shadow:0 1px 0 #0003;padding:0;cursor:pointer}
+.kb button:active{background:#aab3c0}.kb button.f{background:#aeb6c2;font-size:15px}.kb button.w{flex:5 1 0}.kb button.go{background:var(--route,#2563ff);color:#fff;flex:1.6 1 0}.kb button.on{background:#11151c;color:#fff}
+body.night .kb{background:#1b2028}body.night .kb button{background:#3a414c;color:#fff;box-shadow:0 1px 0 #000}body.night .kb button.f{background:#262c35}body.night .kb button:active{background:#59616e}
+dialog.kbUp{margin-top:6px!important;max-height:calc(100dvh - var(--kbh,0px) - 14px)!important;overflow:auto}
+
 /* modo noite: botões do mapa (camadas, + e −, GPS) escuros com o símbolo branco */
 body.night .H_ctl .H_btn,body.night .H_ctl .H_grp,body.night .H_zoom,body.night .H_overlay{background:#0b0e13!important;color:#fff!important;border-color:#2a313c!important}body.night .H_ctl .H_icon,body.night .H_ctl .H_icon *{fill:#fff!important}body.night .H_zoom .H_btn+.H_btn,body.night .H_ctl .H_grp>.H_btn{border-color:#2a313c!important}body.night .rb.loc:not(.on){background:#0b0e13;color:#fff}body.night .rb.loc.on{color:#fff}
 .omtag{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;background:#11151c;color:#fff;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;display:none}#omap.on~.omtag{display:block}
@@ -112,6 +120,8 @@ body.night .H_ctl .H_btn,body.night .H_ctl .H_grp,body.night .H_zoom,body.night 
 .svc{display:flex;flex-wrap:wrap;gap:6px}.svc span{border:1px solid var(--line);border-radius:10px;padding:4px 9px;font-weight:700;font-size:13px}.poiTop{display:flex;align-items:center;gap:14px;margin:4px 0 10px}.poiTop .pic{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;color:#fff;font:800 24px Figtree,sans-serif;flex:none}.poiTop .pt{font-size:20px;font-weight:800}.poiTop #poiOpen{display:block;margin-top:2px}.open{color:#16a34a;font-weight:800}.closed{color:var(--red);font-weight:800}.rb.loc.on{background:var(--route);color:#fff}
 .rb{min-width:46px;height:46px;border-radius:23px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--panel);color:var(--ink);font:800 13px Figtree,sans-serif;padding:0 14px;box-shadow:0 10px 24px -12px #0006}
 .rb.go{background:var(--route);color:#fff}.rb.park{background:var(--org);color:#fff;font-size:20px}.rb svg{width:20px;height:20px}.rb.loc svg{width:21px;height:21px}.voice .mic svg{width:17px;height:17px}
+/* botão do microfone: redondo azul com o microfone branco, do tamanho do botão P */
+.voice{width:46px;min-width:46px;padding:0!important;justify-content:center;gap:0;background:var(--route);color:#fff;box-shadow:0 10px 24px -12px #0006}.voice .vt{display:none!important}.voice .mic{background:transparent;width:46px;height:46px}.voice .mic svg{width:22px;height:22px}.voice.on{background:var(--red);animation:pulse 1s ease-in-out infinite}.voice.on .mic{background:transparent;animation:none}
 .pk{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .pk.best{background:var(--soft);border-radius:12px;padding:12px;margin:4px 0}
 .pk strong{font-size:17px}.pk span{display:block;font-size:14px;color:var(--mute)}
@@ -250,7 +260,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
    <button class="rb park" id="parkBtn" title="Procurar parque">P</button>
    <button class="rb stop" id="stop" hidden>Parar</button>
    <button class="rb" id="center" hidden>Recentrar</button>
-   <button class="voice" id="voice"><span class="mic"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="7" y="2" width="8" height="12" rx="4" fill="#fff"/><path d="M4 10a7 7 0 0 0 14 0M11 17v3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span><span class="vt">“Ei GPS”</span></button>
+   <button class="voice" id="voice" title="Ei GPS" aria-label="Falar com o GPS (Ei GPS)"><span class="mic"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="7" y="2" width="8" height="12" rx="4" fill="#fff"/><path d="M4 10a7 7 0 0 0 14 0M11 17v3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span><span class="vt">“Ei GPS”</span></button>
    <button class="rb" id="menuBtn" title="Menu"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   </div>
   <div class="welc" id="welc"></div>
@@ -305,6 +315,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
  <p class="hint" style="margin:0 0 6px">Ícone do veículo no mapa:</p>
  <div class="chips" id="vehSel" style="padding:0 0 8px"><button type="button" data-v="arrow">Seta</button><button type="button" data-v="truck">Camião</button><button type="button" data-v="car">Carro</button></div>
+ <label class="chk"><input type="checkbox" id="sKbApp"><span><b>Teclado pequeno da app</b><br>Ao escrever (rotas, locais, pesquisa) aparece um teclado pequeno em baixo que não tapa os resultados. Desligado, volta o teclado do tablet.</span></label>
  <label class="chk"><input type="checkbox" id="sAutoN"><span><b>Modo noite automático</b><br>Escurece o mapa sozinho quando o sol se põe e volta a dia quando nasce, conforme o sítio onde está.</span></label>
  <label class="chk"><input type="checkbox" id="sWx"><span><b>Avisos do tempo</b><br>Avisa de nevoeiro, chuva forte, neve, gelo, trovoada, vento forte e calor, onde está e à frente na rota (até 120 km). Dados Open-Meteo.</span></label>
  <label class="chk"><input type="checkbox" id="sFocus"><span><b>Modo foco a conduzir</b><br>Com o camião a andar, o mapa à volta fica esbatido e só a rota e os nomes das estradas da rota ficam nítidos. Tocar no mapa volta ao normal.</span></label>
@@ -2356,7 +2367,34 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  const N=36,pt=a=>{const r=a*Math.PI/180;return(50+46*Math.cos(r)).toFixed(2)+' '+(50+46*Math.sin(r)).toFixed(2)};let h='';
  for(let i=0;i<N;i++){const a0=135+270*i/N,a1=135+270*(i+1)/N+(i<N-1?.6:0);h+=`<path d="M${pt(a0)}A46 46 0 0 1 ${pt(a1)}" stroke="${col((i+.5)/N)}"/>`}
  $('spTrk').innerHTML=h;$('spFill').innerHTML=h}
-const BUILD='2026-12-09e',VER='v3.5';$('verTag').textContent=VER;$('verS').textContent=VER;
+
+/* teclado próprio: o teclado do sistema tapava metade do ecrã. Este é pequeno, fica em baixo e o diálogo sobe para os resultados ficarem à vista.
+   Desliga-se nas Configurações (volta o teclado do sistema). Não é usado em campos de senha/chave. */
+{let kbOn=store.get('kbApp',true),tgt=null,lay='abc',caps=false;const kb=document.createElement('div');kb.className='kb';kb.setAttribute('aria-hidden','true');
+ const L={abc:['1234567890','qwertyuiop','asdfghjklç','⇧zxcvbnm⌫','123 áé ,␣.⏎ ▾'],num:['1234567890','-/:;()€&@"','.,?!\'+°ºª⌫','abc áé ␣⏎ ▾'],acc:['áàâãéêíóôõ','úüçñ-\'.,?!','abc 123 ␣⌫⏎ ▾']};
+ const lbl={'⇧':'⇧','⌫':'⌫','␣':'espaço','⏎':'OK','▾':'▾','123':'123','abc':'ABC','áé':'áç'};
+ const draw=()=>{kb.innerHTML=L[lay].map(r=>{const t=r.includes(' ')?r.split(' ').flatMap(x=>lbl[x]?[x]:[...x]):[...r];return'<div class="r">'+t.filter(Boolean).map(k=>{const sp=lbl[k]!==undefined&&k.length>0&&(k.length>1||'⇧⌫␣⏎▾'.includes(k));const c=k==='␣'?'w':k==='⏎'?'go':sp?'f'+(k==='⇧'&&caps?' on':''):'';const v=!sp&&caps?k.toUpperCase():k;return`<button type="button" tabindex="-1" class="${c}" data-k="${esc(k)}">${esc(sp?lbl[k]:v)}</button>`}).join('')+'</div>'}).join('')};
+ const fits=el=>el&&el.matches&&el.matches('input:not([type]),input[type=text],input[type=search],input[type=number],input[type=tel],input[type=email],input[type=url],textarea')&&!el.readOnly&&!el.disabled&&!/key|chave|senha|pass/i.test(el.id+' '+(el.placeholder||''));
+ const up=on=>{const d=tgt?.closest('dialog');document.querySelectorAll('dialog.kbUp').forEach(x=>{if(x!==d||!on)x.classList.remove('kbUp')});if(on&&d)d.classList.add('kbUp');document.documentElement.style.setProperty('--kbh',on?kb.offsetHeight+'px':'0px')};
+ const show=el=>{tgt=el;const host=el.closest('dialog')||document.body;if(kb.parentNode!==host)host.appendChild(kb);lay=el.type==='number'||el.type==='tel'?'num':'abc';caps=false;draw();kb.classList.add('on');up(true);setTimeout(()=>{try{el.scrollIntoView({block:'nearest'})}catch{}},60)};
+ const hide=()=>{kb.classList.remove('on');up(false);tgt=null};
+ const put=t=>{const el=tgt;if(!el)return;let v=el.value,a,b;try{a=el.selectionStart;b=el.selectionEnd}catch{}if(a==null){a=b=v.length}
+  if(t==='\b'){if(a===b){if(!a)return;a--}v=v.slice(0,a)+v.slice(b);b=a}else{v=v.slice(0,a)+t+v.slice(b);a=b=a+t.length}
+  if(el.maxLength>0&&v.length>el.maxLength)return;el.value=v;try{el.setSelectionRange(a,a)}catch{}el.dispatchEvent(new Event('input',{bubbles:true}))};
+ kb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const k=e.target.closest('button')?.dataset.k;if(!k||!tgt)return;try{navigator.vibrate?.(8)}catch{}
+  if(k==='⌫')return put('\b');if(k==='␣')return put(' ');if(k==='▾'){tgt.blur();return hide()}
+  if(k==='⇧'){caps=!caps;return draw()}if(k==='123'){lay='num';return draw()}if(k==='abc'){lay='abc';return draw()}if(k==='áé'){lay='acc';return draw()}
+  if(k==='⏎'){const el=tgt,ev=new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true});el.dispatchEvent(ev);el.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',bubbles:true}));if(!ev.defaultPrevented&&el.form&&el.isConnected)el.form.requestSubmit();if(document.activeElement!==el||!el.isConnected)hide();return}
+  put(caps?k.toUpperCase():k);if(caps){caps=false;draw()}});
+ kb.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
+ document.addEventListener('focusin',e=>{const el=e.target;if(kbOn&&fits(el)){el.setAttribute('inputmode','none');show(el)}else if(kb.classList.contains('on')&&!kb.contains(el))hide()});
+ document.addEventListener('focusout',e=>{setTimeout(()=>{const a=document.activeElement;if(!fits(a)||!kbOn)hide()},120)});
+ document.addEventListener('close',e=>{if(tgt&&e.target.contains(tgt))hide()},true);
+ /* tocar outra vez no campo volta a abrir o teclado se foi escondido */
+ document.addEventListener('pointerdown',e=>{if(!kbOn||!fits(e.target))return;e.target.setAttribute('inputmode','none');if(document.activeElement===e.target&&!kb.classList.contains('on'))show(e.target)},true);
+ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.setAttribute('inputmode','none')});
+ const sw=$('sKbApp');if(sw){sw.checked=kbOn;sw.onchange=()=>{kbOn=sw.checked;store.set('kbApp',kbOn);document.querySelectorAll('[inputmode="none"]').forEach(x=>x.removeAttribute('inputmode'));hide()}}}
+const BUILD='2026-12-09f',VER='v3.5';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
