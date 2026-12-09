@@ -29,6 +29,17 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .mapw{position:relative;flex:1}
 #map{position:absolute;inset:0;touch-action:none}#omap{touch-action:none}
 #omap{position:absolute;inset:0;display:none;z-index:1;background:#e8e6e1}#omap.on{display:block}body.night #omap{background:#1c2129}
+/* resumo da rota (toque na velocidade) */
+dialog.sumD{width:min(940px,96vw);max-height:94vh;padding:0;overflow:auto;background:#0b0e13;color:#eef2f7;border-radius:22px}
+.sumD .sdh{display:flex;align-items:center;gap:12px;padding:18px 22px;background:linear-gradient(90deg,#1747d6,#2563ff);color:#fff}.sumD .sdh>div{flex:1;min-width:0}.sumD .sdh small{font:700 12px Figtree,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.8}.sumD .sdh h2{margin:2px 0 0;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sumD .sdh .x{background:#fff3;color:#fff}
+#sumBody{padding:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.st{background:#161b23;border:1px solid #232a35;border-radius:16px;padding:14px 16px;min-width:0}.st small{display:block;font:700 12px Figtree,sans-serif;color:#93a0b0;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}.st b{display:block;font:800 30px/1.05 Figtree,sans-serif;white-space:nowrap}.st i{display:block;font-style:normal;font-size:13px;color:#93a0b0;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st.hero{grid-column:span 2;background:linear-gradient(135deg,#101826,#16233b);border-color:#244078}.st.hero b{font-size:52px}.st.wide{grid-column:span 2}.st.full{grid-column:1/-1}
+.st.or b{color:#ff8a00}.st.gr b{color:#22c55e}.st.rd b{color:#ff4d5e}.st.bl b{color:#60a5fa}
+.sbar{height:10px;border-radius:5px;background:#232a35;margin-top:10px;overflow:hidden}.sbar>div{height:100%;background:linear-gradient(90deg,#2563ff,#22c55e);border-radius:5px}
+@media(max-width:700px){#sumBody{grid-template-columns:repeat(2,1fr)}.st.hero b{font-size:40px}.st b{font-size:24px}}
+#spdC{cursor:pointer}
+
 /* teclado próprio da app: pequeno, em baixo, não tapa os resultados */
 .kb{position:fixed;left:50%;bottom:0;translate:-50% 0;width:min(760px,100vw);box-sizing:border-box;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:#d5d9e0;border-radius:14px 14px 0 0;box-shadow:0 -8px 24px -10px #0006;z-index:2147483000;display:none;user-select:none;-webkit-user-select:none;touch-action:manipulation;margin:0;border:0}
 .kb.on{display:block}.kb .r{display:flex;gap:5px;margin:0 0 5px}.kb .r:last-child{margin:0}
@@ -496,6 +507,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="row" style="margin-top:14px"><button class="btn">Guardar</button></div>
 </form></dialog>
 
+<dialog id="sumDlg" class="sumD"><div class="sdh"><div><small>Resumo da rota</small><h2 id="sumTo">—</h2></div><button class="x" type="button" id="sumX" aria-label="Fechar">✕</button></div><div id="sumBody"></div></dialog>
 <dialog id="profDlg"><form method="dialog" id="profForm">
  <h2>Perfil do camião</h2>
  <p>Configure uma vez. A rota respeita peso, altura, largura, comprimento e eixos.</p>
@@ -1372,7 +1384,7 @@ const onPos=p=>{
  if(!hz&&Date.now()-(alerts.t||0)>8000&&!$('alerts').querySelector('.rad'))alerts(alerts.delay||0);
  if(hz){nav.warned[hz.id]=1;say(`Atenção: ${hz.nm} daqui a ${Math.round((hz.along-nav.along)/100)*100} metros.`);alerts(alerts.delay||0)}
  layout();
- const sp=p.speed!=null&&p.speed>=0?Math.round(p.speed*3.6):null;$('spd').textContent=sp??'–';
+ const sp=p.speed!=null&&p.speed>=0?Math.round(p.speed*3.6):null;{const t=Date.now();if(nav.fixT0&&sp>3)nav.mvT=(nav.mvT||0)+Math.min(5000,t-nav.fixT0);nav.fixT0=t;if(sp!=null&&sp<160)nav.vmax=Math.max(nav.vmax||0,sp)}$('spd').textContent=sp??'–';
  const sa=spanAt(nav.i),lim=Math.min(truckCap(),sa?.lim?Math.round(sa.lim*3.6/10)*10:truckCap());$('lim').textContent=lim;
  $('spdC').classList.toggle('over',sp!=null&&sp>lim+3);{/* conta-rotações: o limite fica a 85% do arco; acima do limite entra no vermelho */const f=sp==null?0:Math.min(100,sp/Math.max(1,lim)*85);$('spRing').setAttribute('stroke-dasharray',f.toFixed(1)+' 100');$('spFill').style.opacity=f<1?0:1;$('spdC').classList.toggle('hot',sp!=null&&sp>95)}
  /* limite mudou: som curto e suave e o sinal pisca (só depois de 2 leituras iguais, para não reagir a falhas) */
@@ -1797,7 +1809,7 @@ const tripEnd=()=>{const tr=nav.trip;if(!tr||!nav.on)return;nav.trip=null;tr.dur
  if(tr.dur<120&&tr.km<200)trips=trips.filter(x=>x!==tr);store.set('trips',trips)};
 const startNav=async sim=>{
  if(!sim){const l=tlog[tlog.length-1],gap=!l||Date.now()-l.t>20*60000;if(gap&&!(drvSet&&Date.now()-drvSet.at<20*60000))setTimeout(()=>openDrv(true),1200)}
- if(!sim)tripStart();nav.on=true;nav.sim=sim;nav.cc=undefined;nav.lim=null;nav.limC=null;nav.over=0;nav.overT=0;nav.last=0;nav.off=0;follow=true;nav.said={};spoken=new Map();nav.warned={};nav.mult=4;
+ if(!sim)tripStart();nav.st0=Date.now();nav.sa0=nav.along||0;nav.mvT=0;nav.vmax=0;nav.fixT0=0;nav.on=true;nav.sim=sim;nav.cc=undefined;nav.lim=null;nav.limC=null;nav.over=0;nav.overT=0;nav.last=0;nav.off=0;follow=true;nav.said={};spoken=new Map();nav.warned={};nav.mult=4;
  $('start').hidden=$('sim').hidden=true;$('stop').hidden=false;$('center').hidden=true;$('search').style.display='none';
  map.getViewPort().setPadding(260,40,40,40);
  try{nav.lock=await navigator.wakeLock?.request('screen')}catch{}
@@ -2394,7 +2406,30 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  document.addEventListener('pointerdown',e=>{if(!kbOn||!fits(e.target))return;e.target.setAttribute('inputmode','none');if(document.activeElement===e.target&&!kb.classList.contains('on'))show(e.target)},true);
  if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.setAttribute('inputmode','none')});
  const sw=$('sKbApp');if(sw){sw.checked=kbOn;sw.onchange=()=>{kbOn=sw.checked;store.set('kbApp',kbOn);document.querySelectorAll('[inputmode="none"]').forEach(x=>x.removeAttribute('inputmode'));hide()}}}
-const BUILD='2026-12-09f',VER='v3.5';$('verTag').textContent=VER;$('verS').textContent=VER;
+
+/* resumo da rota: tocar no círculo da velocidade abre um painel grande com chegada, tempos, médias e o próximo ponto de passagem */
+{const T=(k,v,sub,c='')=>`<div class="st ${c}"><small>${k}</small><b>${v}</b>${sub?`<i>${sub}</i>`:''}</div>`;
+ const dur=sec=>{const m=Math.max(0,Math.round(sec/60));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+ const fill=()=>{const now=Date.now(),sp=nav.pos?.speed!=null?Math.round(nav.pos.speed*3.6):null,along=nav.along||0;let h='';
+  const dt=nav.on&&nav.st0?(now-nav.st0)/1000:0,dd=nav.on?Math.max(0,along-(nav.sa0||0)):0,avg=dt>60?dd/dt*3.6:null,mv=(nav.mvT||0)/1000,avgM=mv>60?dd/mv*3.6:null;
+  if(rt&&dest){const rem=remTime(along),left=Math.max(0,rt.dist-along),arr=new Date(now+rem*1000),pc=Math.min(100,Math.max(0,along/rt.dist*100)),delay=Math.round(((rt.dur||0)-(rt.base||rt.dur||0))/60);
+   $('sumTo').textContent=dest.address.label;
+   h+=`<div class="st hero"><small>Chegada</small><b>${clock(arr)}</b><i>${arr.toDateString()!==new Date().toDateString()?arr.toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'short'}):'hoje'}${delay>1?` · trânsito +${delay} min`:''}</i></div>`;
+   h+=T('Tempo restante',dur(rem),'','bl')+T('Distância restante',km(left),'');
+   const w=wps.filter(x=>x.along!=null&&x.along>along).sort((a,b)=>a.along-b.along)[0];
+   if(w){const tw=rem-remTime(Math.min(w.along,rt.dist));h+=`<div class="st wide or"><small>Próximo ponto de passagem</small><b>${dur(tw)} · ${km(w.along-along)}</b><i>${esc(w.nm||'Ponto de passagem')} · chega às ${clock(new Date(now+tw*1000))}</i></div>`}
+   else h+=`<div class="st wide"><small>Próximo ponto de passagem</small><b style="font-size:20px">Sem pontos de passagem</b><i>Vai direto ao destino</i></div>`;
+   h+=T('Hora agora',clock(new Date()),'')+T('Velocidade atual',sp==null?'–':sp+' km/h',nav.lim?`limite ${nav.lim}`:'',sp!=null&&nav.lim&&sp>nav.lim+3?'rd':'gr');
+   h+=T('Velocidade média',avgM?Math.round(avgM)+' km/h':'–',avg?`com paragens: ${Math.round(avg)} km/h`:'desde o início da navegação');
+   h+=T('Velocidade máxima',nav.vmax?nav.vmax+' km/h':'–','nesta viagem')+T('Tempo de viagem',dt?dur(dt):'–',dt?`a andar: ${dur(mv)}`:'')+T('Já percorrido',dd?km(dd):'–',`de ${km(rt.dist)}`);
+   const tl=driveLeft();h+=T('Condução restante',dur(tl),tl<rem?'pausa de 45 min antes de chegar':'chega sem pausa obrigatória',(tl<1800?'rd':tl<rem?'or':'gr')+' wide');
+   h+=`<div class="st wide"><small>Progresso da viagem · ${Math.round(pc)}%</small><div class="sbar"><div style="width:${pc.toFixed(1)}%"></div></div><i>${esc((origin?.address?.label||$('from').value||'Partida').split(',')[0])} → ${esc(dest.address.label.split(',')[0])}</i></div>`}
+  else{$('sumTo').textContent='Sem rota ativa';h+=`<div class="st hero"><small>Velocidade atual</small><b>${sp==null?'–':sp+' km/h'}</b><i>${clock(new Date())}</i></div>`+T('Condução restante',dur(driveLeft()),'')+T('Velocidade máxima',nav.vmax?nav.vmax+' km/h':'–','')+`<div class="st full"><small>Rota</small><b style="font-size:20px">Escolha um destino em “Nova rota” para ver o resumo completo</b></div>`}
+  $('sumBody').innerHTML=h};
+ let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
+ $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
+ $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
+const BUILD='2026-12-09g',VER='v3.5';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
