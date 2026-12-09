@@ -614,6 +614,8 @@ const thin=(step)=>{const out=[rt.pts[0]];let last=0;for(let i=1;i<rt.pts.length
 /* mapa */
 /* modo leve: menos píxeis por ecrã e menos camadas extra enquanto se mexe o mapa */
 let liteOn=store.get('lite',true);
+let routeProv=null,routeLyr=null,routeLn=null;
+const routeBox=()=>routeLn?.getBoundingBox?.()||routeGrp?.getBoundingBox?.();
 let map,layers,routeGrp,poiGrp,truckM,night=false,dest=null,origin=null,rt=null,timer=null,follow=true;
 const nav={on:false,sim:false,pos:null,i:0,off:0,watch:null,simT:null,along:0,said:{},warned:{},last:0,busy:false,lock:null};
 /* ícone do veículo no mapa: seta (azul de dia, branca de noite), camião ou carro; escolhe-se nas Configurações (er.veh) */
@@ -640,7 +642,9 @@ const start=()=>{
  /* trânsito dentro do mapa base (fica por baixo dos nomes das estradas); só no modo noite vai por cima */
  if(!layers.vector.normal.traffic)map.addLayer(layers.vector.traffic.map);
  if(mapSty!=='vector')setTimeout(applyBase,0);
- blueGrp=new H.map.Group({zIndex:1});map.addObject(blueGrp);forbGrp=new H.map.Group({zIndex:2});map.addObject(forbGrp);setInterval(()=>{try{loadForb()}catch{}},15000);
+ /* a linha da rota fica numa camada própria por baixo dos nomes das estradas (nomes sempre legíveis) */
+ try{routeProv=new H.map.provider.LocalObjectProvider();routeLyr=new H.map.layer.ObjectLayer(routeProv)}catch{routeProv=routeLyr=null}
+ blueGrp=new H.map.Group({zIndex:1});forbGrp=new H.map.Group({zIndex:2});if(routeProv){routeProv.getRootGroup().addObject(blueGrp);routeProv.getRootGroup().addObject(forbGrp)}else{map.addObject(blueGrp);map.addObject(forbGrp)}setInterval(()=>{try{loadForb()}catch{}},15000);
  map.addEventListener('mapviewchangestart',()=>{if(!liteOn||nav.on)return;blueGrp?.setVisibility(false);ambGrp?.setVisibility(false)});
  map.addEventListener('mapviewchangeend',()=>{try{const z=map.getZoom();if(Math.abs(z-(drawClusters.z??-9))>=.5){drawClusters.z=z;drawClusters()}}catch{}clearTimeout(blueT);blueT=setTimeout(()=>{loadBlue();loadForb()},liteOn?1200:700);mineVis();clearTimeout(ambT);ambT=setTimeout(()=>{loadAmb();if(ambGrp)ambGrp.setVisibility(ambOn&&map.getZoom()>=(liteOn?10:9))},liteOn?1200:900)});
  setTimeout(drawMine,0);
@@ -670,13 +674,14 @@ let mapSty=store.get('mapSty','logistics'),omFl=store.get('omFl','light');const 
 const hereR=(res,sty)=>rCache[res+sty]||(rCache[res+sty]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:2,max:20,tileSize:256,getURL:(x,y,z)=>`https://maps.hereapi.com/v3/${res}/mc/${z}/${x}/${y}/png?style=${sty}&size=256&lang=pt&apiKey=${encodeURIComponent(key)}`})));
 /* mapa da TomTom (só o desenho do mapa; rotas, trânsito e avisos continuam da HERE). A chave da TomTom é escrita no tablet e fica só nele (er.ttKey) */
 let ttKey=store.get('ttKey','');
-const ttR=st=>rCache['tt'+st]||(rCache['tt'+st]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:256,getURL:(x,y,z)=>`https://api.tomtom.com/map/1/tile/basic/${st}/${z}/${x}/${y}.png?key=${encodeURIComponent(ttKey)}&tileSize=256&language=pt-PT`})));
+const ttR=(st,ly='basic')=>rCache['tt'+ly+st]||(rCache['tt'+ly+st]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:256,getURL:(x,y,z)=>`https://api.tomtom.com/map/1/tile/${ly}/${st}/${z}/${x}/${y}.png?key=${encodeURIComponent(ttKey)}&tileSize=256&language=pt-PT`})));
 /* mapa base: vetorial da HERE (trânsito já por baixo dos nomes) ou estilos de imagem: fundo + trânsito + só os nomes por cima */
 const applyBase=()=>{if(!map)return;const tl=layers.vector.normal.traffic,tr=layers.vector.traffic.map;
- Object.values(rCache).forEach(l=>{try{map.removeLayer(l)}catch{}});try{map.removeLayer(tr)}catch{}
- if(!night&&mapSty==='vector'){map.setBaseLayer(tl||layers.vector.normal.map);if(!tl)map.addLayer(tr);return}
- if(mapSty==='tomtom'&&ttKey){map.setBaseLayer(ttR(night?'night':'main'));try{map.addLayer(tr)}catch{}return}
- const sty=(mapSty==='vector'||mapSty==='tomtom'?'logistics':mapSty)+(night?'.night':'.day');map.setBaseLayer(hereR('background',sty));try{map.addLayer(tr)}catch{}try{map.addLayer(hereR('label',sty))}catch{}};
+ Object.values(rCache).forEach(l=>{try{map.removeLayer(l)}catch{}});try{map.removeLayer(tr)}catch{}try{if(routeLyr)map.removeLayer(routeLyr)}catch{}
+ const rl=()=>{try{if(routeLyr)map.addLayer(routeLyr)}catch{}};
+ if(!night&&mapSty==='vector'){map.setBaseLayer(tl||layers.vector.normal.map);if(!tl)map.addLayer(tr);rl();return}
+ if(mapSty==='tomtom'&&ttKey){map.setBaseLayer(ttR(night?'night':'main'));try{map.addLayer(tr)}catch{}rl();try{map.addLayer(ttR(night?'night':'main','labels'))}catch{}return}
+ const sty=(mapSty==='vector'||mapSty==='tomtom'?'logistics':mapSty)+(night?'.night':'.day');map.setBaseLayer(hereR('background',sty));try{map.addLayer(tr)}catch{}rl();try{map.addLayer(hereR('label',sty))}catch{}};
 const styMark=()=>{[...$('mapSty').children].forEach(b=>b.classList.toggle('on',b.dataset.s===mapSty));[...$('omSty').children].forEach(b=>b.classList.toggle('on',b.dataset.f===omFl))};styMark();
 $('mapSty').onclick=e=>{const v=e.target.dataset.s;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}mapSty=v;store.set('mapSty',v);styMark();applyBase();toast('Estilo do mapa: '+e.target.textContent)};
 $('omSty').onclick=e=>{const v=e.target.dataset.f;if(!v)return;omFl=v;store.set('omFl',v);styMark();if(omap)omap.setStyle(omStyle());toast('Mapa do tablet: '+e.target.textContent)};
@@ -852,21 +857,21 @@ const isPaid=o=>o&&o.park&&o.fee===1;
 const feeOf=t=>t.fee==='yes'||/^(yes|[0-9])/.test(t['fee:conditional']||'')?1:t.fee==='no'?0:undefined;
 const dot=(txt,bg,s=34)=>new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#fff"/><circle cx="17" cy="17" r="12" fill="${bg}"/><text x="17" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="13" fill="#fff">${txt}</text></svg>`,{anchor:{x:s/2,y:s/2}});
 const drawRoute=()=>{
- if(routeGrp)map.removeObject(routeGrp);
- routeGrp=new H.map.Group();
+ if(routeGrp)map.removeObject(routeGrp);if(routeLn){try{routeProv.getRootGroup().removeObject(routeLn)}catch{}routeLn=null}
+ routeGrp=new H.map.Group();const LN=routeProv?(routeLn=new H.map.Group()):routeGrp;
  const ls=new H.geo.LineString();rt.pts.forEach(p=>ls.pushPoint(p));
- routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:11,strokeColor:'rgba(255,255,255,.28)'}}));
- routeGrp.addObject(new H.map.Polyline(ls,{style:{lineWidth:8,strokeColor:'rgba(21,80,255,.92)'}}));
+ LN.addObject(new H.map.Polyline(ls,{style:{lineWidth:11,strokeColor:'rgba(255,255,255,.28)'}}));
+ LN.addObject(new H.map.Polyline(ls,{style:{lineWidth:8,strokeColor:'rgba(21,80,255,.92)'}}));
  /* trânsito na própria linha da rota: laranja onde está lento (e 300 m antes do parado), vermelho onde está parado */
  try{const P=rt.pts,n=P.length,c=new Uint8Array(n),sp=rt.spans||[];
   sp.forEach((x,i)=>{if(x.ts==null||!(x.bs>8))return;const k=(x.ts<x.bs*.4||x.ts<4.2)?2:x.ts<x.bs*.7?1:0;if(!k)return;const e=Math.min(n-1,sp[i+1]?.idx??n-1);for(let j=Math.max(0,x.idx);j<e;j++)c[j]=k});
   for(let j=1;j<n;j++)if(c[j]===2&&c[j-1]!==2){const a=rt.cum[j];for(let q=j-1;q>=0&&a-rt.cum[q]<300;q--)if(!c[q])c[q]=1}
-  for(let j=0;j<n-1;){const k=c[j];if(!k){j++;continue}let e=j;while(e<n-1&&c[e]===k)e++;const l=new H.geo.LineString();for(let q=j;q<=e;q++)l.pushPoint(P[q]);routeGrp.addObject(new H.map.Polyline(l,{style:{lineWidth:8,strokeColor:k===2?'#e11d2e':'#ff8a00',lineCap:'round'},zIndex:1}));j=e}}catch{}
+  for(let j=0;j<n-1;){const k=c[j];if(!k){j++;continue}let e=j;while(e<n-1&&c[e]===k)e++;const l=new H.geo.LineString();for(let q=j;q<=e;q++)l.pushPoint(P[q]);LN.addObject(new H.map.Polyline(l,{style:{lineWidth:8,strokeColor:k===2?'#e11d2e':'#ff8a00',lineCap:'round'},zIndex:1}));j=e}}catch{}
  if(!nav.on)routeGrp.addObject(new H.map.Marker(rt.pts[0],{icon:dot('A','#2563ff')}));
  wps.forEach((w,k)=>{const mk=new H.map.Marker(w.pos,{icon:dot(k+1,'#0891b2',32),zIndex:15});mk.setData({wp:w});mk.addEventListener('tap',()=>wpTap(w));routeGrp.addObject(mk)});
  routeGrp.addObject(new H.map.Marker(dest.position,{icon:dot('B','#11151c')}));
- map.addObject(routeGrp);omRoute();
- if(!nav.on)map.getViewModel().setLookAtData({bounds:routeGrp.getBoundingBox(),tilt:0,heading:180});
+ map.addObject(routeGrp);if(routeLn)routeProv.getRootGroup().addObject(routeLn);omRoute();
+ if(!nav.on)map.getViewModel().setLookAtData({bounds:routeBox(),tilt:0,heading:180});
 };
 /* radares (OpenStreetMap) e a lei de cada país sobre avisos de radar
    exact = pode avisar o local exato; zone = só "zona de perigo" sem local exato; drive = proibido durante a condução; off = proibido */
@@ -1962,7 +1967,7 @@ const stopNav=()=>{try{drawManArr(null,1e9)}catch{}try{$('wxBtn').hidden=true}ca
  try{nav.lock?.release()}catch{}
  $('stop').hidden=$('center').hidden=true;$('start').hidden=$('sim').hidden=false;$('then').style.display='none';
  truckM.setVisibility(false);map.getViewPort().setPadding(60,60,120,360);
- if(routeGrp)map.getViewModel().setLookAtData({bounds:routeGrp.getBoundingBox(),tilt:0,heading:180});
+ if(routeGrp)map.getViewModel().setLookAtData({bounds:routeBox(),tilt:0,heading:180});
 };
 $('start').onclick=()=>startNav(false);
 $('sim').onclick=()=>startNav(true);
@@ -2219,7 +2224,7 @@ const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.
   if(!b){toast('Não encontrei parques de camiões perto');say('Não encontrei parques de camiões perto.');return}
   toast(`Parque mais próximo: ${b.nm} (${km(b.d)})`);$('from').value='A minha localização';pinFrom=null;await goPlace(b.pos,b.nm);if(rt)startNav(false)}catch(e){toast(e.message)}};
 const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;setTimeout(()=>{try{drawAmb();drawMine()}catch{}},0);dest=null;via=null;wps=[];renderWps();clearTrip();
- if(routeGrp){map.removeObject(routeGrp);routeGrp=null}if(poiGrp){map.removeObject(poiGrp);poiGrp=null}omRoute();
+ if(routeGrp){map.removeObject(routeGrp);routeGrp=null}if(routeLn){try{routeProv.getRootGroup().removeObject(routeLn)}catch{}routeLn=null}if(poiGrp){map.removeObject(poiGrp);poiGrp=null}omRoute();
  $('man').style.display='none';$('then').style.display='none';$('jv').style.display='none';$('alerts').innerHTML='';$('start').hidden=$('sim').hidden=true;$('nrBtn').hidden=false;
  $('eta').innerHTML='--:--<small>chegada</small>';$('dur').textContent='–';$('dist').textContent='–';$('dest').textContent='Escolha o destino no menu: Nova rota';showToll();
  $('stops').innerHTML='<div class="empty">Aqui aparecem os postos, perigos e avisos da rota.</div>';
@@ -2545,7 +2550,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-09n',VER='v3.9';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-09o',VER='v4.0';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
