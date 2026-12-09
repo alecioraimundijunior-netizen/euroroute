@@ -333,6 +333,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p class="hint" style="margin:0 0 6px">Ícone do veículo no mapa:</p>
  <div class="chips" id="vehSel" style="padding:0 0 8px"><button type="button" data-v="arrow">Seta</button><button type="button" data-v="truck">Camião</button><button type="button" data-v="car">Carro</button></div>
  <label class="chk"><input type="checkbox" id="sKbApp"><span><b>Teclado pequeno da app</b><br>Ao escrever (rotas, locais, pesquisa) aparece um teclado pequeno em baixo que não tapa os resultados. Desligado, volta o teclado do tablet.</span></label>
+ <label class="chk"><input type="checkbox" id="sForb"><span><b>Estradas proibidas para o camião</b><br>Marca a vermelho escuro as estradas onde este camião não pode passar (proibido a pesados, ou peso, altura, largura ou comprimento abaixo do seu perfil). Só com mais zoom. Dados OpenStreetMap.</span></label>
  <label class="chk"><input type="checkbox" id="sAutoN"><span><b>Modo noite automático</b><br>Escurece o mapa sozinho quando o sol se põe e volta a dia quando nasce, conforme o sítio onde está.</span></label>
  <label class="chk"><input type="checkbox" id="sWx"><span><b>Avisos do tempo</b><br>Avisa de nevoeiro, chuva forte, neve, gelo, trovoada, vento forte e calor, onde está e à frente na rota (até 120 km). Dados Open-Meteo.</span></label>
  <label class="chk"><input type="checkbox" id="sFocus"><span><b>Modo foco a conduzir</b><br>Com o camião a andar, o mapa à volta fica esbatido e só a rota e os nomes das estradas da rota ficam nítidos. Tocar no mapa volta ao normal.</span></label>
@@ -632,9 +633,9 @@ const start=()=>{
  /* trânsito dentro do mapa base (fica por baixo dos nomes das estradas); só no modo noite vai por cima */
  if(!layers.vector.normal.traffic)map.addLayer(layers.vector.traffic.map);
  if(mapSty!=='vector')setTimeout(applyBase,0);
- blueGrp=new H.map.Group({zIndex:1});map.addObject(blueGrp);
+ blueGrp=new H.map.Group({zIndex:1});map.addObject(blueGrp);forbGrp=new H.map.Group({zIndex:2});map.addObject(forbGrp);setInterval(()=>{try{loadForb()}catch{}},15000);
  map.addEventListener('mapviewchangestart',()=>{if(!liteOn||nav.on)return;blueGrp?.setVisibility(false);ambGrp?.setVisibility(false)});
- map.addEventListener('mapviewchangeend',()=>{try{const z=map.getZoom();if(Math.abs(z-(drawClusters.z??-9))>=.5){drawClusters.z=z;drawClusters()}}catch{}clearTimeout(blueT);blueT=setTimeout(loadBlue,liteOn?1200:700);mineVis();clearTimeout(ambT);ambT=setTimeout(()=>{loadAmb();if(ambGrp)ambGrp.setVisibility(ambOn&&map.getZoom()>=(liteOn?10:9))},liteOn?1200:900)});
+ map.addEventListener('mapviewchangeend',()=>{try{const z=map.getZoom();if(Math.abs(z-(drawClusters.z??-9))>=.5){drawClusters.z=z;drawClusters()}}catch{}clearTimeout(blueT);blueT=setTimeout(()=>{loadBlue();loadForb()},liteOn?1200:700);mineVis();clearTimeout(ambT);ambT=setTimeout(()=>{loadAmb();if(ambGrp)ambGrp.setVisibility(ambOn&&map.getZoom()>=(liteOn?10:9))},liteOn?1200:900)});
  setTimeout(drawMine,0);
  map.addEventListener('longpress',e=>{const c=e.currentPointer;if(!c)return;const g=map.screenToGeo(c.viewportX,c.viewportY);if(g)openPin({lat:g.lat,lng:g.lng})});
  map.addEventListener('contextmenu',e=>{e.originalEvent?.preventDefault?.();const g=map.screenToGeo(e.viewportX,e.viewportY);if(g)openPin({lat:g.lat,lng:g.lng})});
@@ -1125,6 +1126,7 @@ $('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.s
 $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
 $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.set('lite',liteOn);toast('A aplicar…');setTimeout(()=>location.reload(),600)};
 $('vehSel').onclick=e=>{const v=e.target.dataset.v;if(!v)return;vehK=v;store.set('veh',v);vehApply();toast('Ícone: '+e.target.textContent)};vehApply();
+$('sForb').checked=store.get('forb',true);$('sForb').onchange=e=>{forbOn=e.target.checked;store.set('forb',forbOn);loadForb();if(forbOn&&map&&map.getZoom()<12)toast('As estradas proibidas aparecem com mais zoom')};
 $('sAutoN').checked=store.get('autoNight',true);$('sAutoN').onchange=e=>{store.set('autoNight',e.target.checked);autoWant=null;autoNight()};$('sWx').checked=store.get('wxWarn',true);$('sWx').onchange=e=>{store.set('wxWarn',e.target.checked);if(!e.target.checked){wxNow=[];if(rt)alerts(alerts.delay||0)}else wxTickW.t=0};$('sFocus').checked=store.get('focus',true);$('sFocus').onchange=e=>{store.set('focus',e.target.checked);if(!e.target.checked)setFocus(false)};$('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
 $('sLimChg').checked=limChime;$('sLimChg').onchange=e=>{limChime=e.target.checked;store.set('limChime',limChime);if(limChime)chime(1)};$('sOver').checked=overWarn;$('sOver').onchange=e=>{overWarn=e.target.checked;store.set('overWarn',overWarn)};
 $('sBeep').checked=beepOn;$('sBeep').onchange=e=>{beepOn=e.target.checked;store.set('camBeep',beepOn);if(beepOn)beep(3)};
@@ -1456,6 +1458,25 @@ const camStep=t=>{cam.raf=0;if(!nav.on||!cam.tgt)return;
  if(k<1||Math.abs(zt-cam.z)>.02)cam.raf=requestAnimationFrame(camStep);else cam.lt=0};
 /* camada azul: rede principal usada pelos pesados (autoestradas e vias principais, classes 1 e 2 da HERE)
    carregada por quadrículas de 0,5° e guardada em memória; só a partir do zoom 8 */
+/* estradas proibidas para ESTE camião, a vermelho escuro (OpenStreetMap): hgv/goods=no, ou peso/altura/largura/comprimento máximos abaixo do perfil.
+   Só a partir do zoom 12, por quadrículas de ~5 km guardadas em memória; mudar de perfil volta a calcular. Desliga-se nas Configurações. */
+let forbGrp=null,forbOn=store.get('forb',true),forbBusy=false,forbProf='';const forbCells=new Map();
+const forbBad=t=>{const p=P(),no=v=>/^(no|private)$/.test(v||'');if(/^(yes|designated|destination|delivery)$/.test(t.hgv||''))return false;
+ const cond=Object.keys(t).filter(k=>/conditional$/.test(k)).map(k=>t[k]).join(' ');if(/destination|delivery|loading|unloading/i.test(cond))return false;
+ if(no(t.hgv)||no(t.goods)||(no(t.motor_vehicle)&&!t.hgv))return true;
+ const h=numOf(t.maxheight),w=numOf(t['maxweight:hgv']||t.maxweight),wi=numOf(t.maxwidth),l=numOf(t.maxlength);
+ return !!((h&&h>=1.8&&h<p.h)||(w&&w>=2&&w<p.w)||(wi&&wi>=1.5&&wi<(p.wi||2.55))||(l&&l>=4&&l<p.l))};
+const loadForb=async()=>{if(!map||!forbGrp)return;const z=map.getZoom(),show=forbOn&&z>=12;forbGrp.setVisibility(show);if(!show||forbBusy||!navigator.onLine)return;
+ const pk=[P().w,P().h,P().l,P().wi].join('|');if(pk!==forbProf){forbProf=pk;forbCells.clear();forbGrp.removeAll()}
+ const c=map.getCenter(),S=.05,cx=Math.floor(c.lng/S),cy=Math.floor(c.lat/S),todo=[];
+ for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const k=(cx+dx)+':'+(cy+dy);if(!forbCells.has(k))todo.push([k,cx+dx,cy+dy,Math.abs(dx)+Math.abs(dy)])}
+ todo.sort((a,b)=>a[3]-b[3]);if(!todo.length)return;forbBusy=true;
+ try{for(const [k,x,y] of todo.slice(0,3)){const bb=`${(y*S).toFixed(3)},${(x*S).toFixed(3)},${((y+1)*S).toFixed(3)},${((x+1)*S).toFixed(3)}`;
+  const d=await ovp(`[out:json][timeout:25];(way[highway][hgv~"^(no|private)$"](${bb});way[highway][goods="no"](${bb});way[highway][maxheight](${bb});way[highway][maxweight](${bb});way[highway]["maxweight:hgv"](${bb});way[highway][maxwidth](${bb});way[highway][maxlength](${bb}););out tags geom;`);
+  if(!d){continue}if(pk!==forbProf)break;const mls=new H.geo.MultiLineString([]);
+  (d.elements||[]).forEach(e=>{if(!e.geometry||e.geometry.length<2||!forbBad(e.tags||{}))return;const ls=new H.geo.LineString();e.geometry.forEach(g=>ls.pushPoint({lat:g.lat,lng:g.lon}));mls.push(ls)});
+  const g=new H.map.Group();if(mls.getLineStringCount())g.addObject(new H.map.Polyline(mls,{style:{lineWidth:6,strokeColor:'rgba(127,29,29,.85)',lineCap:'round'}}));forbGrp.addObject(g);forbCells.set(k,g);
+  if(forbCells.size>60){const [k0,g0]=forbCells.entries().next().value;forbCells.delete(k0);try{forbGrp.removeObject(g0)}catch{}}}}catch{}finally{forbBusy=false}};
 let blueGrp=null,blueT=null,blueOn=store.get('blue',true);const blueTiles=new Map();
 const loadBlue=async()=>{
  if(!map||!blueGrp)return;const z=map.getZoom(),zMin=liteOn?10:8;blueGrp.setVisibility(blueOn&&z>=zMin&&!(nav.on&&z>=13));if(!blueOn||z<zMin||(nav.on&&z>=13))return;
@@ -2449,7 +2470,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-09k',VER='v3.7';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-09l',VER='v3.7';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
