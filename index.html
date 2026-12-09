@@ -641,7 +641,7 @@ const start=()=>{
  if(layers.vector.normal.truck)map.addLayer(layers.vector.normal.truck);apply3d();
  /* trânsito dentro do mapa base (fica por baixo dos nomes das estradas); só no modo noite vai por cima */
  if(!layers.vector.normal.traffic)map.addLayer(layers.vector.traffic.map);
- if(mapSty!=='vector')setTimeout(applyBase,0);
+ setTimeout(applyBase,0);
  /* a linha da rota fica numa camada própria por baixo dos nomes das estradas (nomes sempre legíveis) */
  try{routeProv=new H.map.provider.LocalObjectProvider();routeLyr=new H.map.layer.ObjectLayer(routeProv)}catch{routeProv=routeLyr=null}
  blueGrp=new H.map.Group({zIndex:1});forbGrp=new H.map.Group({zIndex:2});if(routeProv){routeProv.getRootGroup().addObject(blueGrp);routeProv.getRootGroup().addObject(forbGrp)}else{map.addObject(blueGrp);map.addObject(forbGrp)}setInterval(()=>{try{loadForb()}catch{}},15000);
