@@ -333,6 +333,8 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p class="hint" style="margin:0 0 6px">Ícone do veículo no mapa:</p>
  <div class="chips" id="vehSel" style="padding:0 0 8px"><button type="button" data-v="arrow">Seta</button><button type="button" data-v="truck">Camião</button><button type="button" data-v="car">Carro</button></div>
  <label class="chk"><input type="checkbox" id="sKbApp"><span><b>Teclado pequeno da app</b><br>Ao escrever (rotas, locais, pesquisa) aparece um teclado pequeno em baixo que não tapa os resultados. Desligado, volta o teclado do tablet.</span></label>
+ <p class="hint" style="margin:0 0 6px">Rotas, trânsito, incidentes, limites e pesquisa vêm de:</p>
+ <div class="chips" id="provSel" style="padding:0 0 8px"><button type="button" data-p="here">HERE</button><button type="button" data-p="tomtom">TomTom</button></div>
  <label class="chk"><input type="checkbox" id="sForb"><span><b>Estradas proibidas para o camião</b><br>Marca a vermelho escuro as estradas onde este camião não pode passar (proibido a pesados, ou peso, altura, largura ou comprimento abaixo do seu perfil). Só com mais zoom. Dados OpenStreetMap.</span></label>
  <label class="chk"><input type="checkbox" id="sAutoN"><span><b>Modo noite automático</b><br>Escurece o mapa sozinho quando o sol se põe e volta a dia quando nasce, conforme o sítio onde está.</span></label>
  <label class="chk"><input type="checkbox" id="sWx"><span><b>Avisos do tempo</b><br>Avisa de nevoeiro, chuva forte, neve, gelo, trovoada, vento forte e calor, onde está e à frente na rota (até 120 km). Dados Open-Meteo.</span></label>
@@ -696,7 +698,7 @@ setInterval(autoNight,60000);setTimeout(autoNight,3000);
 const api=async url=>{let r;try{r=await fetch(url+'&apiKey='+encodeURIComponent(key))}catch{throw new Error('Sem ligação à internet. Tente quando houver rede.')}const d=await r.json().catch(()=>({}));
  if(r.status===401||r.status===403)throw new Error('A chave HERE foi recusada. Mude-a no menu.');
  if(!r.ok)throw new Error(d.title||'Erro da HERE');return d};
-const geocode=async q=>{const d=await api(`https://geocode.search.hereapi.com/v1/geocode?q=${encodeURIComponent(q)}&lang=pt-PT&limit=1`);if(!d.items?.length)throw new Error('Não encontrei: '+q);return d.items[0]};
+const geocode=async q=>{if(useTT())return geocodeTT(q);const d=await api(`https://geocode.search.hereapi.com/v1/geocode?q=${encodeURIComponent(q)}&lang=pt-PT&limit=1`);if(!d.items?.length)throw new Error('Não encontrei: '+q);return d.items[0]};
 const here=()=>new Promise((res,rej)=>{
  const last=()=>{try{const g=JSON.parse(localStorage.getItem('er.lastGps')||'null');return g&&Date.now()-(g.t||0)<30*60e3?g:null}catch{return null}};
  if(!navigator.geolocation){const g=last();return g?res(g):rej(new Error('Este aparelho não tem GPS no navegador.'))}
@@ -704,6 +706,7 @@ const here=()=>new Promise((res,rej)=>{
   e=>{const g=last();if(g&&e.code!==1)return res(g);rej(new Error(e.code===1?'O GPS está bloqueado para o EuroRoute. Autorize a localização nas definições do navegador.':'Não consegui a posição GPS. Verifique se a localização do tablet está ligada.'))},
   {enableHighAccuracy:true,timeout:10000,maximumAge:120000})});
 const fetchRoute=async(from,head,alts)=>{
+ if(useTT())return fetchRouteTT(from,head,alts);
  const p=P();const o=`${from.lat},${from.lng}`+(head!=null&&!isNaN(head)?`;course=${Math.round(head)}`:'');
  const q=new URLSearchParams({transportMode:'truck',origin:o,destination:`${dest.position.lat},${dest.position.lng}`,
   return:'polyline,summary,actions,instructions,turnByTurnActions,tolls',currency:'EUR',spans:'speedLimit,maxSpeed,routeNumbers,countryCode,dynamicSpeedInfo',lang:'pt-PT',
@@ -717,6 +720,58 @@ const fetchRoute=async(from,head,alts)=>{
  if(alts)return d.routes.map(x=>{const r=build(x);r.stops=st;return r});
  const r=build(d.routes[0]);r.stops=st;return r;
 };
+
+/* ===== TomTom como alternativa à HERE: rotas de camião, trânsito e incidentes na rota, limites de velocidade e pesquisa (Configurações → Fornecedor) =====
+   Usa a mesma chave TomTom do mapa (só neste tablet). Postos e parques continuam a vir da HERE quando há chave HERE. */
+let prov=store.get('prov','here');
+const useTT=()=>prov==='tomtom'&&!!ttKey;
+const ttApi=async url=>{let r;try{r=await fetch(url+(url.includes('?')?'&':'?')+'key='+encodeURIComponent(ttKey))}catch{throw new Error('Sem ligação à internet. Tente quando houver rede.')}
+ const d=await r.json().catch(()=>({}));if(r.status===401||r.status===403)throw new Error('A chave da TomTom foi recusada. Veja em Configurações.');
+ if(!r.ok)throw new Error(d.detailedError?.message||d.error?.description||d.errorText||'Erro da TomTom');return d};
+const TTM={DEPART:['depart'],ARRIVE:['arrive'],ARRIVE_LEFT:['arrive','left'],ARRIVE_RIGHT:['arrive','right'],STRAIGHT:['continue'],FOLLOW:['continue'],TAKE_FERRY:['continue'],
+ WAYPOINT_LEFT:['continue','left'],WAYPOINT_RIGHT:['continue','right'],WAYPOINT_REACHED:['continue'],KEEP_RIGHT:['keep','right'],KEEP_LEFT:['keep','left'],SWITCH_PARALLEL_ROAD:['keep'],SWITCH_MAIN_ROAD:['keep'],
+ BEAR_RIGHT:['turn','right','light'],BEAR_LEFT:['turn','left','light'],TURN_RIGHT:['turn','right','quite'],TURN_LEFT:['turn','left','quite'],SHARP_RIGHT:['turn','right','heavy'],SHARP_LEFT:['turn','left','heavy'],
+ MAKE_UTURN:['uTurn'],TRY_MAKE_UTURN:['uTurn'],ENTER_MOTORWAY:['ramp'],ENTER_FREEWAY:['ramp'],ENTER_HIGHWAY:['ramp'],ENTRANCE_RAMP:['ramp'],TAKE_EXIT:['exit'],MOTORWAY_EXIT_LEFT:['exit','left'],MOTORWAY_EXIT_RIGHT:['exit','right'],
+ ROUNDABOUT_CROSS:['roundaboutExit','middle'],ROUNDABOUT_RIGHT:['roundaboutExit','right'],ROUNDABOUT_LEFT:['roundaboutExit','left'],ROUNDABOUT_BACK:['roundaboutExit','left']};
+const TTI={JAM:['Trânsito parado','d-jam','!'],ROAD_WORK:['Obras','d-work','O'],ROAD_CLOSURE:['Estrada cortada','d-jam','X'],OTHER:['Aviso','d-work','!']};
+const fetchRouteTT=async(from,head,alts)=>{
+ const p=P(),st=stopList(from),f6=v=>(+v).toFixed(6);
+ const locs=[from,...st.map(x=>x.pos),dest.position].map(q=>f6(q.lat)+','+f6(q.lng)).join(':');
+ const q=new URLSearchParams({travelMode:'truck',vehicleCommercial:'true',vehicleWeight:String(Math.round(p.w*1000)),vehicleHeight:String(p.h),vehicleWidth:String(p.wi||2.55),vehicleLength:String(p.l),vehicleNumberOfAxles:String(p.a||5),vehicleMaxSpeed:String(truckCap()),
+  instructionsType:'text',language:'pt-PT',traffic:'true',computeTravelTimeFor:'all',routeRepresentation:'polyline'});
+ ['traffic','speedLimit','country','toll'].forEach(x=>q.append('sectionType',x));
+ [noToll&&'tollRoads',avoidX.ferry&&'ferries',avoidX.tunnel&&'tunnels'].filter(Boolean).forEach(x=>q.append('avoid',x));
+ if(head!=null&&!isNaN(head))q.set('vehicleHeading',String(Math.round((head%360+360)%360)));
+ if(alts)q.set('maxAlternatives',String(Math.min(5,alts)));
+ const d=await ttApi(`https://api.tomtom.com/routing/1/calculateRoute/${locs}/json?`+q);
+ if(!d.routes?.length)throw new Error('Não há rota possível para este camião entre estes pontos.');
+ if(alts)return d.routes.map(x=>{const r=buildTT(x);r.stops=st;return r});
+ const r=buildTT(d.routes[0]);r.stops=st;return r};
+const buildTT=route=>{
+ const pts=[],ends=[];(route.legs||[]).forEach(l=>{(l.points||[]).forEach(q=>pts.push({lat:q.latitude,lng:q.longitude}));ends.push(pts.length-1)});
+ const n=pts.length,cum=[0];for(let i=1;i<n;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
+ const ins=route.guidance?.instructions||[],acts=[];
+ ins.forEach((x,i)=>{const m=TTM[x.maneuver]||['continue'],nx=ins[i+1],ang=x.turnAngleInDecimalDegrees||0;let dir=m[1]||(ang>15?'right':ang<-15?'left':'middle');
+  const lab=[...(x.roadNumbers||[]).map(v=>({routeNumber:{value:v}})),...String(x.signpostText||'').split(/\s*[\/,;]\s*/).filter(Boolean).map(v=>({name:{value:v}}))];
+  acts.push({action:m[0],direction:dir,severity:m[2]||undefined,exit:x.roundaboutExitNumber||undefined,instruction:x.message||'',idx:Math.min(n-1,x.pointIndex||0),
+   length:nx?Math.max(0,nx.routeOffsetInMeters-x.routeOffsetInMeters):0,duration:nx?Math.max(0,nx.travelTimeInSeconds-x.travelTimeInSeconds):0,
+   sign:lab.length?lab:null,exitNo:x.exitNumber||((x.message||'').match(/sa[ií]da\s+(?:n\.?º\s*)?(\d{1,3}[A-Za-z]?)\b/i)||[])[1]||'',next:(x.roadNumbers||[])[0]||'',road:[(x.roadNumbers||[])[0],x.street].filter(Boolean).join(' · ')})});
+ acts.forEach(a=>a.off=cum[a.idx]);
+ /* por ponto: limite, país, estrada e trânsito → troços (spans) como os da HERE */
+ const lim=new Array(n).fill(null),cc=new Array(n).fill(''),rd=new Array(n).fill(''),ts=new Array(n).fill(null),tolls=[],inc=[];
+ acts.forEach((a,i)=>{const e=acts[i+1]?.idx??n;for(let j=a.idx;j<e;j++)rd[j]=a.next||rd[j]});
+ (route.sections||[]).forEach(s=>{const a=s.startPointIndex??0,b=Math.min(n-1,s.endPointIndex??a),T=s.sectionType;
+  if(T==='SPEED_LIMIT'&&s.maxSpeedLimitInKmh)for(let j=a;j<=b;j++)lim[j]=s.maxSpeedLimitInKmh/3.6;
+  else if(T==='COUNTRY'&&s.countryCode)for(let j=a;j<=b;j++)cc[j]=s.countryCode;
+  else if(T==='TOLL'||T==='TOLL_ROAD')tolls.push(s);
+  else if(T==='TRAFFIC'){const sp=s.effectiveSpeedInKmh!=null?s.effectiveSpeedInKmh/3.6:(s.magnitudeOfDelay>=3?2:null);if(sp!=null)for(let j=a;j<b;j++)ts[j]=sp;
+   const t=TTI[s.simpleCategory]||TTI.OTHER,len=cum[b]-cum[a],dm=Math.round((s.delayInSeconds||0)/60);
+   if(s.simpleCategory==='ROAD_CLOSURE'||s.magnitudeOfDelay>=2||(s.simpleCategory==='ROAD_WORK'&&len>=2000))inc.push({closed:s.simpleCategory==='ROAD_CLOSURE',along:cum[a],nm:t[0],sub:[dm>0&&`+${dm} min`,len>=200&&km(len),s.effectiveSpeedInKmh!=null&&`a ${Math.round(s.effectiveSpeedInKmh)} km/h`].filter(Boolean).join(' · '),c:t[1],i:t[2],pos:pts[a],crit:s.magnitudeOfDelay>=3?'major':'minor',id:'tt'+a+'_'+b})}});
+ const spans=[];let pk='';for(let j=0;j<n;j++){const L=lim[j]??(spans.length?spans[spans.length-1].lim:null),k=[L,cc[j],rd[j],ts[j]].join('|');if(k!==pk){pk=k;spans.push({idx:j,lim:L,road:rd[j],cc:cc[j]||spans[spans.length-1]?.cc||'',ts:ts[j]??undefined,bs:ts[j]!=null?Math.max(L||0,22):undefined})}}
+ const sm=route.summary||{},dur=sm.travelTimeInSeconds||0,base=sm.noTrafficTravelTimeInSeconds??Math.max(0,dur-(sm.trafficDelayInSeconds||0));
+ return{pts,cum,acts,spans,notices:[],ends,toll:0,tollN:tolls.length,dur,base,dist:cum[n-1]||0,fuel:[],inc:[],ttInc:inc,cams:[],tt:1}};
+const geocodeTT=async q=>{const c=herePos(),d=await ttApi(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?language=pt-PT&limit=1&lat=${c.lat}&lon=${c.lng}`);const x=d.results?.[0];if(!x)throw new Error('Não encontrei: '+q);
+ return{position:{lat:x.position.lat,lng:x.position.lon},address:{label:x.poi?.name?x.poi.name+', '+(x.address?.freeformAddress||''):(x.address?.freeformAddress||q)},title:x.poi?.name||x.address?.freeformAddress}};
 const build=route=>{
  const pts=[],acts=[],spans=[],notices=[],ends=[];let dur=0,base=0,toll=0,tollN=0;
  route.sections.forEach(s=>{
@@ -770,6 +825,7 @@ const warn5k=()=>{if(!rt||!nav.on)return;const A=nav.along,key=(t,al,st)=>{const
  if(jz){const d=jz.along-A,st=d<=300?2:stg(d);jamSaid.add(key('j',jz.along,st));if(st===2)jamSaid.add(key('j',jz.along,5));const ln=jz.end-Math.max(jz.along,A);say(d>300?`Atenção: trânsito parado ${kmTxt(d)}, durante ${ln>=1000?(ln/1000).toFixed(ln<10000?1:0).replace(/\.0$/,'').replace('.',',')+' quilómetros':Math.round(ln/100)*100+' metros'}.`:`Atenção: trânsito parado à frente.`)}};
 const incSaid=new Set();let incMute=store.get('incMute',{});
 const loadInc=async r=>{
+ if(r.tt){r.inc=(r.ttInc||[]).filter(x=>!(incMute[x.id]&&Date.now()-incMute[x.id]<864e5));drawPois();panel(nav.along,true);return}
  try{const parts=await batch(rings(30000),c=>api(`https://data.traffic.hereapi.com/v7/incidents?in=circle:${c.lat},${c.lng};r=17000&locationReferencing=shape&lang=pt-PT`));
   if(r!==rt)return;const out=[],seen=new Set();
   parts.flatMap(d=>d.results||[]).forEach(x=>{if(seen.has(x.incidentDetails?.id))return;seen.add(x.incidentDetails?.id);const det=x.incidentDetails||{},now=Date.now(),st=Date.parse(det.startTime||'')||0,en=Date.parse(det.endTime||'')||0;
@@ -1131,6 +1187,7 @@ $('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.s
 $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
 $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.set('lite',liteOn);toast('A aplicar…');setTimeout(()=>location.reload(),600)};
 $('vehSel').onclick=e=>{const v=e.target.dataset.v;if(!v)return;vehK=v;store.set('veh',v);vehApply();toast('Ícone: '+e.target.textContent)};vehApply();
+{const mk=()=>document.querySelectorAll('#provSel button').forEach(b=>b.classList.toggle('on',b.dataset.p===prov));mk();$('provSel').onclick=e=>{const v=e.target.dataset.p;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}prov=v;store.set('prov',v);mk();toast('Rotas e trânsito: '+e.target.textContent);if(dest&&rt)plan(nav.on?nav.pos:null,'fornecedor')}}
 $('sForb').checked=store.get('forb',true);$('sForb').onchange=e=>{forbOn=e.target.checked;store.set('forb',forbOn);loadForb();if(forbOn&&map&&map.getZoom()<12)toast('As estradas proibidas aparecem com mais zoom')};
 $('sAutoN').checked=store.get('autoNight',true);$('sAutoN').onchange=e=>{store.set('autoNight',e.target.checked);autoWant=null;autoNight()};$('sWx').checked=store.get('wxWarn',true);$('sWx').onchange=e=>{store.set('wxWarn',e.target.checked);if(!e.target.checked){wxNow=[];if(rt)alerts(alerts.delay||0)}else wxTickW.t=0};$('sFocus').checked=store.get('focus',true);$('sFocus').onchange=e=>{store.set('focus',e.target.checked);if(!e.target.checked)setFocus(false)};$('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
 $('sLimChg').checked=limChime;$('sLimChg').onchange=e=>{limChime=e.target.checked;store.set('limChime',limChime);if(limChime)chime(1)};$('sOver').checked=overWarn;$('sOver').onchange=e=>{overWarn=e.target.checked;store.set('overWarn',overWarn)};
@@ -2129,6 +2186,7 @@ const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ')
  if((sKind==='addr'||sKind==='online')&&gmParse(q)){const pl=await gmPlace(q);sItems=[{nm:pl.address.label,sub:'Do Google Maps · toque para ir',pos:pl.position}]}
  else if(sKind==='addr'||sKind==='online'){const rc=recent.filter(r=>r.pos).map(r=>({nm:r.label,sub:'🕘 Pesquisado antes',pos:r.pos,q:r.q})).filter(f);if(q.length<3){sItems=rc;sRender.empty=sKind==='addr'?'Escreva pelo menos 3 letras.':'Escreva o nome do sítio.';return sRender()}
   const c=herePos(),u=sKind==='addr'?`https://autosuggest.search.hereapi.com/v1/autosuggest?q=${encodeURIComponent(q)}&at=${c.lat},${c.lng}&lang=pt-PT&limit=10&result_types=address,place,city,area`:`https://discover.search.hereapi.com/v1/discover?q=${encodeURIComponent(q)}&at=${c.lat},${c.lng}&lang=pt-PT&limit=15`;
+  if(useTT()){const d=await ttApi(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?language=pt-PT&limit=12&typeahead=true&lat=${c.lat}&lon=${c.lng}`);if($('sIn').value.trim()!==q)return;sItems=rc.slice(0,3).concat((d.results||[]).filter(x=>x.position).map(x=>({nm:x.poi?.name||x.address?.freeformAddress||'',sub:x.poi?.name?x.address?.freeformAddress||'':[x.address?.municipality,x.address?.country].filter(Boolean).join(', '),pos:{lat:x.position.lat,lng:x.position.lon},k:x.dist!=null?km(x.dist):''})));return sRender()}
   const d=await api(u);if($('sIn').value.trim()!==q)return;sItems=(d.items||[]).filter(x=>x.position).map(x=>({nm:x.title,sub:x.address?.label!==x.title?x.address?.label:(x.categories?.[0]?.name||''),pos:x.position,k:x.distance!=null?km(x.distance):''}))}
  else if(sKind==='places'){const cats={park:'700-7900-0131,700-7900-0132',fuel:'700-7600-0116',sa:'400-4300-0199',svc:'700-7900-0132'}[sCat];
   if(rt&&nav.on||rt){sItems=rt.fuel.filter(x=>x.along>(nav.along||0)&&(sCat==='park'?x.park:sCat==='fuel'?x.fuel:sCat==='sa'?x.sa:x.svc)).map(x=>({nm:x.nm,sub:'Na rota · '+[x.city,x.mine&&'★'].filter(Boolean).join(' '),pos:x.parkPos||x.pos,k:km(x.along-(nav.along||0))}))}else sItems=[];
@@ -2487,7 +2545,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-09m',VER='v3.8';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-09n',VER='v3.9';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
