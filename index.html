@@ -303,6 +303,8 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p class="hint" style="margin:0 0 6px">Mapa do tablet (sem rede):</p>
  <div class="chips" id="omSty" style="padding:0 0 8px"><button type="button" data-f="light">Claro</button><button type="button" data-f="white">Branco</button><button type="button" data-f="grayscale">Cinzento</button></div>
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
+ <p class="hint" style="margin:0 0 6px">Ícone do veículo no mapa:</p>
+ <div class="chips" id="vehSel" style="padding:0 0 8px"><button type="button" data-v="arrow">Seta</button><button type="button" data-v="truck">Camião</button><button type="button" data-v="car">Carro</button></div>
  <label class="chk"><input type="checkbox" id="sAutoN"><span><b>Modo noite automático</b><br>Escurece o mapa sozinho quando o sol se põe e volta a dia quando nasce, conforme o sítio onde está.</span></label>
  <label class="chk"><input type="checkbox" id="sWx"><span><b>Avisos do tempo</b><br>Avisa de nevoeiro, chuva forte, neve, gelo, trovoada, vento forte e calor, onde está e à frente na rota (até 120 km). Dados Open-Meteo.</span></label>
  <label class="chk"><input type="checkbox" id="sFocus"><span><b>Modo foco a conduzir</b><br>Com o camião a andar, o mapa à volta fica esbatido e só a rota e os nomes das estradas da rota ficam nítidos. Tocar no mapa volta ao normal.</span></label>
@@ -577,6 +579,14 @@ const thin=(step)=>{const out=[rt.pts[0]];let last=0;for(let i=1;i<rt.pts.length
 let liteOn=store.get('lite',true);
 let map,layers,routeGrp,poiGrp,truckM,night=false,dest=null,origin=null,rt=null,timer=null,follow=true;
 const nav={on:false,sim:false,pos:null,i:0,off:0,watch:null,simT:null,along:0,said:{},warned:{},last:0,busy:false,lock:null};
+/* ícone do veículo no mapa: seta (azul de dia, branca de noite), camião ou carro; escolhe-se nas Configurações (er.veh) */
+let vehK=store.get('veh','arrow');
+const vehSvg=()=>{const f=night?'#fff':'#2563ff',o=night?'#0b0e13':'#fff',w='xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 64 64"';
+ if(vehK==='truck')return`<svg ${w}><rect x="17" y="22" width="30" height="39" rx="3" fill="${f}" stroke="${o}" stroke-width="3"/><rect x="19" y="3" width="26" height="17" rx="5" fill="${f}" stroke="${o}" stroke-width="3"/><rect x="23" y="6" width="18" height="5" rx="2" fill="${o}" opacity=".85"/></svg>`;
+ if(vehK==='car')return`<svg ${w}><rect x="19" y="5" width="26" height="54" rx="12" fill="${f}" stroke="${o}" stroke-width="3"/><path d="M23 22q9-5 18 0l-2 8q-7-3-14 0z" fill="${o}" opacity=".85"/><path d="M24 48q8 3 16 0l-1-5q-7 2-14 0z" fill="${o}" opacity=".85"/></svg>`;
+ return`<svg ${w}><path d="M32 5 53 57 32 45 11 57z" fill="${f}" stroke="${o}" stroke-width="3.5" stroke-linejoin="round"/></svg>`};
+const vehIcon=()=>new H.map.Icon(vehSvg(),{anchor:{x:22,y:22}});
+const vehApply=()=>{try{if(truckM)truckM.setIcon(vehIcon())}catch{}const e=document.getElementById('omVeh');if(e)e.innerHTML=vehSvg();document.querySelectorAll('#vehSel button').forEach(b=>b.classList.toggle('on',b.dataset.v===vehK))};
 const start=()=>{
  const platform=new H.service.Platform({apikey:key});
  layers=platform.createDefaultLayers({lg:'por'});
@@ -608,7 +618,7 @@ const start=()=>{
   el.addEventListener('pointermove',e=>{if(lt&&p0&&Math.hypot(e.clientX-p0.x,e.clientY-p0.y)>12)clr()},{passive:true});
   const up=e=>{if(e.pointerType==='mouse')return;n=Math.max(0,n-1);clr()};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)}
  addEventListener('resize',()=>map.getViewPort().resize());
- truckM=new H.map.Marker({lat:0,lng:0},{icon:new H.map.Icon('<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff"/><circle cx="32" cy="32" r="25" fill="#2563ff"/><path d="M32 13 46 47 32 39 18 47z" fill="#fff"/></svg>',{anchor:{x:28,y:28}}),zIndex:10,visibility:false});
+ truckM=new H.map.Marker({lat:0,lng:0},{icon:vehIcon(),zIndex:10,visibility:false});
  map.addObject(truckM);
 };
 /* mapa de noite: estilo "logistics.night" da HERE (Raster Tile API v3) */
@@ -633,7 +643,7 @@ const applyBase=()=>{if(!map)return;const tl=layers.vector.normal.traffic,tr=lay
 const styMark=()=>{[...$('mapSty').children].forEach(b=>b.classList.toggle('on',b.dataset.s===mapSty));[...$('omSty').children].forEach(b=>b.classList.toggle('on',b.dataset.f===omFl))};styMark();
 $('mapSty').onclick=e=>{const v=e.target.dataset.s;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}mapSty=v;store.set('mapSty',v);styMark();applyBase();toast('Estilo do mapa: '+e.target.textContent)};
 $('omSty').onclick=e=>{const v=e.target.dataset.f;if(!v)return;omFl=v;store.set('omFl',v);styMark();if(omap)omap.setStyle(omStyle());toast('Mapa do tablet: '+e.target.textContent)};
-const setNight=()=>{try{setFocus(false)}catch{}night=!night;document.body.classList.toggle('night',night);$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';applyBase();if(omap)omap.setStyle(omStyle())};
+const setNight=()=>{try{setFocus(false)}catch{}night=!night;document.body.classList.toggle('night',night);vehApply();$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';applyBase();if(omap)omap.setStyle(omStyle())};
 $('night').onclick=setNight;
 /* modo noite automático: altura do sol na posição atual; abaixo de -3° (logo depois do pôr do sol) passa a noite, acima volta a dia.
    Só muda quando o sol passa esse ponto: se o motorista trocar à mão, fica como escolheu até à próxima mudança */
@@ -1035,7 +1045,7 @@ const omInit=()=>omReady||(omReady=(async()=>{
   omap.on('touchstart',e=>{clr();if((e.originalEvent?.touches?.length||1)>1)return;l0=e.point;const g=e.lngLat;lt=setTimeout(()=>{lt=null;openPin({lat:g.lat,lng:g.lng})},650)});
   omap.on('touchmove',e=>{if(lt&&l0&&Math.hypot(e.point.x-l0.x,e.point.y-l0.y)>12)clr()});
   omap.on('touchend',clr);omap.on('touchcancel',clr);omap.on('movestart',e=>{if(e.originalEvent)clr()})}
- const el=document.createElement('div');el.innerHTML='<svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff"/><circle cx="32" cy="32" r="25" fill="#2563ff"/><path d="M32 13 46 47 32 39 18 47z" fill="#fff"/></svg>';
+ const el=document.createElement('div');el.id='omVeh';el.innerHTML=vehSvg();
  omTruck=new maplibregl.Marker({element:el,rotationAlignment:'map'});
  await new Promise(r=>omap.loaded()?r():omap.once('load',r));omRoute();omPois();return omap})());
 const omRoute=()=>{if(!omap||!omap.getSource('route'))return;omap.getSource('route').setData(rt?{type:'Feature',geometry:{type:'LineString',coordinates:rt.pts.map(p=>[p.lng,p.lat])}}:{type:'FeatureCollection',features:[]})};
@@ -1078,6 +1088,7 @@ $('aiDel').onclick=()=>{aiKey='';store.set('aiKey','');aiHist=[];aiShow();toast(
 $('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.set('aiModel',m);aiHist=[];aiShow()};
 $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
 $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.set('lite',liteOn);toast('A aplicar…');setTimeout(()=>location.reload(),600)};
+$('vehSel').onclick=e=>{const v=e.target.dataset.v;if(!v)return;vehK=v;store.set('veh',v);vehApply();toast('Ícone: '+e.target.textContent)};vehApply();
 $('sAutoN').checked=store.get('autoNight',true);$('sAutoN').onchange=e=>{store.set('autoNight',e.target.checked);autoWant=null;autoNight()};$('sWx').checked=store.get('wxWarn',true);$('sWx').onchange=e=>{store.set('wxWarn',e.target.checked);if(!e.target.checked){wxNow=[];if(rt)alerts(alerts.delay||0)}else wxTickW.t=0};$('sFocus').checked=store.get('focus',true);$('sFocus').onchange=e=>{store.set('focus',e.target.checked);if(!e.target.checked)setFocus(false)};$('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
 $('sLimChg').checked=limChime;$('sLimChg').onchange=e=>{limChime=e.target.checked;store.set('limChime',limChime);if(limChime)chime(1)};$('sOver').checked=overWarn;$('sOver').onchange=e=>{overWarn=e.target.checked;store.set('overWarn',overWarn)};
 $('sBeep').checked=beepOn;$('sBeep').onchange=e=>{beepOn=e.target.checked;store.set('camBeep',beepOn);if(beepOn)beep(3)};
@@ -2345,7 +2356,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  const N=36,pt=a=>{const r=a*Math.PI/180;return(50+46*Math.cos(r)).toFixed(2)+' '+(50+46*Math.sin(r)).toFixed(2)};let h='';
  for(let i=0;i<N;i++){const a0=135+270*i/N,a1=135+270*(i+1)/N+(i<N-1?.6:0);h+=`<path d="M${pt(a0)}A46 46 0 0 1 ${pt(a1)}" stroke="${col((i+.5)/N)}"/>`}
  $('spTrk').innerHTML=h;$('spFill').innerHTML=h}
-const BUILD='2026-12-09d',VER='v3.5';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-09e',VER='v3.5';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
