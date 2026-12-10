@@ -332,6 +332,8 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
  <p class="hint" style="margin:0 0 6px">Ícone do veículo no mapa:</p>
  <div class="chips" id="vehSel" style="padding:0 0 8px"><button type="button" data-v="arrow">Seta</button><button type="button" data-v="truck">Camião</button><button type="button" data-v="car">Carro</button></div>
+ <p class="hint" style="margin:0 0 6px">Cor do ícone:</p>
+ <div class="chips" id="vehCol" style="padding:0 0 8px"><button type="button" data-c="">Automática (azul de dia, branca de noite)</button><button type="button" data-c="red">🔴 Vermelho</button><button type="button" data-c="black">⚫ Preto</button><button type="button" data-c="white">⚪ Branco</button><button type="button" data-c="yellow">🟡 Amarelo</button></div>
  <label class="chk"><input type="checkbox" id="sKbApp"><span><b>Teclado pequeno da app</b><br>Ao escrever (rotas, locais, pesquisa) aparece um teclado pequeno em baixo que não tapa os resultados. Desligado, volta o teclado do tablet.</span></label>
  <p class="hint" style="margin:0 0 6px">Rotas, trânsito, incidentes, limites e pesquisa vêm de:</p>
  <div class="chips" id="provSel" style="padding:0 0 8px"><button type="button" data-p="here">HERE</button><button type="button" data-p="tomtom">TomTom</button></div>
@@ -619,13 +621,14 @@ const routeBox=()=>routeLn?.getBoundingBox?.()||routeGrp?.getBoundingBox?.();
 let map,layers,routeGrp,poiGrp,truckM,night=false,dest=null,origin=null,rt=null,timer=null,follow=true;
 const nav={on:false,sim:false,pos:null,i:0,off:0,watch:null,simT:null,along:0,said:{},warned:{},last:0,busy:false,lock:null};
 /* ícone do veículo no mapa: seta (azul de dia, branca de noite), camião ou carro; escolhe-se nas Configurações (er.veh) */
-let vehK=store.get('veh','arrow');
-const vehSvg=()=>{const f=night?'#fff':'#2563ff',o=night?'#0b0e13':'#fff',w='xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 64 64"';
+let vehK=store.get('veh','arrow'),vehC=store.get('vehC','');
+const VEHC={red:['#e11d2e','#fff'],black:['#11151c','#fff'],white:['#ffffff','#11151c'],yellow:['#ffd60a','#11151c']};
+const vehSvg=()=>{const cc=VEHC[vehC],f=cc?cc[0]:night?'#fff':'#2563ff',o=cc?cc[1]:night?'#0b0e13':'#fff',w='xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 64 64"';
  if(vehK==='truck')return`<svg ${w}><rect x="17" y="22" width="30" height="39" rx="3" fill="${f}" stroke="${o}" stroke-width="3"/><rect x="19" y="3" width="26" height="17" rx="5" fill="${f}" stroke="${o}" stroke-width="3"/><rect x="23" y="6" width="18" height="5" rx="2" fill="${o}" opacity=".85"/></svg>`;
  if(vehK==='car')return`<svg ${w}><rect x="19" y="5" width="26" height="54" rx="12" fill="${f}" stroke="${o}" stroke-width="3"/><path d="M23 22q9-5 18 0l-2 8q-7-3-14 0z" fill="${o}" opacity=".85"/><path d="M24 48q8 3 16 0l-1-5q-7 2-14 0z" fill="${o}" opacity=".85"/></svg>`;
  return`<svg ${w}><path d="M32 5 53 57 32 45 11 57z" fill="${f}" stroke="${o}" stroke-width="3.5" stroke-linejoin="round"/></svg>`};
 const vehIcon=()=>new H.map.Icon(vehSvg(),{anchor:{x:22,y:22}});
-const vehApply=()=>{try{if(truckM)truckM.setIcon(vehIcon())}catch{}const e=document.getElementById('omVeh');if(e)e.innerHTML=vehSvg();document.querySelectorAll('#vehSel button').forEach(b=>b.classList.toggle('on',b.dataset.v===vehK))};
+const vehApply=()=>{try{if(truckM)truckM.setIcon(vehIcon())}catch{}const e=document.getElementById('omVeh');if(e)e.innerHTML=vehSvg();document.querySelectorAll('#vehSel button').forEach(b=>b.classList.toggle('on',b.dataset.v===vehK));document.querySelectorAll('#vehCol button').forEach(b=>b.classList.toggle('on',b.dataset.c===vehC))};
 const start=()=>{
  const platform=new H.service.Platform({apikey:key});
  layers=platform.createDefaultLayers({lg:'por'});
@@ -1193,6 +1196,7 @@ $('aiDel').onclick=()=>{aiKey='';store.set('aiKey','');aiHist=[];aiShow();toast(
 $('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.set('aiModel',m);aiHist=[];aiShow()};
 $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
 $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.set('lite',liteOn);toast('A aplicar…');setTimeout(()=>location.reload(),600)};
+$('vehCol').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;vehC=b.dataset.c;store.set('vehC',vehC);vehApply();toast('Cor do ícone: '+b.textContent)};
 $('vehSel').onclick=e=>{const v=e.target.dataset.v;if(!v)return;vehK=v;store.set('veh',v);vehApply();toast('Ícone: '+e.target.textContent)};vehApply();
 {const mk=()=>document.querySelectorAll('#provSel button').forEach(b=>b.classList.toggle('on',b.dataset.p===prov));mk();$('provSel').onclick=e=>{const v=e.target.dataset.p;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}prov=v;store.set('prov',v);mk();toast('Rotas e trânsito: '+e.target.textContent);if(dest&&rt)plan(nav.on?nav.pos:null,'fornecedor')}}
 $('sForb').checked=store.get('forb',true);$('sForb').onchange=e=>{forbOn=e.target.checked;store.set('forb',forbOn);loadForb();if(forbOn&&map&&map.getZoom()<12)toast('As estradas proibidas aparecem com mais zoom')};
@@ -2558,7 +2562,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-09q',VER='v4.1';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-10a',VER='v4.1';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
