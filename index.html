@@ -57,7 +57,7 @@ dialog.kbUp{margin-top:6px!important;max-height:calc(100dvh - var(--kbh,0px) - 1
 
 /* modo noite: botões do mapa (camadas, + e −, GPS) escuros com o símbolo branco */
 body.night .H_ctl .H_btn,body.night .H_ctl .H_grp,body.night .H_zoom,body.night .H_overlay{background:#0b0e13!important;color:#fff!important;border-color:#2a313c!important}body.night .H_ctl .H_icon,body.night .H_ctl .H_icon *{fill:#fff!important}body.night .H_zoom .H_btn+.H_btn,body.night .H_ctl .H_grp>.H_btn{border-color:#2a313c!important}body.night .rb.loc:not(.on){background:#0b0e13;color:#fff}body.night .rb.loc.on{color:#fff}
-.omtag{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;background:#11151c;color:#fff;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;display:none}#omap.on~.omtag{display:block}
+.omap-tt-x{}#omap.tt~.omtag{display:none!important}.omtag{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;background:#11151c;color:#fff;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;display:none}#omap.on~.omtag{display:block}
 .poid div{padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.poid div b{display:inline-block;min-width:110px;color:var(--mute);font-weight:600}.poid a{color:var(--route)}
 .mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.mrow b{font-size:15px}.mrow span{font-size:13px;color:var(--mute)}
 .bar2{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}.bar2 i{display:block;height:100%;width:0;background:var(--route)}
@@ -343,7 +343,8 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <label class="chk"><input type="checkbox" id="sKbApp"><span><b>Teclado pequeno da app</b><br>Ao escrever (rotas, locais, pesquisa) aparece um teclado pequeno em baixo que não tapa os resultados. Desligado, volta o teclado do tablet.</span></label>
  <p class="hint" style="margin:0 0 6px">Rotas, trânsito, incidentes, limites e pesquisa vêm de:</p>
  <div class="chips" id="provSel" style="padding:0 0 8px"><button type="button" data-p="here">HERE</button><button type="button" data-p="tomtom">TomTom</button></div>
- <label class="chk"><input type="checkbox" id="sHarp"><span><b>Nomes sempre em pé (experimental)</b><br>Mapa novo da HERE: os nomes ficam sempre direitos com o mapa a girar. Em alguns tablets o mapa fica em branco: nesse caso desligue (a app reinicia). Alternativa segura: bússola em Norte.</span></label>
+ <label class="chk"><input type="checkbox" id="sTtVec"><span><b>Mapa TomTom com nomes em pé</b><br>Mapa vetorial da TomTom: os nomes das estradas e das cidades ficam sempre direitos, mesmo com o mapa a girar. Precisa de rede e da chave da TomTom.</span></label>
+ <label class="chk" hidden><input type="checkbox" id="sHarp"><span><b>Nomes sempre em pé (experimental)</b><br>Mapa novo da HERE: os nomes ficam sempre direitos com o mapa a girar. Em alguns tablets o mapa fica em branco: nesse caso desligue (a app reinicia). Alternativa segura: bússola em Norte.</span></label>
  <label class="chk"><input type="checkbox" id="sForb"><span><b>Estradas proibidas para o camião</b><br>Marca a vermelho escuro as estradas onde este camião não pode passar (proibido a pesados, ou peso, altura, largura ou comprimento abaixo do seu perfil). Só com mais zoom. Dados OpenStreetMap.</span></label>
  <label class="chk"><input type="checkbox" id="sAutoN"><span><b>Modo noite automático</b><br>Escurece o mapa sozinho quando o sol se põe e volta a dia quando nasce, conforme o sítio onde está.</span></label>
  <label class="chk"><input type="checkbox" id="sWx"><span><b>Avisos do tempo</b><br>Avisa de nevoeiro, chuva forte, neve, gelo, trovoada, vento forte e calor, onde está e à frente na rota (até 15 km). Dados Open-Meteo.</span></label>
@@ -701,7 +702,9 @@ const ttOrb=()=>rCache.ttOrb||(rCache.ttOrb=new H.map.layer.TileLayer(new H.map.
 let ttOrbOk=null;const ttOrbChk=()=>{if(ttOrbOk!==null||!ttKey||ttOrbChk.k)return;ttOrbChk.k=1;fetch(`https://api.tomtom.com/maps/orbis/display/raster/tile/3/3/2?apiVersion=2&style=street-dark&tileSize=256&key=${encodeURIComponent(ttKey)}`).then(r=>{ttOrbOk=r.ok&&/image/.test(r.headers.get('content-type')||'')}).catch(()=>{ttOrbOk=false}).finally(()=>{ttOrbChk.k=0;if(ttOrbOk&&night&&mapSty==='tomtom')applyBase()})};
 /* mapa base: vetorial da HERE (trânsito já por baixo dos nomes) ou estilos de imagem: fundo + trânsito + só os nomes por cima */
 const applyBase=()=>{if(!map)return;const tl=layers.vector.normal.traffic,tr=layers.vector.traffic.map,tk=layers.vector.normal.truck;
- Object.values(rCache).forEach(l=>{try{map.removeLayer(l)}catch{}});try{map.removeLayer(tr)}catch{}if(applyBase.tr){try{map.removeLayer(applyBase.tr)}catch{}applyBase.tr=null}try{if(routeLyr)map.removeLayer(routeLyr)}catch{}
+ Object.values(rCache).forEach(l=>{try{map.removeLayer(l)}catch{}});try{map.removeLayer(tr)}catch{}
+ /* com o mapa TomTom vetorial à frente, o mapa HERE de trás não carrega nada (poupa rede e bateria) */
+ if(typeof omOn!=='undefined'&&omOn&&omSrc==='tt'){try{if(tk)map.removeLayer(tk)}catch{}try{map.setBaseLayer(null)}catch{}return}if(applyBase.tr){try{map.removeLayer(applyBase.tr)}catch{}applyBase.tr=null}try{if(routeLyr)map.removeLayer(routeLyr)}catch{}
  const rl=()=>{try{if(routeLyr)map.addLayer(routeLyr)}catch{}};
  /* mapas de imagem (raster) às vezes demoram muito a chegar (20 a 40 s por bocado): por baixo fica sempre o mapa vetorial, que chega depressa, para o ecrã nunca ficar em branco */
  const under=l=>{map.setBaseLayer(layers.vector.normal.map);try{map.addLayer(l)}catch{map.setBaseLayer(l)}const tk=layers.vector.normal.truck;if(tk){try{map.removeLayer(tk);map.addLayer(tk)}catch{}}};
@@ -715,8 +718,8 @@ const applyBase=()=>{if(!map)return;const tl=layers.vector.normal.traffic,tr=lay
  const sty=(mapSty==='vector'||mapSty==='tomtom'?'logistics':mapSty)+(night?'.night':'.day');under(hereR('background',sty));try{map.addLayer(tr)}catch{}rl();try{map.addLayer(hereR('label',sty))}catch{}};
 const styMark=()=>{[...$('mapSty').children].forEach(b=>b.classList.toggle('on',b.dataset.s===mapSty));[...$('omSty').children].forEach(b=>b.classList.toggle('on',b.dataset.f===omFl))};styMark();
 $('mapSty').onclick=e=>{const v=e.target.dataset.s;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}mapSty=v;store.set('mapSty',v);styMark();applyBase();toast('Estilo do mapa: '+e.target.textContent)};
-$('omSty').onclick=e=>{const v=e.target.dataset.f;if(!v)return;omFl=v;store.set('omFl',v);styMark();if(omap)omap.setStyle(omStyle());toast('Mapa do tablet: '+e.target.textContent)};
-const setNight=()=>{try{setFocus(false)}catch{}night=!night;document.body.classList.toggle('night',night);vehApply();$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';applyBase();if(omap)omap.setStyle(omStyle())};
+$('omSty').onclick=e=>{const v=e.target.dataset.f;if(!v)return;omFl=v;store.set('omFl',v);styMark();if(omap)omRestyle();toast('Mapa do tablet: '+e.target.textContent)};
+const setNight=()=>{try{setFocus(false)}catch{}night=!night;document.body.classList.toggle('night',night);vehApply();$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';applyBase();if(omap)omRestyle()};
 $('night').onclick=setNight;
 /* modo noite automático: altura do sol na posição atual; abaixo de -3° (logo depois do pôr do sol) passa a noite, acima volta a dia.
    Só muda quando o sol passa esse ponto: se o motorista trocar à mão, fica como escolheu até à próxima mudança */
@@ -1130,6 +1133,8 @@ setInterval(()=>{const now=Date.now();tileT=tileT.filter(x=>now-x.t<30000);if(!n
  if(slow&&!omSlow){omSlow=true;omFiles().then(fs=>{if(fs.length){toast('Rede fraca: a usar o mapa guardado no tablet');omUpdate()}else{omSlow=false;if(!nav.warned.slow){nav.warned.slow=1;toast('Rede fraca: o mapa pode aparecer sem detalhes. Guarde os mapas no tablet em Configurações.')}}})}
  else if(ok&&omSlow){omSlow=false;toast('Rede boa: mapa normal');omUpdate()}},15000);
 if(!store.get('omForce2',0)){store.set('omForce',true);store.set('omForce2',1)}
+/* mapa TomTom vetorial (MapLibre): os nomes das estradas e cidades ficam sempre em pé com o mapa a girar. Com rede e chave da TomTom é o mapa principal */
+let ttVec=store.get('ttVec',true),omSrc='';let ttVecBad=0;const ttVecOn=()=>!!(ttVec&&ttKey&&navigator.onLine&&!ttVecBad);
 let omap=null,omOn=false,omForce=store.get('omForce',true),omArch=[],omTruck=null,omReady=null;
 const omDir=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle('maps',{create:true});
 const omFiles=async()=>{const out=[];try{for await(const [n,h] of (await omDir()).entries())if(h.kind==='file'&&n.endsWith('.pmtiles')){const f=await h.getFile();out.push({n,size:f.size,file:f})}}catch{}return out};
@@ -1165,12 +1170,29 @@ const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const 
  amb.forEach(x=>add(x,x.park?'P':'⛽',isPaid(x)?PAID:x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));
  if(rt){dedupe(rt.fuel.filter(x=>x.good)).forEach(x=>add(x,x.i||(x.park?'P':'⛽'),isPaid(x)?PAID:isSnap(x)?'#0d9488':x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));camItems().forEach(x=>{if(!x.zone)add(x,x.lim||'R','#11151c','cam')});rt.inc.forEach(x=>add(x,x.i,x.c==='d-work'?'#d97706':'#e5322d','inc'))}
  try{reps.forEach(x=>{omPoiData.push({t:'rep',o:x});f.push({type:'Feature',properties:{i:(REP[x.k]||REP.haz)[0],c:'#ff6a1a',k:omPoiData.length-1},geometry:{type:'Point',coordinates:[x.pos.lng,x.pos.lat]}})})}catch{}
- try{wps.forEach((w,k)=>{omPoiData.push({t:'wp',o:w});f.push({type:'Feature',properties:{i:String(k+1),c:'#0891b2',k:omPoiData.length-1},geometry:{type:'Point',coordinates:[w.pos.lng,w.pos.lat]}})})}catch{}
+ try{wps.forEach((w,k)=>{omPoiData.push({t:'wp',o:w});f.push({type:'Feature',properties:{i:String(k+1),c:'#d4a017',tc:'#2b1d00',k:omPoiData.length-1,s:1.1},geometry:{type:'Point',coordinates:[w.pos.lng,w.pos.lat]}})})}catch{}
+ try{if(via){omPoiData.push({t:'via',o:via});f.push({type:'Feature',properties:{i:'P',c:'#d4a017',tc:'#2b1d00',k:omPoiData.length-1,s:1.2},geometry:{type:'Point',coordinates:[via.pos.lng,via.pos.lat]}})}}catch{}
  try{if(poisShow)myPois.forEach(m=>{const c=PCAT[m.cat]||PCAT.other;omPoiData.push({t:'mine',o:m});f.push({type:'Feature',properties:{i:c[0],c:c[1],k:omPoiData.length-1},geometry:{type:'Point',coordinates:[m.lng,m.lat]}})})}catch{}
  try{const idx=f.map((x,i)=>({x,d:omPoiData[x.properties.k]})).filter(z=>z.d&&(z.d.t==='place'||z.d.t==='mine'));const cl=clusters(idx.map(z=>z.d));if(cl.length){const hide=new Set();cl.forEach(g=>g.items.forEach(d=>hide.add(d)));
   for(let i=f.length-1;i>=0;i--){const d=omPoiData[f[i].properties.k];if(hide.has(d))f.splice(i,1)}
   cl.forEach(g=>{omPoiData.push({t:'cluster',o:g.items});f.push({type:'Feature',properties:{i:String(g.items.length),c:'#11151c',k:omPoiData.length-1,s:1.15},geometry:{type:'Point',coordinates:[g.pos.lng,g.pos.lat]}})})}}catch{}
  omap.getSource('erpois').setData({type:'FeatureCollection',features:f})};
+const ttStyCache={};
+const omStyleTT=async()=>{const k=night?'dark':'light',u=`https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1&key=${encodeURIComponent(ttKey)}&map=basic_street-${k}-driving&trafficFlow=flow_relative-${k}`;
+ const st=JSON.parse(JSON.stringify(ttStyCache[k]||(ttStyCache[k]=await fetch(u).then(r=>{if(!r.ok)throw new Error('TomTom '+r.status);return r.json()}))));
+ const L=st.layers||[],i0=L.findIndex(l=>l.type==='symbol'),k0=i0<0?L.length:i0,font=(L.find(l=>l.type==='symbol'&&l.layout?.['text-font'])?.layout['text-font'])||['Noto-Bold'];
+ Object.assign(st.sources,{route:{type:'geojson',data:{type:'FeatureCollection',features:[]}},erveil:{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]]}}},erpois:{type:'geojson',data:{type:'FeatureCollection',features:[]}}});
+ st.layers=[...L.slice(0,k0),
+  {id:'er-veil',type:'fill',source:'erveil',paint:{'fill-color':night?'#0c1016':'#f6f8fb','fill-opacity':0}},
+  {id:'route-casing',type:'line',source:'route',filter:['!',['has','c']],paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],8,6,16,15]},layout:{'line-cap':'round','line-join':'round'}},
+  {id:'route',type:'line',source:'route',paint:{'line-color':['coalesce',['get','c'],'rgba(21,80,255,.92)'],'line-width':['interpolate',['linear'],['zoom'],8,4,16,10]},layout:{'line-cap':'round','line-join':'round','line-sort-key':['coalesce',['get','o'],0]}},
+  ...L.slice(k0),
+  {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['*',17,['coalesce',['get','s'],1]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':3}},
+  {id:'er-pois-t',type:'symbol',source:'erpois',layout:{'text-field':['get','i'],'text-font':font,'text-size':['*',16,['coalesce',['get','s'],1]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':['coalesce',['get','tc'],'#fff']}}];
+ return st};
+const omTx=(url)=>{if(/api\.tomtom\.com/.test(url)&&!/[?&]key=/.test(url)&&ttKey)url+=(url.includes('?')?'&':'?')+'key='+encodeURIComponent(ttKey)+(/apiVersion=/.test(url)?'':'&apiVersion=1');return{url}};
+const omStyleNow=async()=>{if(ttVecOn()){try{const st=await omStyleTT();omSrc='tt';return st}catch(e){console.warn('TomTom vetorial',e)}}omSrc='pm';return omStyle()};
+const omRestyle=async()=>{if(!omap)return;const st=await omStyleNow();omap.setStyle(st,{diff:false});omap.once('style.load',()=>{omRoute();omPois()});$('omap').classList.toggle('tt',omSrc==='tt');try{applyBase()}catch{}};
 const omInit=()=>omReady||(omReady=(async()=>{
  for(const v of VEND)await loadJs2(v);if(!document.querySelector('link[href="vendor/maplibre-gl.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/maplibre-gl.css';document.head.appendChild(l)}
  await omArchives();
@@ -1181,8 +1203,8 @@ const omInit=()=>omReady||(omReady=(async()=>{
   const order=omArch.filter(a=>z>=a.h.minZoom&&z<=a.h.maxZoom).sort((a,b)=>(inB(b)-inB(a))||(area(a)-area(b)));
   for(const a of order){const t=await a.p.getZxy(z,x,y).catch(()=>null);if(t&&t.data)return{data:new Uint8Array(t.data)}}return{data:new Uint8Array()}});
  const c=map?map.getCenter():{lat:39.6,lng:-8.4};
- omap=new maplibregl.Map({container:'omap',style:omStyle(),center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
- omap.on('click','er-pois',e=>{const k=e.features?.[0]?.properties?.k;const d=omPoiData[k];if(d)d.t==='wp'?wpTap(d.o):d.t==='cluster'?openCluster(d.o):openPoi(d)});
+ const st0=await omStyleNow();omap=new maplibregl.Map({container:'omap',style:st0,transformRequest:omTx,maxPitch:60,center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
+ omap.on('click','er-pois',e=>{const k=e.features?.[0]?.properties?.k;const d=omPoiData[k];if(d)d.t==='wp'?wpTap(d.o):d.t==='via'?viaTap():d.t==='cluster'?openCluster(d.o):openPoi(d)});
  omap.on('dragstart',()=>{if(nav.on){follow=false;$('center').hidden=false}});
  /* carregar e segurar no mapa do tablet abre a mesma caixa (passar, ir, guardar) */
  try{const oc=omap.getCanvasContainer();oc.addEventListener('contextmenu',e=>e.preventDefault());oc.addEventListener('selectstart',e=>e.preventDefault())}catch{}
@@ -1193,15 +1215,26 @@ const omInit=()=>omReady||(omReady=(async()=>{
   omap.on('touchend',clr);omap.on('touchcancel',clr);omap.on('movestart',e=>{if(e.originalEvent)clr()})}
  const el=document.createElement('div');el.id='omVeh';el.innerHTML=vehSvg();
  omTruck=new maplibregl.Marker({element:el,rotationAlignment:'map'});
- await new Promise(r=>omap.loaded()?r():omap.once('load',r));omRoute();omPois();return omap})());
-const omRoute=()=>{if(!omap||!omap.getSource('route'))return;omap.getSource('route').setData(rt?{type:'Feature',geometry:{type:'LineString',coordinates:rt.pts.map(p=>[p.lng,p.lat])}}:{type:'FeatureCollection',features:[]})};
+ await new Promise(r=>omap.loaded()?r():omap.once('load',r));$('omap').classList.toggle('tt',omSrc==='tt');omRoute();omPois();return omap})());
+const omRoute=()=>{if(!omap||!omap.getSource('route'))return;if(!rt){omap.getSource('route').setData({type:'FeatureCollection',features:[]});return}
+ const P=rt.pts,f=[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:P.map(p=>[p.lng,p.lat])}}];
+ /* trânsito na linha da rota: laranja lento, vermelho parado (igual ao mapa HERE) */
+ try{const n=P.length,c=new Uint8Array(n),sp=rt.spans||[];sp.forEach((x,i)=>{if(x.ts==null||!(x.bs>8))return;const k=(x.ts<x.bs*.4||x.ts<4.2)?2:x.ts<x.bs*.7?1:0;if(!k)return;const e=Math.min(n-1,sp[i+1]?.idx??n-1);for(let j=Math.max(0,x.idx);j<e;j++)c[j]=k});
+  for(let j=1;j<n;j++)if(c[j]===2&&c[j-1]!==2){const a=rt.cum[j];for(let q=j-1;q>=0&&a-rt.cum[q]<300;q--)if(!c[q])c[q]=1}
+  for(let j=0;j<n-1;){const k=c[j];if(!k){j++;continue}let e=j;while(e<n-1&&c[e]===k)e++;f.push({type:'Feature',properties:{c:k===2?'#e11d2e':'#ff8a00',o:k},geometry:{type:'LineString',coordinates:P.slice(j,e+1).map(p=>[p.lng,p.lat])}});j=e}}catch{}
+ omap.getSource('route').setData({type:'FeatureCollection',features:f});
+ if(omOn&&!nav.on&&omRoute.fit!==rt){omRoute.fit=rt;omFit()}};
+const omFit=()=>{if(!omap||!rt)return;const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);try{omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:Math.min(440,innerWidth*.35),bottom:160,right:60},duration:0,bearing:0,pitch:0})}catch{}};
 /* há mapa guardado para este sítio? (retângulo de cada ficheiro) */
 const omCovers=p=>!!p&&omArch.some(a=>p.lng>=a.h.minLon&&p.lng<=a.h.maxLon&&p.lat>=a.h.minLat&&p.lat<=a.h.maxLat);
 const omUpdate=async()=>{const fs=await omFiles();if(fs.length&&!omArch.length&&typeof pmtiles!=='undefined')await omArchives().catch(()=>{});
  const here2=nav.pos||lastGps||(map?map.getCenter():null),cov=!omArch.length||omCovers(here2);
- const want=fs.length&&(!navigator.onLine||omSlow||(omForce&&cov));
- if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){toast('Mapa sem rede: '+e.message)}}
- else if(!want&&omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove()}};
+ if(ttVecOn()){try{await omStyleTT()}catch(e){ttVecBad=1;console.warn('TomTom vetorial indisponível',e)}}
+ const want=ttVecOn()||(fs.length&&(!navigator.onLine||omSlow||(omForce&&cov)));
+ if(omOn&&omap&&(ttVecOn()?'tt':'pm')!==omSrc){await omRestyle()}
+ if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();try{applyBase()}catch{}if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){toast('Mapa sem rede: '+e.message)}}
+ else if(!want&&omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove();try{applyBase()}catch{}}};
+addEventListener('online',()=>setTimeout(omUpdate,500));addEventListener('offline',()=>setTimeout(omUpdate,500));
 const omFollow=(at,head,A,brg)=>{if(omForce&&omArch.length&&!!omOn!==omCovers(at)&&Date.now()-(omFollow.t||0)>20000){omFollow.t=Date.now();omUpdate()}if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(head||0).addTo(omap);if(follow)omap.jumpTo({center:[at.lng,at.lat],zoom:(cam.z||17)-1,bearing:brg??head,pitch:45})};
 const omRender=async()=>{const fs=await omFiles();let est='';try{const e=await navigator.storage.estimate();est=` Espaço livre no tablet: ${(Math.max(0,e.quota-e.usage)/1e9).toFixed(1)} GB.`}catch{}
  $('omSum').textContent=(fs.length?`${fs.length} mapa${fs.length>1?'s':''} guardado${fs.length>1?'s':''}.`:'Ainda não há mapas sem rede.')+est;
@@ -1237,6 +1270,7 @@ $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.
 $('vehCol').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;vehC=b.dataset.c;store.set('vehC',vehC);vehApply();toast('Cor do ícone: '+b.textContent)};
 $('vehSel').onclick=e=>{const v=e.target.dataset.v;if(!v)return;vehK=v;store.set('veh',v);vehApply();toast('Ícone: '+e.target.textContent)};vehApply();
 {const mk=()=>document.querySelectorAll('#provSel button').forEach(b=>b.classList.toggle('on',b.dataset.p===prov));mk();$('provSel').onclick=e=>{const v=e.target.dataset.p;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}prov=v;store.set('prov',v);mk();toast('Rotas e trânsito: '+e.target.textContent);if(dest&&rt)plan(nav.on?nav.pos:null,'fornecedor')}}
+$('sTtVec').checked=ttVec;$('sTtVec').onchange=e=>{ttVec=e.target.checked;ttVecBad=0;store.set('ttVec',ttVec);omUpdate();toast(ttVec?'Mapa TomTom com nomes em pé':'Mapa TomTom normal')};
 $('sHarp').checked=store.get('harp2',false);$('sHarp').onchange=e=>{store.set('harp2',e.target.checked);toast('A reiniciar o mapa…');setTimeout(()=>location.reload(),700)};
 $('sForb').checked=store.get('forb',true);$('sForb').onchange=e=>{forbOn=e.target.checked;store.set('forb',forbOn);loadForb();if(forbOn&&map&&map.getZoom()<12)toast('As estradas proibidas aparecem com mais zoom')};
 $('sAutoN').checked=store.get('autoNight',true);$('sAutoN').onchange=e=>{store.set('autoNight',e.target.checked);autoWant=null;autoNight()};$('sWx').checked=store.get('wxWarn',true);$('sWx').onchange=e=>{store.set('wxWarn',e.target.checked);if(!e.target.checked){wxNow=[];if(rt)alerts(alerts.delay||0)}else wxTickW.t=0};$('sFocus').checked=store.get('focus',true);$('sFocus').onchange=e=>{store.set('focus',e.target.checked);if(!e.target.checked)setFocus(false)};$('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
@@ -1339,7 +1373,7 @@ const infoMapDraw=()=>{if(!rt||!$('infoDlg').open)return;const el=$('infoMap');
   iMap.addObject(iGrp);const bb=iGrp.getBoundingBox();iMap.getViewModel().setLookAtData({bounds:bb,heading:180,tilt:0});
   setTimeout(()=>{try{iMap.getViewPort().resize();iMap.getViewModel().setLookAtData({bounds:bb})}catch{}},250)}
  catch{try{iMap=null;infoFb()}catch{}}};
-$('infoFit').onclick=()=>{$('infoDlg').close();if(map&&rt){follow=false;if(nav.on)$('center').hidden=false;map.getViewModel().setLookAtData({bounds:routeBox(),tilt:0,heading:180},true)}};
+$('infoFit').onclick=()=>{$('infoDlg').close();if(omOn)omFit();if(map&&rt){follow=false;if(nav.on)$('center').hidden=false;map.getViewModel().setLookAtData({bounds:routeBox(),tilt:0,heading:180},true)}};
 const renderInfoWps=()=>{const el=$('infoWps');if(!el)return;const along=nav.along||0,r0=rt?remTime(along):0;
  const sub=al=>{if(!rt||al==null||al<=along)return'';const t=r0-remTime(Math.min(al,rt.dist));return`${km(al-along)} · ${hm(t)} · chega às ${clock(new Date(Date.now()+t*1000))}`};
  const row=(cls,n,nm,sb,btn)=>`<div class="iRow ${cls}"><span class="n">${n}</span><b>${esc(nm)}${sb?`<small>${esc(sb)}</small>`:''}</b>${btn||''}</div>`;
@@ -1607,7 +1641,7 @@ const cam={cur:null,from:null,tgt:null,t0:0,dur:1000,raf:0,lastFix:0,z:17,lt:0,r
 /* bússola: mostra onde fica o norte; cada toque vira o mapa: Norte, Oeste, Sul, Leste e volta a Rumo (o mapa gira com o camião).
    Com o mapa fixo a norte os nomes das estradas e cidades ficam sempre em pé */
 let cmpFix=store.get('cmp',null);const CMPN={0:'Norte',270:'Oeste',180:'Sul',90:'Leste'};
-const cmpUpd=()=>{try{const el=$('cmp');if(!el||!map)return;const vm=map.getViewModel(),c=map.getCenter(),a=map.geoToScreen(c),b=map.geoToScreen({lat:c.lat+.01,lng:c.lng});
+const cmpUpd=()=>{try{const el=$('cmp');if(!el||!map)return;if(omOn&&omap){$('cmpRose').style.transform=`rotate(${(-omap.getBearing()).toFixed(1)}deg)`;$('cmpM').textContent=cmpFix==null?'Rumo':CMPN[cmpFix];el.classList.toggle('fix',cmpFix!=null);return}const vm=map.getViewModel(),c=map.getCenter(),a=map.geoToScreen(c),b=map.geoToScreen({lat:c.lat+.01,lng:c.lng});
  const ang=Math.atan2(b.x-a.x,a.y-b.y)*180/Math.PI;$('cmpRose').style.transform=`rotate(${ang.toFixed(1)}deg)`;
  $('cmpM').textContent=cmpFix==null?'Rumo':CMPN[cmpFix];el.classList.toggle('fix',cmpFix!=null)}catch{}};
 /* a bússola só aparece quando o motorista mexe no mapa; some uns segundos depois (fica enquanto o mapa estiver fora do camião) */
@@ -2681,7 +2715,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-10g',VER='v4.2';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-10h',VER='v4.2';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
