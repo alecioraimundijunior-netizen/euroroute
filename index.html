@@ -693,21 +693,25 @@ const hereR=(res,sty)=>rCache[res+sty]||(rCache[res+sty]=new H.map.layer.TileLay
 let ttKey=store.get('ttKey','');
 /* o Alecio prefere o desenho do mapa da TomTom (dia e noite): passa a ser o mapa por defeito quando há chave da TomTom; rotas de camião continuam como escolhido */
 if(ttKey){mapSty='tomtom';store.set('mapSty','tomtom')}else if(mapSty!=='vector'&&mapSty!=='tomtom')mapSty='vector'
-const ttR=(st,ly='basic')=>rCache['tt'+ly+st]||(rCache['tt'+ly+st]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:256,getURL:(x,y,z)=>`https://api.tomtom.com/map/1/tile/${ly}/${st}/${z}/${x}/${y}.png?key=${encodeURIComponent(ttKey)}&tileSize=256&language=pt-PT`})));
+const ttR=(st,ly='basic')=>rCache['tt'+ly+st]||(rCache['tt'+ly+st]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:512,getURL:(x,y,z)=>`https://api.tomtom.com/map/1/tile/${ly}/${st}/${z}/${x}/${y}.png?key=${encodeURIComponent(ttKey)}&tileSize=512&language=pt-PT`})));
+/* trânsito da TomTom em imagem (leve): só pinta onde está mais lento que o normal */
+const ttT=()=>rCache.ttT||(rCache.ttT=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:6,max:22,tileSize:512,getURL:(x,y,z)=>`https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/${z}/${x}/${y}.png?key=${encodeURIComponent(ttKey)}&tileSize=512&thickness=7`})));
 /* TomTom de noite: estilo escuro novo e oficial da TomTom (Orbis "street-dark", já com os nomes). Testa-se primeiro um bocado do mapa; se a chave não o tiver, fica o noturno antigo */
-const ttOrb=()=>rCache.ttOrb||(rCache.ttOrb=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:256,getURL:(x,y,z)=>`https://api.tomtom.com/maps/orbis/display/raster/tile/${z}/${x}/${y}?apiVersion=2&style=street-dark&tileSize=256&key=${encodeURIComponent(ttKey)}`})));
+const ttOrb=()=>rCache.ttOrb||(rCache.ttOrb=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:512,getURL:(x,y,z)=>`https://api.tomtom.com/maps/orbis/display/raster/tile/${z}/${x}/${y}?apiVersion=2&style=street-dark&tileSize=512&key=${encodeURIComponent(ttKey)}`})));
 let ttOrbOk=null;const ttOrbChk=()=>{if(ttOrbOk!==null||!ttKey||ttOrbChk.k)return;ttOrbChk.k=1;fetch(`https://api.tomtom.com/maps/orbis/display/raster/tile/3/3/2?apiVersion=2&style=street-dark&tileSize=256&key=${encodeURIComponent(ttKey)}`).then(r=>{ttOrbOk=r.ok&&/image/.test(r.headers.get('content-type')||'')}).catch(()=>{ttOrbOk=false}).finally(()=>{ttOrbChk.k=0;if(ttOrbOk&&night&&mapSty==='tomtom')applyBase()})};
 /* mapa base: vetorial da HERE (trânsito já por baixo dos nomes) ou estilos de imagem: fundo + trânsito + só os nomes por cima */
-const applyBase=()=>{if(!map)return;const tl=layers.vector.normal.traffic,tr=layers.vector.traffic.map;
+const applyBase=()=>{if(!map)return;const tl=layers.vector.normal.traffic,tr=layers.vector.traffic.map,tk=layers.vector.normal.truck;
  Object.values(rCache).forEach(l=>{try{map.removeLayer(l)}catch{}});try{map.removeLayer(tr)}catch{}if(applyBase.tr){try{map.removeLayer(applyBase.tr)}catch{}applyBase.tr=null}try{if(routeLyr)map.removeLayer(routeLyr)}catch{}
  const rl=()=>{try{if(routeLyr)map.addLayer(routeLyr)}catch{}};
  /* mapas de imagem (raster) às vezes demoram muito a chegar (20 a 40 s por bocado): por baixo fica sempre o mapa vetorial, que chega depressa, para o ecrã nunca ficar em branco */
  const under=l=>{map.setBaseLayer(layers.vector.normal.map);try{map.addLayer(l)}catch{map.setBaseLayer(l)}const tk=layers.vector.normal.truck;if(tk){try{map.removeLayer(tk);map.addLayer(tk)}catch{}}};
  if(harp&&!(mapSty==='tomtom'&&ttKey)){const N=layers.vector.normal,T=layers.vector.traffic||{},k=night?(mapSty==='lite'&&N.litenight?'litenight':'mapnight'):({logistics:'logistics',lite:'lite'}[mapSty]&&N[{logistics:'logistics',lite:'lite'}[mapSty]]?{logistics:'logistics',lite:'lite'}[mapSty]:'map');
   if(N[k]){map.setBaseLayer(N[k]);if(T[k])try{map.addLayer(T[k])}catch{}rl();applyBase.tr=T[k];return}}
- if(!night&&mapSty==='vector'){map.setBaseLayer(tl||layers.vector.normal.map);if(!tl)map.addLayer(tr);rl();return}
- if(mapSty==='tomtom'&&ttKey&&night){ttOrbChk();if(ttOrbOk){under(ttOrb());try{map.addLayer(tr)}catch{}rl();return}}
- if(mapSty==='tomtom'&&ttKey){under(ttR(night?'night':'main'));try{map.addLayer(tr)}catch{}rl();try{map.addLayer(ttR(night?'night':'main','labels'))}catch{}return}
+ if(!night&&mapSty==='vector'){map.setBaseLayer(tl||layers.vector.normal.map);if(!tl)map.addLayer(tr);if(tk){try{map.removeLayer(tk);map.addLayer(tk)}catch{}}rl();return}
+ /* mapa TomTom: só imagens da TomTom (fundo + trânsito + nomes). Sem camadas vetoriais da HERE por baixo: era isso que deixava o mapa pesado e travado */
+ if(mapSty==='tomtom'&&ttKey){try{if(tk)map.removeLayer(tk)}catch{}
+  if(night){ttOrbChk();if(ttOrbOk){map.setBaseLayer(ttOrb());try{map.addLayer(ttT())}catch{}rl();return}}
+  map.setBaseLayer(ttR(night?'night':'main'));try{map.addLayer(ttT())}catch{}rl();try{map.addLayer(ttR(night?'night':'main','labels'))}catch{}return}
  const sty=(mapSty==='vector'||mapSty==='tomtom'?'logistics':mapSty)+(night?'.night':'.day');under(hereR('background',sty));try{map.addLayer(tr)}catch{}rl();try{map.addLayer(hereR('label',sty))}catch{}};
 const styMark=()=>{[...$('mapSty').children].forEach(b=>b.classList.toggle('on',b.dataset.s===mapSty));[...$('omSty').children].forEach(b=>b.classList.toggle('on',b.dataset.f===omFl))};styMark();
 $('mapSty').onclick=e=>{const v=e.target.dataset.s;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}mapSty=v;store.set('mapSty',v);styMark();applyBase();toast('Estilo do mapa: '+e.target.textContent)};
@@ -2677,7 +2681,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-10f',VER='v4.2';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-10g',VER='v4.2';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
