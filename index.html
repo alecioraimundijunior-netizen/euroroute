@@ -2632,11 +2632,13 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
   if(t==='\b'){if(a===b){if(!a)return;a--}v=v.slice(0,a)+v.slice(b);b=a}else{v=v.slice(0,a)+t+v.slice(b);a=b=a+t.length}
   if(el.maxLength>0&&v.length>el.maxLength)return;el.value=v;try{el.setSelectionRange(a,a)}catch{}el.dispatchEvent(new Event('input',{bubbles:true}))};
  kb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const k=e.target.closest('button')?.dataset.k;if(!k||!tgt)return;try{navigator.vibrate?.(8)}catch{}
-  if(k==='⌫')return put('\b');if(k==='␣')return put(' ');if(k==='§H'){const hb=hemiB();if(hb){hb.click();draw()}return}if(k==='▾'){tgt.blur();return hide()}
+  if(k==='⌫'){clearTimeout(kb.holdT);const el0=tgt;kb.holdT=setTimeout(()=>{if(tgt!==el0||!el0.value)return;el0.value='';try{el0.setSelectionRange(0,0)}catch{}el0.dispatchEvent(new Event('input',{bubbles:true}));try{navigator.vibrate?.(30)}catch{}},600);return put('\b')}if(k==='␣')return put(' ');if(k==='§H'){const hb=hemiB();if(hb){hb.click();draw()}return}if(k==='▾'){tgt.blur();return hide()}
   if(k==='⇧'){caps=!caps;return draw()}if(k==='123'){lay='num';return draw()}if(k==='abc'){lay='abc';return draw()}if(k==='áé'){lay='acc';return draw()}
   if(k==='⏎'){const el=tgt,ev=new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true});el.dispatchEvent(ev);el.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',bubbles:true}));if(!ev.defaultPrevented&&el.form&&el.isConnected)el.form.requestSubmit();if(document.activeElement!==el||!el.isConnected)hide();return}
   put(caps?k.toUpperCase():k);if(caps){caps=false;draw()}});
  kb.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
+ /* segurar o apagar: apaga tudo de uma vez */
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>kb.addEventListener(ev,()=>clearTimeout(kb.holdT)));
  document.addEventListener('focusin',e=>{const el=e.target;if(kbOn&&fits(el)){el.setAttribute('inputmode','none');show(el)}else if(kb.classList.contains('on')&&!kb.contains(el))hide()});
  document.addEventListener('focusout',e=>{setTimeout(()=>{const a=document.activeElement;if(!fits(a)||!kbOn)hide()},120)});
  document.addEventListener('close',e=>{if(tgt&&e.target.contains(tgt))hide()},true);
