@@ -888,9 +888,9 @@ const ccAt=along=>spanAt(idxAt(along))?.cc||'';
 const law=cc=>CAMLAW[cc]||'exact';
 const loadCams=async r=>{
  try{const hosts=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
-  const ask=async q=>{for(let k=0;k<6&&r===rt;k++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);const res=await fetch(hosts[k%hosts.length],{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok){const j=await res.json().catch(()=>null);if(j)return j}}catch{}await new Promise(w=>setTimeout(w,1000*(k+1)))}fail=true;return{elements:[]}};let fail=false;
-  /* ultrapassagem, sinais e áreas de repouso pedem-se logo, sem esperar pelos radares */
-  loadOvt(r,ask);loadRestr(r,ask);loadLay(r,ask);
+  const ask=async q=>{for(let k=0;k<6&&r===rt;k++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);const res=await fetch(hosts[k%hosts.length],{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok){const j=await res.json().catch(()=>null);if(j)return j}}catch{}await new Promise(w=>setTimeout(w,1000*(k+1)))}fail=true;return{elements:[],fail:1}};let fail=false;
+  /* um pedido de cada vez ao Overpass (vários ao mesmo tempo eram recusados e perdia-se o aviso de ultrapassagem): primeiro a ultrapassagem, depois sinais e áreas de repouso; os radares a seguir */
+  await loadOvt(r,ask);(async()=>{await loadRestr(r,ask);await loadLay(r,ask)})();
   const parts=chunks(800,100000),els=[];
   for(const c of parts){if(r!==rt)return;const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');const d=await ask(`[out:json][timeout:25];node(around:120,${pts})["highway"="speed_camera"];out;`);els.push(...(d.elements||[]))}
   r.camsFail=fail;const d={elements:els};
@@ -915,11 +915,11 @@ const loadOvt=async(r,ask)=>{try{const iv=[];
  /* proibições com horário (muito comum na Holanda e Alemanha): "no @ (Mo-Fr 06:00-19:00)". Conta se a hora de agora estiver dentro; se não se perceber o horário, conta */
  const nowIn=c=>ohNow(c);
  for(const c of chunks(600,100000)){if(r!==rt)return;const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
-  const d=await ask(`[out:json][timeout:25];way(around:40,${pts})[~"^overtaking(:hgv)?(:forward|:backward)?(:conditional)?$"~"^no"];out geom;`);
+  const d=await ask(`[out:json][timeout:25];(way(around:40,${pts})[~"^overtaking(:hgv)?(:forward|:backward)?(:conditional)?$"~"^no"];way(around:40,${pts})[traffic_sign~"FR:B3a|DE:277|ES:R-306|BE:C35|IT:Fig\\.II\\.51"];);out geom;`);if(d.fail)r.ovtFail=1;
   (d.elements||[]).forEach(w=>{const g=(w.geometry||[]).map(x=>locate({lat:x.lat,lng:x.lon}));const near=g.filter(L=>L.d<25);if(near.length<2)return;
    const fwd=near[near.length-1].along>near[0].along,t=w.tags||{};if(!fwd&&(t.oneway==='yes'||/motorway/.test(t.highway||'')))return;/* faixa do outro sentido */
    const no=k=>/^no/.test(t[k]||'')&&!/@/.test(t[k]||'')||nowIn(t[k+':conditional'])===true;
-   const all=no('overtaking:hgv')||no('overtaking'),dir=fwd?(no('overtaking:hgv:forward')||no('overtaking:forward')):(no('overtaking:hgv:backward')||no('overtaking:backward'));
+   const sg=/FR:B3a|DE:277|ES:R-306|BE:C35|IT:Fig\.II\.51/.test(t.traffic_sign||''),all=sg||no('overtaking:hgv')||no('overtaking'),dir=fwd?(no('overtaking:hgv:forward')||no('overtaking:forward')):(no('overtaking:hgv:backward')||no('overtaking:backward'));
    if(!all&&!dir)return;const a=Math.min(...near.map(L=>L.along)),b=Math.max(...near.map(L=>L.along));if(b-a>30)iv.push([a,b])})}
  iv.sort((x,y)=>x[0]-y[0]);const m=[];iv.forEach(x=>{const l=m[m.length-1];if(l&&x[0]<=l[1]+150)l[1]=Math.max(l[1],x[1]);else m.push([...x])});r.ovt=m;ovtShow();
 }catch{}};
@@ -974,7 +974,7 @@ const restrShow=()=>{const el=$('restrBox');if(!el)return;const now=rt?.restr&&n
    say((x.k==='h'?`Altura máxima ${String(x.v).replace('.',' vírgula ')} metros`:`Peso máximo ${String(x.v).replace('.',' vírgula ')} toneladas`)+(x.exc?', com exceções. Confirme a placa.':bad?(x.k==='h'?'. Atenção, o seu camião não passa.':'. Confirme a placa: a rota de camião passa aqui, pode ter exceções.'):'.'))})}
  const ov=$('noOvt');el.style.top=(jvBot()+(ov.classList.contains('on')?ov.getBoundingClientRect().height+12:0))+'px'};
 const ovtShow=()=>{const el=$('noOvt');if(!el)return;const on=!!(rt?.ovt&&nav.on&&rt.ovt.some(([a,b])=>nav.along>=a-30&&nav.along<=b));
- if(on!==ovtShow.on){ovtShow.on=on;el.classList.toggle('on',on);if(on&&!nav.warned.ovt){nav.warned.ovt=1;toast('Proibido ultrapassar para pesados')}if(!on)nav.warned.ovt=0}
+ if(on!==ovtShow.on){ovtShow.on=on;el.classList.toggle('on',on);if(on&&!nav.warned.ovt){nav.warned.ovt=1;toast('Proibido ultrapassar para pesados');say('Atenção: proibido ultrapassar para pesados.')}if(!on)nav.warned.ovt=0}
  el.style.top=jvBot()/uiZ()+'px'};
 /* o que a lei deixa mostrar, agora: exatos, zonas de perigo juntas, ou nada */
 /* apito ao passar no radar (só onde a lei deixa avisar o local exato; nas "zonas de perigo" não apita) */
@@ -1328,12 +1328,18 @@ const adopt=nr=>{
  if(nav.on){if(nav.sim)nav.simAlong=0;onPos(nav.pos)}
  else{panel(0,true);$('start').hidden=$('sim').hidden=false;showMan(rt.acts.find(x=>x.action!=='depart'),rt.acts[0]?.length||0);layout()}
  clearInterval(timer);timer=setInterval(()=>{if(navigator.onLine)plan(nav.on?nav.pos:null,'trafego')},120000);saveTrip()};
+/* trânsito novo sem mudar de rota: copia o trânsito (cores da linha, zonas paradas, avisos por voz) da rota acabada de pedir para a rota atual, a partir de onde o camião está */
+const mergeTraffic=nr=>{try{if(!rt||!nr?.spans)return;const A=nav.along||0,C=rt.cum,idxAt=al=>{let lo=0,hi=C.length-1;while(lo<hi){const m=(lo+hi)>>1;if(C[m]<al)lo=m+1;else hi=m}return lo};
+ const keep=rt.spans.filter(x=>C[Math.min(x.idx,C.length-1)]<A),add=nr.spans.map(x=>({...x,idx:idxAt(A+nr.cum[Math.min(x.idx,nr.cum.length-1)])}));
+ rt.spans=[...keep,...add].sort((a,b)=>a.idx-b.idx);rt._jz=null;rt.dur=nr.dur+(rt.dur&&remTime?0:0);rt.base=nr.base;
+ if(rt.tt||nr.tt){rt.tt=1;rt.ttInc=(nr.ttInc||[]).map(x=>({...x,along:x.along+A}))}
+ drawRoute();try{warn5k()}catch{}}catch{}};
 const plan=async(from,why)=>{
  if(nav.busy)return;nav.busy=true;$('msg').textContent='';$('go').disabled=true;
  try{
   const nr=await fetchRoute(from||origin.position,from?.head);
   if(why==='trafego'&&rt){const rem=remTime(nav.along),gain=rem-nr.dur;
-   if(gain<180){alerts(nr.dur-nr.base);loadInc(rt);if(rt.camsFail){rt.camsFail=false;loadCams(rt)}return}
+   if(gain<180){mergeTraffic(nr);alerts(nr.dur-nr.base);loadInc(rt);if(rt.camsFail){rt.camsFail=false;loadCams(rt)}else if(rt.ovtFail){rt.ovtFail=0;loadOvt(rt,q=>ovp(q).then(d=>d||{elements:[],fail:1}))}return}
    toast(`Rota mais rápida encontrada: poupa ${Math.round(gain/60)} min`);say(`Encontrei uma rota mais rápida. Poupa ${Math.round(gain/60)} minutos.`)}
   adopt(nr);
  }catch(e){if(nav.on)toast(e.message);else{$('msg').textContent=e.message;toast(e.message);$('man').style.display='none'}}
@@ -2552,7 +2558,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-09p',VER='v4.1';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-09q',VER='v4.1';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
