@@ -1015,7 +1015,10 @@ const chime=up=>{if(sndMode==='mute')return;try{actx=actx||new (window.AudioCont
  f.forEach((hz,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=hz;const t=t0+i*.16;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.34)})}catch{}};
 /* som de clique nos botões (nenhum som no modo Mudo) */
 const clickSnd=()=>{if(sndMode==='mute')return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t=actx.currentTime+.005,o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.setValueAtTime(1800,t);o.frequency.exponentialRampToValueAtTime(900,t+.03);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.0005,t+.045);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.05)}catch{}};
-document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('button,.btn,[data-v],[role=button],summary,label.sw,input[type=checkbox],select,.chip');if(b&&!b.disabled)clickSnd()},{capture:true,passive:true});
+/* só num toque completo num botão que faz alguma coisa (não ao encostar, arrastar ou mexer no mapa) */
+document.addEventListener('click',e=>{if(!e.isTrusted)return;const b=e.target.closest?.('button,.btn,summary,select,input[type=checkbox],input[type=radio]');if(!b||b.disabled||b.closest('#map,#omap'))return;clickSnd()},{capture:true,passive:true});
+/* teclado da app: as teclas usam pointerdown */
+document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('.kb button[data-k]');if(b)clickSnd()},{capture:true,passive:true});
 const camItems=()=>{
  if(!rt)return[];const out=[];
  rt.cams.forEach(c=>{const l=law(c.cc);
