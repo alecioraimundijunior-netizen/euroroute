@@ -331,8 +331,8 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="row"><button class="btn sm" type="button" data-v="prof">Editar camião</button></div>
  </div>
  <div class="sbox"><h3 class="sh">Mapa</h3>
- <p class="hint" style="margin:0 0 6px">Mapa online (HERE). Toque para experimentar; muda logo.</p>
- <div class="chips" id="mapSty" style="padding:0 0 8px"><button type="button" data-s="logistics">Camionista</button><button type="button" data-s="vector">Normal</button><button type="button" data-s="lite">Simples</button><button type="button" data-s="explore">Detalhado</button><button type="button" data-s="topo">Relevo</button><button type="button" data-s="tomtom">TomTom</button></div>
+ <p class="hint" style="margin:0 0 6px">Mapa online: TomTom (dia e noite). As rotas de camião e os avisos continuam da HERE. Sem chave da TomTom usa-se o mapa simples da HERE.</p>
+ <div class="chips" id="mapSty" style="padding:0 0 8px"><button type="button" data-s="tomtom">TomTom</button></div>
  <p class="hint" style="margin:0 0 6px">Mapa do tablet (sem rede):</p>
  <div class="chips" id="omSty" style="padding:0 0 8px"><button type="button" data-f="light">Claro</button><button type="button" data-f="white">Branco</button><button type="button" data-f="grayscale">Cinzento</button></div>
  <label class="chk"><input type="checkbox" id="sLite"><span><b>Mapa leve (recomendado no tablet)</b><br>Imagem do mapa um pouco menos nítida e camadas extra (azul, postos) só com mais zoom e escondidas enquanto arrasta. Fica mais fluido.</span></label>
@@ -692,7 +692,7 @@ const hereR=(res,sty)=>rCache[res+sty]||(rCache[res+sty]=new H.map.layer.TileLay
 /* mapa da TomTom (só o desenho do mapa; rotas, trânsito e avisos continuam da HERE). A chave da TomTom é escrita no tablet e fica só nele (er.ttKey) */
 let ttKey=store.get('ttKey','');
 /* o Alecio prefere o desenho do mapa da TomTom (dia e noite): passa a ser o mapa por defeito quando há chave da TomTom; rotas de camião continuam como escolhido */
-if(ttKey&&!store.get('ttMap1',0)){mapSty='tomtom';store.set('mapSty','tomtom');store.set('ttMap1',1)}
+if(ttKey){mapSty='tomtom';store.set('mapSty','tomtom')}else if(mapSty!=='vector'&&mapSty!=='tomtom')mapSty='vector'
 const ttR=(st,ly='basic')=>rCache['tt'+ly+st]||(rCache['tt'+ly+st]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:256,getURL:(x,y,z)=>`https://api.tomtom.com/map/1/tile/${ly}/${st}/${z}/${x}/${y}.png?key=${encodeURIComponent(ttKey)}&tileSize=256&language=pt-PT`})));
 /* TomTom de noite: estilo escuro novo e oficial da TomTom (Orbis "street-dark", já com os nomes). Testa-se primeiro um bocado do mapa; se a chave não o tiver, fica o noturno antigo */
 const ttOrb=()=>rCache.ttOrb||(rCache.ttOrb=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:256,getURL:(x,y,z)=>`https://api.tomtom.com/maps/orbis/display/raster/tile/${z}/${x}/${y}?apiVersion=2&style=street-dark&tileSize=256&key=${encodeURIComponent(ttKey)}`})));
@@ -2677,7 +2677,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-10e',VER='v4.2';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-10f',VER='v4.2';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
