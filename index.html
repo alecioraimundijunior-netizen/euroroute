@@ -29,7 +29,7 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 .mapw{position:relative;flex:1}
 #map{position:absolute;inset:0;touch-action:none}#omap{touch-action:none}
 #omap{position:absolute;inset:0;display:none;z-index:1;background:#e8e6e1}#omap.on{display:block}body.night #omap{background:#1c2129}body.night #map{background:#1c2129}
-.cmp{position:absolute;top:10px;right:64px;z-index:5;width:60px;height:72px;border:0;border-radius:30px;background:rgba(255,255,255,.94);color:#11151c;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:2px 0 0;display:flex;flex-direction:column;align-items:center;cursor:pointer}.cmp svg{display:block;overflow:visible}.cmp #cmpRose{transform-origin:30px 30px;transition:transform .25s}.cmp small{font:800 11px/1 system-ui,sans-serif;margin-top:-2px}.cmp.fix small{color:#2563ff}body.night .cmp{background:rgba(11,14,19,.94);color:#fff}
+.cmp{position:absolute;top:10px;right:64px;z-index:5;width:60px;height:72px;opacity:0;pointer-events:none;transition:opacity .3s;border:0;border-radius:30px;background:rgba(255,255,255,.94);color:#11151c;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:2px 0 0;display:flex;flex-direction:column;align-items:center;cursor:pointer}.cmp.show{opacity:1;pointer-events:auto}.cmp svg{display:block;overflow:visible}.cmp #cmpRose{transform-origin:30px 30px;transition:transform .25s}.cmp small{font:800 11px/1 system-ui,sans-serif;margin-top:-2px}.cmp.fix small{color:#2563ff}body.night .cmp{background:rgba(11,14,19,.94);color:#fff}
 /* P e Parar saem do ecrã (não se carrega sem querer) e vão para o topo do menu; o botão do menu fica do tamanho do microfone */
 .dock #parkBtn,.dock #stop{display:none!important}
 #menuBtn{width:46px;min-width:46px;padding:0}#menuBtn svg{width:24px;height:24px}
@@ -343,7 +343,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <label class="chk"><input type="checkbox" id="sKbApp"><span><b>Teclado pequeno da app</b><br>Ao escrever (rotas, locais, pesquisa) aparece um teclado pequeno em baixo que não tapa os resultados. Desligado, volta o teclado do tablet.</span></label>
  <p class="hint" style="margin:0 0 6px">Rotas, trânsito, incidentes, limites e pesquisa vêm de:</p>
  <div class="chips" id="provSel" style="padding:0 0 8px"><button type="button" data-p="here">HERE</button><button type="button" data-p="tomtom">TomTom</button></div>
- <label class="chk"><input type="checkbox" id="sHarp"><span><b>Nomes sempre em pé</b><br>Mapa novo da HERE: os nomes das estradas e das cidades ficam sempre direitos, mesmo com o mapa a girar. Se o tablet tiver problemas com o mapa, desligue (a app reinicia).</span></label>
+ <label class="chk"><input type="checkbox" id="sHarp"><span><b>Nomes sempre em pé (experimental)</b><br>Mapa novo da HERE: os nomes ficam sempre direitos com o mapa a girar. Em alguns tablets o mapa fica em branco: nesse caso desligue (a app reinicia). Alternativa segura: bússola em Norte.</span></label>
  <label class="chk"><input type="checkbox" id="sForb"><span><b>Estradas proibidas para o camião</b><br>Marca a vermelho escuro as estradas onde este camião não pode passar (proibido a pesados, ou peso, altura, largura ou comprimento abaixo do seu perfil). Só com mais zoom. Dados OpenStreetMap.</span></label>
  <label class="chk"><input type="checkbox" id="sAutoN"><span><b>Modo noite automático</b><br>Escurece o mapa sozinho quando o sol se põe e volta a dia quando nasce, conforme o sítio onde está.</span></label>
  <label class="chk"><input type="checkbox" id="sWx"><span><b>Avisos do tempo</b><br>Avisa de nevoeiro, chuva forte, neve, gelo, trovoada, vento forte e calor, onde está e à frente na rota (até 15 km). Dados Open-Meteo.</span></label>
@@ -549,7 +549,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
 </form></dialog>
 
 <script src="https://js.api.here.com/v3/3.1/mapsjs-core.js"></script>
-<script src="https://js.api.here.com/v3/3.1/mapsjs-harp.js"></script>
+<script>/* motor novo (HARP) só se o motorista o ligar nas Configurações: no tablet deixava o mapa em branco */try{if(localStorage.getItem('er.harp2')=='true')document.write('<script src="https://js.api.here.com/v3/3.1/mapsjs-harp.js"><\/script>')}catch(e){}</script>
 <script src="https://js.api.here.com/v3/3.1/mapsjs-service.js"></script>
 <script src="https://js.api.here.com/v3/3.1/mapsjs-ui.js"></script>
 <script src="https://js.api.here.com/v3/3.1/mapsjs-mapevents.js"></script>
@@ -641,7 +641,7 @@ const vehApply=()=>{try{if(truckM)truckM.setIcon(vehIcon(cam?.rr||0))}catch{}con
 const start=()=>{
  const platform=new H.service.Platform({apikey:key});
  /* motor novo da HERE (HARP, WebGL): nomes das estradas e cidades sempre em pé com o mapa a girar. Se não houver WebGL ou falhar, usa o motor antigo */
- harp=false;try{const ok=store.get('harp',true)&&H.Map.EngineType&&H.Map.EngineType.HARP!=null&&(()=>{const c=document.createElement('canvas');return!!(c.getContext('webgl2')||c.getContext('webgl'))})();
+ harp=false;try{const ok=store.get('harp2',false)&&H.Map.EngineType&&H.Map.EngineType.HARP!=null&&(()=>{const c=document.createElement('canvas');return!!(c.getContext('webgl2')||c.getContext('webgl'))})();
   if(ok){const L=platform.createDefaultLayers({engineType:H.Map.EngineType.HARP,lg:'por'});if(L?.vector?.normal?.logistics||L?.vector?.normal?.map){layers=L;harp=true}}}catch{harp=false}
  if(!harp)layers=platform.createDefaultLayers({lg:'por'});
  const dayL=harp?(layers.vector.normal.logistics||layers.vector.normal.map):(layers.vector.normal.traffic||layers.vector.normal.map);
@@ -1229,7 +1229,7 @@ $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.
 $('vehCol').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;vehC=b.dataset.c;store.set('vehC',vehC);vehApply();toast('Cor do ícone: '+b.textContent)};
 $('vehSel').onclick=e=>{const v=e.target.dataset.v;if(!v)return;vehK=v;store.set('veh',v);vehApply();toast('Ícone: '+e.target.textContent)};vehApply();
 {const mk=()=>document.querySelectorAll('#provSel button').forEach(b=>b.classList.toggle('on',b.dataset.p===prov));mk();$('provSel').onclick=e=>{const v=e.target.dataset.p;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}prov=v;store.set('prov',v);mk();toast('Rotas e trânsito: '+e.target.textContent);if(dest&&rt)plan(nav.on?nav.pos:null,'fornecedor')}}
-$('sHarp').checked=store.get('harp',true);$('sHarp').onchange=e=>{store.set('harp',e.target.checked);toast('A reiniciar o mapa…');setTimeout(()=>location.reload(),700)};
+$('sHarp').checked=store.get('harp2',false);$('sHarp').onchange=e=>{store.set('harp2',e.target.checked);toast('A reiniciar o mapa…');setTimeout(()=>location.reload(),700)};
 $('sForb').checked=store.get('forb',true);$('sForb').onchange=e=>{forbOn=e.target.checked;store.set('forb',forbOn);loadForb();if(forbOn&&map&&map.getZoom()<12)toast('As estradas proibidas aparecem com mais zoom')};
 $('sAutoN').checked=store.get('autoNight',true);$('sAutoN').onchange=e=>{store.set('autoNight',e.target.checked);autoWant=null;autoNight()};$('sWx').checked=store.get('wxWarn',true);$('sWx').onchange=e=>{store.set('wxWarn',e.target.checked);if(!e.target.checked){wxNow=[];if(rt)alerts(alerts.delay||0)}else wxTickW.t=0};$('sFocus').checked=store.get('focus',true);$('sFocus').onchange=e=>{store.set('focus',e.target.checked);if(!e.target.checked)setFocus(false)};$('sAmb').checked=ambOn;$('sAmb').onchange=e=>{ambOn=e.target.checked;store.set('ambOn',ambOn);drawAmb();loadAmb()};
 $('sLimChg').checked=limChime;$('sLimChg').onchange=e=>{limChime=e.target.checked;store.set('limChime',limChime);if(limChime)chime(1)};$('sOver').checked=overWarn;$('sOver').onchange=e=>{overWarn=e.target.checked;store.set('overWarn',overWarn)};
@@ -1602,7 +1602,10 @@ let cmpFix=store.get('cmp',null);const CMPN={0:'Norte',270:'Oeste',180:'Sul',90:
 const cmpUpd=()=>{try{const el=$('cmp');if(!el||!map)return;const vm=map.getViewModel(),c=map.getCenter(),a=map.geoToScreen(c),b=map.geoToScreen({lat:c.lat+.01,lng:c.lng});
  const ang=Math.atan2(b.x-a.x,a.y-b.y)*180/Math.PI;$('cmpRose').style.transform=`rotate(${ang.toFixed(1)}deg)`;
  $('cmpM').textContent=cmpFix==null?'Rumo':CMPN[cmpFix];el.classList.toggle('fix',cmpFix!=null)}catch{}};
-$('cmp').onclick=()=>{const seq=[null,0,270,180,90],i=seq.indexOf(cmpFix);cmpFix=seq[(i+1)%seq.length];store.set('cmp',cmpFix);
+/* a bússola só aparece quando o motorista mexe no mapa; some uns segundos depois (fica enquanto o mapa estiver fora do camião) */
+const cmpShow=()=>{const el=$('cmp');el.classList.add('show');cmpUpd();clearTimeout(cmpShow.t);const chk=()=>{if(nav.on&&!follow){cmpShow.t=setTimeout(chk,3000);return}el.classList.remove('show')};cmpShow.t=setTimeout(chk,8000)};
+['pointerdown','wheel'].forEach(ev=>['map','omap'].forEach(id=>{const m=$(id);if(m)m.addEventListener(ev,cmpShow,{passive:true})}));
+$('cmp').onclick=()=>{cmpShow();const seq=[null,0,270,180,90],i=seq.indexOf(cmpFix);cmpFix=seq[(i+1)%seq.length];store.set('cmp',cmpFix);
  toast(cmpFix==null?'Mapa a girar com o camião':'Mapa virado a '+CMPN[cmpFix]);
  if(nav.on&&follow&&cam.cur){cam.t0=performance.now();if(!cam.raf)cam.raf=requestAnimationFrame(camStep)}
  else if(map){const ld=map.getViewModel().getLookAtData();map.getViewModel().setLookAtData({position:ld.position,zoom:ld.zoom,heading:((cmpFix??0)+180)%360,tilt:cmpFix==null?ld.tilt:0},true);if(cmpFix==null){cam.rr=0;try{truckM.setIcon(vehIcon(0))}catch{}}}
@@ -2670,7 +2673,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-10c',VER='v4.2';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-10d',VER='v4.2';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
