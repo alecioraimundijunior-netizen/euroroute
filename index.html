@@ -691,6 +691,8 @@ let mapSty=store.get('mapSty','logistics'),omFl=store.get('omFl','light');const 
 const hereR=(res,sty)=>rCache[res+sty]||(rCache[res+sty]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:2,max:20,tileSize:256,getURL:(x,y,z)=>`https://maps.hereapi.com/v3/${res}/mc/${z}/${x}/${y}/png?style=${sty}&size=256&lang=pt&apiKey=${encodeURIComponent(key)}`})));
 /* mapa da TomTom (só o desenho do mapa; rotas, trânsito e avisos continuam da HERE). A chave da TomTom é escrita no tablet e fica só nele (er.ttKey) */
 let ttKey=store.get('ttKey','');
+/* o Alecio prefere o desenho do mapa da TomTom (dia e noite): passa a ser o mapa por defeito quando há chave da TomTom; rotas de camião continuam como escolhido */
+if(ttKey&&!store.get('ttMap1',0)){mapSty='tomtom';store.set('mapSty','tomtom');store.set('ttMap1',1)}
 const ttR=(st,ly='basic')=>rCache['tt'+ly+st]||(rCache['tt'+ly+st]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:256,getURL:(x,y,z)=>`https://api.tomtom.com/map/1/tile/${ly}/${st}/${z}/${x}/${y}.png?key=${encodeURIComponent(ttKey)}&tileSize=256&language=pt-PT`})));
 /* TomTom de noite: estilo escuro novo e oficial da TomTom (Orbis "street-dark", já com os nomes). Testa-se primeiro um bocado do mapa; se a chave não o tiver, fica o noturno antigo */
 const ttOrb=()=>rCache.ttOrb||(rCache.ttOrb=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:256,getURL:(x,y,z)=>`https://api.tomtom.com/maps/orbis/display/raster/tile/${z}/${x}/${y}?apiVersion=2&style=street-dark&tileSize=256&key=${encodeURIComponent(ttKey)}`})));
