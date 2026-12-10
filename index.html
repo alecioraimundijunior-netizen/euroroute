@@ -835,7 +835,7 @@ const warn5k=()=>{if(!rt||!nav.on)return;const A=nav.along,key=(t,al,st)=>{const
  if(jz){const d=jz.along-A,st=d<=300?2:stg(d);jamSaid.add(key('j',jz.along,st));if(st===2)jamSaid.add(key('j',jz.along,5));const ln=jz.end-Math.max(jz.along,A);say(d>300?`Atenção: trânsito parado ${kmTxt(d)}, durante ${ln>=1000?(ln/1000).toFixed(ln<10000?1:0).replace(/\.0$/,'').replace('.',',')+' quilómetros':Math.round(ln/100)*100+' metros'}.`:`Atenção: trânsito parado à frente.`)}};
 const incSaid=new Set();let incMute=store.get('incMute',{});
 const loadInc=async r=>{
- if(r.tt){r.inc=(r.ttInc||[]).filter(x=>!(incMute[x.id]&&Date.now()-incMute[x.id]<864e5));drawPois();panel(nav.along,true);return}
+ if(r.tt){r.inc=(r.ttInc||[]).filter(x=>!(incMute[x.id]&&Date.now()-incMute[x.id]<864e5));drawPois();panel(nav.along,true);r.refT=0;refineTT(r);return}
  try{const parts=await batch(rings(30000),c=>api(`https://data.traffic.hereapi.com/v7/incidents?in=circle:${c.lat},${c.lng};r=17000&locationReferencing=shape&lang=pt-PT`));
   if(r!==rt)return;const out=[],seen=new Set();
   parts.flatMap(d=>d.results||[]).forEach(x=>{if(seen.has(x.incidentDetails?.id))return;seen.add(x.incidentDetails?.id);const det=x.incidentDetails||{},now=Date.now(),st=Date.parse(det.startTime||'')||0,en=Date.parse(det.endTime||'')||0;
@@ -1333,6 +1333,26 @@ const adopt=nr=>{
  else{panel(0,true);$('start').hidden=$('sim').hidden=false;showMan(rt.acts.find(x=>x.action!=='depart'),rt.acts[0]?.length||0);layout()}
  clearInterval(timer);timer=setInterval(()=>{if(navigator.onLine)plan(nav.on?nav.pos:null,'trafego')},120000);saveTrip()};
 /* trânsito novo sem mudar de rota: copia o trânsito (cores da linha, zonas paradas, avisos por voz) da rota acabada de pedir para a rota atual, a partir de onde o camião está */
+/* TomTom: o troço de trânsito da rota traz só a velocidade MÉDIA de todo o troço, por isso a fila aparecia km antes do sítio onde pára mesmo.
+   Aqui mede-se a velocidade real em pontos de ~500 m dentro dos troços com trânsito (até 15 km à frente; no máx. 10 pedidos de 6 em 6 min)
+   e só fica vermelho/laranja onde está mesmo lento; o aviso de fila passa para o início real da fila. */
+const refineTT=async r=>{try{if(!r?.tt||!ttKey||Date.now()-(r.refT||0)<360000)return;const A=nav.along||0,C=r.cum,N=C.length,ix=al=>{let lo=0,hi=N-1;while(lo<hi){const m=(lo+hi)>>1;if(C[m]<al)lo=m+1;else hi=m}return lo};
+ const rg=[];r.spans.forEach((x,i)=>{if(x.ts==null)return;const a=C[Math.min(x.idx,N-1)],b=C[Math.min(r.spans[i+1]?.idx??N-1,N-1)];if(b<A||a-A>15000)return;const l=rg[rg.length-1];if(l&&a-l.b<60)l.b=b;else rg.push({a:Math.max(a,A),b})});
+ if(!rg.length)return;r.refT=Date.now();const sm=[];
+ rg.forEach(g=>{const n=Math.min(10,Math.max(1,Math.ceil((g.b-g.a)/500)));for(let k=0;k<n;k++)sm.push({g,al:g.a+(g.b-g.a)*(k+.5)/n,h:(g.b-g.a)/n/2})});
+ const out=await Promise.all(sm.slice(0,10).map(async x=>{try{const p=r.pts[ix(x.al)],d=await ttApi(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=${p.lat.toFixed(5)},${p.lng.toFixed(5)}&unit=KMPH`),f=d.flowSegmentData;return f&&f.currentSpeed!=null?{...x,cs:f.currentSpeed,ff:f.freeFlowSpeed||f.currentSpeed}:null}catch{return null}}));
+ if(r!==rt)return;const ok=out.filter(Boolean);if(!ok.length)return;
+ /* por ponto → aplica as medições → volta a juntar em troços */
+ const lim=new Array(N),cc=new Array(N),rd=new Array(N),ts=new Array(N),bs=new Array(N);
+ r.spans.forEach((x,i)=>{const e=Math.min(N,r.spans[i+1]?.idx??N);for(let j=x.idx;j<e;j++){lim[j]=x.lim;cc[j]=x.cc;rd[j]=x.road;ts[j]=x.ts;bs[j]=x.bs}});
+ const meas=new Set(ok.map(x=>x.g));meas.forEach(g=>{for(let j=ix(g.a);j<N&&C[j]<=g.b;j++){ts[j]=undefined;bs[j]=undefined}});
+ ok.forEach(x=>{if(x.cs>=x.ff*.75)return;for(let j=ix(x.al-x.h);j<N&&C[j]<=x.al+x.h;j++){ts[j]=x.cs/3.6;bs[j]=Math.max(x.ff/3.6,8.5)}});
+ const sp=[];let pk='';for(let j=0;j<N;j++){const k=[lim[j],cc[j],rd[j],ts[j]].join('|');if(k!==pk){pk=k;sp.push({idx:j,lim:lim[j],road:rd[j]||'',cc:cc[j]||'',ts:ts[j],bs:bs[j]})}}
+ r.spans=sp;r._jz=null;
+ /* aviso de fila: começa na primeira medição lenta do troço */
+ (r.ttInc||[]).forEach(x=>{const g=[...meas].find(g=>x.along>=g.a-60&&x.along<=g.b);if(!g)return;const f=ok.filter(y=>y.g===g&&y.cs<y.ff*.5).sort((a,b)=>a.al-b.al)[0];if(f){x.along=Math.max(g.a,f.al-f.h);x.pos=r.pts[ix(x.along)]}else if(x.c==='d-jam'&&!x.closed)x.gone=1});
+ r.inc=(r.ttInc||[]).filter(x=>!x.gone&&!(incMute[x.id]&&Date.now()-incMute[x.id]<864e5)).sort((a,b)=>a.along-b.along);
+ drawRoute();drawPois();panel(nav.along,true);try{warn5k()}catch{}}catch{}};
 const mergeTraffic=nr=>{try{if(!rt||!nr?.spans)return;const A=nav.along||0,C=rt.cum,idxAt=al=>{let lo=0,hi=C.length-1;while(lo<hi){const m=(lo+hi)>>1;if(C[m]<al)lo=m+1;else hi=m}return lo};
  const keep=rt.spans.filter(x=>C[Math.min(x.idx,C.length-1)]<A),add=nr.spans.map(x=>({...x,idx:idxAt(A+nr.cum[Math.min(x.idx,nr.cum.length-1)])}));
  rt.spans=[...keep,...add].sort((a,b)=>a.idx-b.idx);rt._jz=null;rt.dur=nr.dur+(rt.dur&&remTime?0:0);rt.base=nr.base;
@@ -2562,7 +2582,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-10a',VER='v4.1';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-10b',VER='v4.2';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
