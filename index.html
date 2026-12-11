@@ -1639,6 +1639,8 @@ const onPos=p=>{
  const hz=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<2000&&!x.closed&&(x.crit==='critical'||x.crit==='major')&&!nav.warned[x.id]&&!incSaid.has(x.id));if(hz)incSaid.add(hz.id);
  if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');if(nav.sim)driven=0;via=null}
  const pw=wps.find(w=>w.along!=null&&w.along-nav.along<80);if(pw){wps=wps.filter(w=>w!==pw);say('Passou por '+pw.nm+'.');toast('Ponto de passagem feito: '+pw.nm);drawRoute()}
+ /* chegada: a navegação acaba a 500 m do destino (antes só acabava a 30 m) */
+ {const L=rt.cum[rt.cum.length-1];if(nav.on&&!wps.length&&!nav.endDone&&L-nav.along<=500&&(L>1500||nav.along>200)&&hav(nav.pos||p,rt.pts[rt.pts.length-1])<700){nav.endDone=1;arrived();return}}
  const tlNow=driveLeft();if(nav.on&&tlNow<1800&&!nav.warned.drive){nav.warned.drive=1;
   /* já há um parque escolhido na rota que se alcança antes de o tempo acabar: não é preciso avisar */
   if(via&&rt.viaAlong!=null&&rt.viaAlong>nav.along){let tv=Infinity;try{tv=remTime(nav.along)-remTime(rt.viaAlong)}catch{}if(tv<=tlNow)nav.parkOk=1}
@@ -2119,7 +2121,7 @@ const tripEnd=()=>{const tr=nav.trip;if(!tr||!nav.on)return;nav.trip=null;tr.dur
  if(tr.dur<120&&tr.km<200)trips=trips.filter(x=>x!==tr);store.set('trips',trips)};
 const startNav=async sim=>{
  if(!sim){const l=tlog[tlog.length-1],gap=!l||Date.now()-l.t>20*60000;if(gap&&!(drvSet&&Date.now()-drvSet.at<20*60000))setTimeout(()=>openDrv(true),1200)}
- if(!sim)tripStart();nav.st0=Date.now();nav.sa0=nav.along||0;nav.mvT=0;nav.vmax=0;nav.fixT0=0;nav.on=true;nav.sim=sim;nav.cc=undefined;nav.lim=null;nav.limC=null;nav.over=0;nav.overT=0;nav.last=0;nav.off=0;follow=true;nav.said={};spoken=new Map();nav.warned={};nav.mult=4;
+ if(!sim)tripStart();nav.st0=Date.now();nav.sa0=nav.along||0;nav.mvT=0;nav.vmax=0;nav.fixT0=0;nav.on=true;nav.sim=sim;nav.cc=undefined;nav.lim=null;nav.limC=null;nav.over=0;nav.overT=0;nav.last=0;nav.off=0;follow=true;nav.said={};spoken=new Map();nav.warned={};nav.mult=4;nav.endDone=0;
  $('start').hidden=$('sim').hidden=true;$('stop').hidden=false;$('center').hidden=true;$('search').style.display='none';
  map.getViewPort().setPadding(260,40,40,40);
  try{nav.lock=await navigator.wakeLock?.request('screen')}catch{}
@@ -2423,7 +2425,7 @@ const pickS=async i=>{const x=sItems[i];if(!x)return;$('sDlg').close();
  goPlace(pos,nm)};
 /* apagar rota */
 /* chegada: termina a navegação, apaga a rota e pergunta se quer ir para o parque mais próximo */
-const arrived=()=>{const at=nav.pos;wps=[];say('Chegou ao destino.');tripEnd();nav.trip=null;delRoute(true);$('toast').style.display='none';
+const arrived=()=>{const at=nav.pos;wps=[];say('Chegou ao seu destino.');tripEnd();nav.trip=null;delRoute(true);$('toast').style.display='none';
  const d=$('arrAsk');d.dataset.lat=at?.lat||'';d.dataset.lng=at?.lng||'';d.classList.add('on');clearTimeout(arrived.t);arrived.t=setTimeout(()=>d.classList.remove('on'),120000)};
 const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.dataset.lat?{lat:+d.dataset.lat,lng:+d.dataset.lng}:await here().catch(()=>null);if(!p){toast('Sem GPS');return}
  try{const r=await api(`https://browse.search.hereapi.com/v1/browse?at=${p.lat},${p.lng}&categories=700-7900-0131,700-7900-0132&limit=10&lang=pt-PT`);
