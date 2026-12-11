@@ -1214,7 +1214,7 @@ const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':(typeof omFl==='st
    {id:'er-route',type:'line',source:'erroute',paint:{'line-color':'#2563ff','line-width':8},layout:{'line-cap':'round','line-join':'round'}},
    /* nomes e números das estradas ficam por cima da rota e do trânsito */
    ...bl.slice(k),
-   {id:'er-forb',type:'line',source:'erforb',minzoom:11,filter:['==',['geometry-type'],'LineString'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'rgba(185,28,28,.85)','line-width':['interpolate',['linear'],['zoom'],12,3,16,8]}},{id:'er-forb-s',type:'symbol',source:'erforb',minzoom:12,filter:['==',['geometry-type'],'Point'],layout:{'icon-image':['get','ic'],'icon-size':['interpolate',['linear'],['zoom'],12,.8,16,1.15],'icon-allow-overlap':true}},
+   {id:'er-forb',type:'line',source:'erforb',minzoom:11,filter:['==',['geometry-type'],'LineString'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'rgba(185,28,28,.85)','line-width':['interpolate',['linear'],['zoom'],11,1.5,13,3,16,7]}},{id:'er-forb-s',type:'symbol',source:'erforb',minzoom:12,filter:['==',['geometry-type'],'Point'],layout:{'icon-image':['get','ic'],'icon-size':['interpolate',['linear'],['zoom'],12,.3,13,.42,14.5,.7,16,1],'icon-allow-overlap':true}},
    {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,['*',3,['coalesce',['get','s'],1]],7,['*',6,['coalesce',['get','s'],1]],10,['*',11,['coalesce',['get','s'],1]],12.5,['*',17,['coalesce',['get','s'],1]]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':['interpolate',['linear'],['zoom'],5,1,9,2,12,3]}},
    {id:'er-pois-t',type:'symbol',source:'erpois',minzoom:7,layout:{'text-field':['get','i'],'text-font':['Noto Sans Medium'],'text-size':['interpolate',['linear'],['zoom'],7,['*',6,['coalesce',['get','s'],1]],10,['*',10,['coalesce',['get','s'],1]],12.5,['*',16,['coalesce',['get','s'],1]]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':'#fff'}}]})()}};
 /* os mesmos postos, parques, radares e avisos do mapa HERE, no mapa do tablet */
@@ -1241,7 +1241,7 @@ const omStyleTT=async()=>{const k=night?'dark':'light',u=`https://api.tomtom.com
   {id:'er-route-casing',type:'line',source:'erroute',filter:['!',['has','c']],paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],8,6,16,15]},layout:{'line-cap':'round','line-join':'round'}},
   {id:'er-route',type:'line',source:'erroute',paint:{'line-color':['coalesce',['get','c'],'rgba(21,80,255,.92)'],'line-width':['interpolate',['linear'],['zoom'],8,4,16,10]},layout:{'line-cap':'round','line-join':'round','line-sort-key':['coalesce',['get','o'],0]}},
   ...L.slice(k0),
-  {id:'er-forb',type:'line',source:'erforb',minzoom:11,filter:['==',['geometry-type'],'LineString'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'rgba(185,28,28,.85)','line-width':['interpolate',['linear'],['zoom'],12,3,16,8]}},{id:'er-forb-s',type:'symbol',source:'erforb',minzoom:12,filter:['==',['geometry-type'],'Point'],layout:{'icon-image':['get','ic'],'icon-size':['interpolate',['linear'],['zoom'],12,.8,16,1.15],'icon-allow-overlap':true}},
+  {id:'er-forb',type:'line',source:'erforb',minzoom:11,filter:['==',['geometry-type'],'LineString'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'rgba(185,28,28,.85)','line-width':['interpolate',['linear'],['zoom'],11,1.5,13,3,16,7]}},{id:'er-forb-s',type:'symbol',source:'erforb',minzoom:12,filter:['==',['geometry-type'],'Point'],layout:{'icon-image':['get','ic'],'icon-size':['interpolate',['linear'],['zoom'],12,.3,13,.42,14.5,.7,16,1],'icon-allow-overlap':true}},
   {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,['*',3,['coalesce',['get','s'],1]],7,['*',6,['coalesce',['get','s'],1]],10,['*',11,['coalesce',['get','s'],1]],12.5,['*',17,['coalesce',['get','s'],1]]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':['interpolate',['linear'],['zoom'],5,1,9,2,12,3]}},
   {id:'er-pois-t',type:'symbol',source:'erpois',minzoom:7,layout:{'text-field':['get','i'],'text-font':font,'text-size':['interpolate',['linear'],['zoom'],7,['*',6,['coalesce',['get','s'],1]],10,['*',10,['coalesce',['get','s'],1]],12.5,['*',16,['coalesce',['get','s'],1]]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':['coalesce',['get','tc'],'#fff']}}];
  return st};
@@ -2371,13 +2371,18 @@ const pdfText=async buf=>{const lib=await loadPdfJs(),doc=await lib.getDocument(
  return all};
 const importPois=async f=>{$('poiMsg').textContent='A ler '+f.name+'…';
  try{const ext=f.name.toLowerCase().split('.').pop();let list;
-  if(ext==='pdf')list=parseLines(await pdfText(await f.arrayBuffer()));else{const t=await f.text();list=/<(gpx|kml)\b/i.test(t)?parseXml(t):parseLines(t)}
+  const head=new Uint8Array(await f.slice(0,5).arrayBuffer());const isPdf=ext==='pdf'||String.fromCharCode(...head)==='%PDF-';
+  if(isPdf)list=parseLines(await pdfText(await f.arrayBuffer()));else{const t=await f.text();list=/<(gpx|kml)\b/i.test(t)?parseXml(t):parseLines(t)}
   list=list.filter(p=>Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180&&!(p.lat===0&&p.lng===0)&&p.nm);
   if(!list.length)throw new Error('Não encontrei pontos com coordenadas neste ficheiro.');
   let add=0;list.forEach(p=>{if(myPois.some(m=>Math.abs(m.lat-p.lat)<1e-5&&Math.abs(m.lng-p.lng)<1e-5))return;myPois.push({id:Date.now().toString(36)+add,nm:p.nm,lat:p.lat,lng:p.lng,cat:poiCat(p.nm)});add++});
   store.set('myPois',myPois);showPois();showRecent();drawMine();if(rt)loadFuel(rt);
   $('poiMsg').textContent=`Importados ${add} pontos`+(list.length>add?` (${list.length-add} já existiam)`:'')+'.';toast(`Importados ${add} pontos`)}
  catch(e){$('poiMsg').textContent=e.message}};
+/* iPhone/iPad (Safari): ficheiros .gpx, .kml, .pmtiles, .ddd ficam a cinzento se o "accept" os filtrar, porque o iOS não conhece estes tipos.
+   No iOS aceita-se qualquer ficheiro e a app vê pelo conteúdo se é GPX, KML, CSV, texto ou PDF */
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||((/Mac/.test(navigator.platform||"")||/Macintosh/.test(navigator.userAgent))&&navigator.maxTouchPoints>1);
+if(isIOS)['poiFile','omFile','tFile'].forEach(id=>{try{$(id).removeAttribute('accept')}catch{}});
 $('poiImpBtn').onclick=()=>$('poiFile').click();$('poiFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importPois(f)};
 $('sPoisShow').onchange=e=>{poisShow=e.target.checked;store.set('poisShow',poisShow);drawMine()};
 $('poiClear').onclick=()=>{if($('poiClear').dataset.sure!=='1'){$('poiClear').dataset.sure='1';$('poiClear').textContent='Tocar outra vez para apagar';setTimeout(()=>{$('poiClear').dataset.sure='';$('poiClear').textContent='Apagar todos'},4000);return}
