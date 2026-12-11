@@ -1193,8 +1193,8 @@ const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':(typeof omFl==='st
    {id:'er-route',type:'line',source:'erroute',paint:{'line-color':'#2563ff','line-width':8},layout:{'line-cap':'round','line-join':'round'}},
    /* nomes e números das estradas ficam por cima da rota e do trânsito */
    ...bl.slice(k),
-   {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['*',17,['coalesce',['get','s'],1]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':3}},
-   {id:'er-pois-t',type:'symbol',source:'erpois',layout:{'text-field':['get','i'],'text-font':['Noto Sans Medium'],'text-size':['*',16,['coalesce',['get','s'],1]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':'#fff'}}]})()}};
+   {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,['*',3,['coalesce',['get','s'],1]],7,['*',6,['coalesce',['get','s'],1]],10,['*',11,['coalesce',['get','s'],1]],12.5,['*',17,['coalesce',['get','s'],1]]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':['interpolate',['linear'],['zoom'],5,1,9,2,12,3]}},
+   {id:'er-pois-t',type:'symbol',source:'erpois',minzoom:7,layout:{'text-field':['get','i'],'text-font':['Noto Sans Medium'],'text-size':['interpolate',['linear'],['zoom'],7,['*',6,['coalesce',['get','s'],1]],10,['*',10,['coalesce',['get','s'],1]],12.5,['*',16,['coalesce',['get','s'],1]]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':'#fff'}}]})()}};
 /* os mesmos postos, parques, radares e avisos do mapa HERE, no mapa do tablet */
 let omPoiData=[];
 const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const f=[],add=(o,i,c,t)=>{if(!o.pos)return;omPoiData.push({t,o});f.push({type:'Feature',properties:{i:String(i).slice(0,3),c,k:omPoiData.length-1,s:o.lay?.75:1},geometry:{type:'Point',coordinates:[o.pos.lng,o.pos.lat]}})};
@@ -1219,8 +1219,8 @@ const omStyleTT=async()=>{const k=night?'dark':'light',u=`https://api.tomtom.com
   {id:'er-route-casing',type:'line',source:'erroute',filter:['!',['has','c']],paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],8,6,16,15]},layout:{'line-cap':'round','line-join':'round'}},
   {id:'er-route',type:'line',source:'erroute',paint:{'line-color':['coalesce',['get','c'],'rgba(21,80,255,.92)'],'line-width':['interpolate',['linear'],['zoom'],8,4,16,10]},layout:{'line-cap':'round','line-join':'round','line-sort-key':['coalesce',['get','o'],0]}},
   ...L.slice(k0),
-  {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['*',17,['coalesce',['get','s'],1]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':3}},
-  {id:'er-pois-t',type:'symbol',source:'erpois',layout:{'text-field':['get','i'],'text-font':font,'text-size':['*',16,['coalesce',['get','s'],1]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':['coalesce',['get','tc'],'#fff']}}];
+  {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,['*',3,['coalesce',['get','s'],1]],7,['*',6,['coalesce',['get','s'],1]],10,['*',11,['coalesce',['get','s'],1]],12.5,['*',17,['coalesce',['get','s'],1]]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':['interpolate',['linear'],['zoom'],5,1,9,2,12,3]}},
+  {id:'er-pois-t',type:'symbol',source:'erpois',minzoom:7,layout:{'text-field':['get','i'],'text-font':font,'text-size':['interpolate',['linear'],['zoom'],7,['*',6,['coalesce',['get','s'],1]],10,['*',10,['coalesce',['get','s'],1]],12.5,['*',16,['coalesce',['get','s'],1]]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':['coalesce',['get','tc'],'#fff']}}];
  return st};
 const omTx=(url)=>{if(/api\.tomtom\.com/.test(url)&&!/[?&]key=/.test(url)&&ttKey)url+=(url.includes('?')?'&':'?')+'key='+encodeURIComponent(ttKey)+(/apiVersion=/.test(url)?'':'&apiVersion=1');return{url}};
 const omStyleNow=async()=>{if(ttVecOn()){try{const st=await omStyleTT();omSrc='tt';return st}catch(e){console.warn('TomTom vetorial',e)}}omSrc='pm';return omStyle()};
