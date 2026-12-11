@@ -387,7 +387,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="sbox"><h3 class="sh">Assistente de IA</h3>
  <p class="hint" style="margin:0 0 8px">Com uma chave da Anthropic (Claude), o “Ei GPS” percebe conversa livre: pedir destinos, acertar o tacógrafo, perguntar o tempo… A chave fica só neste tablet. Sem chave ou sem rede, usa as frases fixas.</p>
  <div class="inrow" style="margin-bottom:6px"><input id="aiKeyIn" type="password" placeholder="Chave da Anthropic (sk-ant-…)" autocomplete="off"><button type="button" class="btn sm" id="aiKeySave">Guardar</button></div>
- <div class="seg" id="aiSeg" style="margin-bottom:6px"><button type="button" data-m="claude-haiku-5-5">Rápido e barato</button><button type="button" data-m="claude-opus-5-5">Mais inteligente</button></div>
+ <div class="seg" id="aiSeg" style="margin-bottom:6px"><button type="button" data-m="claude-haiku-5-5">Rápido e barato</button><button type="button" data-m="claude-sonnet-5-5">Natural</button><button type="button" data-m="claude-opus-5-5">Mais inteligente</button></div>
  <p class="hint" id="aiMsg" style="margin:0 0 6px"></p>
  <div class="row" style="margin-bottom:6px"><button type="button" class="btn ghost sm" id="aiTest">Experimentar</button><button type="button" class="btn ghost sm" id="aiDel">Apagar chave</button></div>
  </div>
@@ -574,7 +574,7 @@ const tick=()=>$('clock').textContent=clock(new Date());setInterval(tick,10000);
 /* voz */
 /* voz: feminina (suave) ou masculina; o navegador não diz o género das vozes, por isso adivinha-se pelo nome
    e, se o tablet só tiver uma voz portuguesa, muda-se o tom (mais grave para a masculina, mais suave para a feminina) */
-let aiKey=store.get('aiKey',''),aiModel=store.get('aiModel','claude-haiku-5-5'),aiHist=[],aiLast=0,aiBusy=false;
+let aiKey=store.get('aiKey',''),aiModel=store.get('aiModel','claude-sonnet-5-5'),aiHist=[],aiLast=0,aiBusy=false;
 let vPit=store.get('vPit',.9),vRat=store.get('vRat',1),voiceOn=store.get('voice',true),sndMode=store.get('snd',store.get('voice',true)?'all':'mute'),ptVoice=null,vGender=store.get('vGender','f'),vName=store.get('vName',''),ptVoices=[];
 const FEM=/joana|raquel|luciana|francisca|helena|maria|fernanda|ines|inês|catarina|ana\b|female|feminin|mulher|thalita|leila|vit[oó]ria|camila|brenda|elza|giovanna|yara|manuela|leticia|let[ií]cia/i;
 const MAS=/duarte|cristiano|daniel|ricardo|antonio|ant[oó]nio|humberto|julio|j[uú]lio|nicolau|valerio|male\b|masculin|homem|donato|fabio|f[aá]bio/i;
@@ -2522,7 +2522,7 @@ const cmdFixed=async raw=>{
 /* assistente de IA (Claude) com acesso às funções da app; a chave fica só neste tablet. Sem chave ou sem rede usa as frases fixas */
 const AI_SYS=`És o assistente de voz do EuroRoute, um GPS para camionistas na Europa. Falas português de Portugal, como um colega camionista simpático, calmo e direto, ao lado dele na cabine.
 As tuas respostas são lidas em voz alta a um motorista a conduzir: responde em 1 ou 2 frases curtas, sem listas, sem markdown, sem emojis, números escritos de forma fácil de ouvir.
-Fala de forma natural, como uma pessoa e não como uma máquina: usa palavras do dia a dia ("já está", "olha", "fica a uns vinte minutos", "daqui a pouco"), arredonda números ("uns 40 quilómetros", "pouco mais de uma hora"), não repitas a pergunta, não digas "a processar", "comando recebido" nem "com certeza". Varia as respostas e trata o motorista por tu só se ele o fizer; caso contrário, por você.
+Fala de forma natural, como uma pessoa e não como uma máquina: usa palavras do dia a dia ("já está", "olha", "fica a uns vinte minutos", "daqui a pouco"), arredonda números ("uns 40 quilómetros", "pouco mais de uma hora"), não repitas a pergunta, não digas "a processar", "comando recebido" nem "com certeza". Responde primeiro ao que ele quer saber e só depois, se for útil, uma pequena nota (por exemplo "aproveita para esticar as pernas"). Mostra que ouviste: se ele estiver cansado, irritado ou contente, reage com uma palavra humana antes da resposta. Varia as respostas e trata o motorista por tu só se ele o fizer; caso contrário, por você.
 Usa as ferramentas para agir na app e para saber o estado da viagem; nunca inventes dados da rota, do tacógrafo ou do tempo: pergunta à ferramenta.
 Cada mensagem traz um contexto automático com a hora e a posição GPS atual: usa-o; sabes sempre onde o motorista está. Para "perto de mim" usa procurar_perto e ir_para_local_perto, mesmo sem rota.
 Se o pedido for ambíguo e for arriscado adivinhar (por exemplo, um destino que pode ser em vários países), pergunta numa frase.
