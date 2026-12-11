@@ -1182,8 +1182,8 @@ const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const 
 const ttStyCache={};
 const omStyleTT=async()=>{const k=night?'dark':'light',u=`https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1&key=${encodeURIComponent(ttKey)}&map=basic_street-${k}-driving&trafficFlow=flow_relative-${k}`;
  const st=JSON.parse(JSON.stringify(ttStyCache[k]||(ttStyCache[k]=await fetch(u).then(r=>{if(!r.ok)throw new Error('TomTom '+r.status);return r.json()}))));
- /* a rota entra por cima de todas as estradas e áreas do estilo (no estilo da TomTom há nomes logo no início, e as estradas desenhadas depois tapavam a linha azul); só os nomes ficam por cima */
- const L=st.layers||[],kl=L.reduce((m,l,i)=>l.type!=='symbol'&&l.type!=='background'?i:m,-1),k0=kl+1,font=(L.find(l=>l.type==='symbol'&&l.layout?.['text-font'])?.layout['text-font'])||['Noto-Bold'];
+ /* ordem: tudo o que é desenho do mapa em baixo, depois a linha azul da rota, e por cima TODOS os nomes, números e escudos das estradas (nunca tapados pela rota) */
+ const L0=st.layers||[],L=[...L0.filter(l=>l.type!=='symbol'),...L0.filter(l=>l.type==='symbol')],k0=L0.filter(l=>l.type!=='symbol').length,font=(L.find(l=>l.type==='symbol'&&l.layout?.['text-font'])?.layout['text-font'])||['Noto-Bold'];
  Object.assign(st.sources,{erroute:{type:'geojson',data:{type:'FeatureCollection',features:[]}},erveil:{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]]}}},erpois:{type:'geojson',data:{type:'FeatureCollection',features:[]}}});
  st.layers=[...L.slice(0,k0),
   {id:'er-veil',type:'fill',source:'erveil',paint:{'fill-color':night?'#0c1016':'#f6f8fb','fill-opacity':0}},
