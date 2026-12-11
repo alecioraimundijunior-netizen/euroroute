@@ -30,8 +30,17 @@ b,.n{font-weight:800;font-variant-numeric:tabular-nums}
 #map{position:absolute;inset:0;touch-action:none}#omap{touch-action:none}
 #omap{position:absolute;inset:0;display:none;z-index:1;background:#e8e6e1}#omap.on{display:block}body.night #omap{background:#1c2129}body.night #map{background:#1c2129}
 .tunTag{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:8px;background:#11151c;color:#fff;border-radius:14px;padding:6px 14px;font:800 18px Figtree,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35)}.tunTag.on{display:flex}.tunTag small{font-weight:700;opacity:.75;font-size:13px;margin-left:4px}
+#usDlg h2{margin-bottom:14px}
+.usL{display:grid;gap:8px}
+.usR{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgba(127,127,127,.09)}
+.usR i{flex:0 0 38px;height:38px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:17px;color:#fff}
+.usR div{min-width:0;flex:1}.usR small{display:block;font-size:12.5px;opacity:.65;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
+.usR b{display:block;font-size:16.5px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}.usR b span{display:block;font-weight:500;opacity:.75;font-size:14.5px}
+.usR.sos{background:rgba(229,50,45,.1)}
+.usB{display:flex;gap:10px;margin-top:16px}.usB .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;min-height:52px;margin:0}
+.us112{background:var(--red)!important;color:#fff!important;text-decoration:none}
 body.tunDark #map canvas,body.tunDark #omap canvas{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.95)}
-.cmp{position:absolute;top:10px;right:64px;z-index:5;width:60px;height:72px;opacity:0;pointer-events:none;transition:opacity .3s;border:0;border-radius:30px;background:rgba(255,255,255,.94);color:#11151c;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:2px 0 0;display:flex;flex-direction:column;align-items:center;cursor:pointer}.cmp.show{opacity:1;pointer-events:auto}.cmp svg{display:block;overflow:visible}.cmp #cmpRose{transform-origin:30px 30px;transition:transform .25s}.cmp small{font:800 11px/1 system-ui,sans-serif;margin-top:-2px}.cmp.fix small{color:#2563ff}body.night .cmp{background:rgba(11,14,19,.94);color:#fff}
+.cmp{position:absolute;top:10px;right:82px;z-index:5;width:60px;height:72px;opacity:0;pointer-events:none;transition:opacity .3s;border:0;border-radius:30px;background:rgba(255,255,255,.94);color:#11151c;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:2px 0 0;display:flex;flex-direction:column;align-items:center;cursor:pointer}.cmp.show{opacity:1;pointer-events:auto}.cmp svg{display:block;overflow:visible}.cmp #cmpRose{transform-origin:30px 30px;transition:transform .25s}.cmp small{font:800 11px/1 system-ui,sans-serif;margin-top:-2px}.cmp.fix small{color:#2563ff}body.night .cmp{background:rgba(11,14,19,.94);color:#fff}
 /* P e Parar saem do ecrã (não se carrega sem querer) e vão para o topo do menu; o botão do menu fica do tamanho do microfone */
 .dock #parkBtn,.dock #stop{display:none!important}
 #menuBtn{width:46px;min-width:46px;padding:0}#menuBtn svg{width:24px;height:24px}
@@ -446,8 +455,8 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
 
 <dialog id="usDlg"><form method="dialog">
  <h2>Informações úteis</h2>
- <div id="usBody" class="poid"></div>
- <div class="row" style="margin-top:12px"><a class="btn" href="tel:112" style="text-decoration:none;background:var(--red)">Ligar 112</a><button class="btn ghost" value="">Fechar</button></div>
+ <div id="usBody" class="usL"></div>
+ <div class="usB"><a class="btn us112" href="tel:112"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor"/></svg>Ligar 112</a><button class="btn ghost" value="">Fechar</button></div>
 </form></dialog>
 
 <dialog id="parkDlg"><form method="dialog">
@@ -2477,10 +2486,11 @@ $('trFast').onclick=async()=>{$('trDlg').close();toast('A comparar rotas com o t
 /* informações úteis */
 const dmsTxt=(v,pos,neg)=>{const a=Math.abs(v),d=Math.floor(a),m=Math.floor((a-d)*60),s=((a-d)*60-m)*60;return`${d}°${String(m).padStart(2,'0')}'${s.toFixed(1)}"${v>=0?pos:neg}`};
 const openUseful=async()=>{$('usBody').innerHTML='<div>A obter a posição…</div>';$('usDlg').showModal();
- let p=nav.pos;if(!p){try{p=await here()}catch(e){$('usBody').innerHTML=`<div>${esc(e.message)}</div>`+poiRow('Emergência','112 (em toda a Europa)');return}}
+ let p=nav.pos;if(!p){try{p=await here()}catch(e){$('usBody').innerHTML=`<div>${esc(e.message)}</div>`+usRow('SOS','#e5322d','Emergência','112<span>em toda a Europa</span>','sos');return}}
  const ad=await revgeo(p),road=nav.on?spanAt(nav.i)?.road:'',nxP=rt?.fuel.find(x=>x.good&&x.park&&x.along>(nav.along||0)),nxF=rt?.fuel.find(x=>x.good&&x.fuel&&x.along>(nav.along||0));
- $('usBody').innerHTML=poiRow('Onde estou',esc(ad||'—'))+poiRow('Estrada',esc(road||''))+poiRow('Coordenadas',`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}<br>${dmsTxt(p.lat,'N','S')} ${dmsTxt(p.lng,'E','W')}`)
-  +poiRow('Próximo parque',nxP?`${esc(nxP.nm)} · ${esc(km(nxP.along-(nav.along||0)))}`:'')+poiRow('Próximo posto',nxF?`${esc(nxF.nm)} · ${esc(km(nxF.along-(nav.along||0)))}`:'')+poiRow('Emergência','112 (em toda a Europa)')};
+ $('usBody').innerHTML=usRow('📍','#2563eb','Onde estou',esc(ad||'—'))+usRow('🛣','#475569','Estrada',esc(road||''))+usRow('⌖','#0f766e','Coordenadas',`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}<span>${dmsTxt(p.lat,'N','S')} ${dmsTxt(p.lng,'E','W')}</span>`)
+  +usRow('P','#7c3aed','Próximo parque',nxP?`${esc(nxP.nm)}<span>a ${esc(km(nxP.along-(nav.along||0)))}</span>`:'')+usRow('⛽','#2f8f5b','Próximo posto',nxF?`${esc(nxF.nm)}<span>a ${esc(km(nxF.along-(nav.along||0)))}</span>`:'')+usRow('SOS','#e5322d','Emergência','112<span>em toda a Europa</span>','sos')};
+const usRow=(ic,c,k,v,cl='')=>v?`<div class="usR ${cl}"><i style="background:${c}${ic==='SOS'?';font-size:12px':''}">${ic}</i><div><small>${k}</small><b>${v}</b></div></div>`:'';
 
 let recent=store.get('recent',[]);
 const showRecent=()=>$('recent').innerHTML=recent.map(r=>`<option value="${esc(r.label)}"></option>`).join('')+myPois.map(m=>`<option value="${esc(m.nm)}">★ Os meus pontos</option>`).join('');showRecent();
