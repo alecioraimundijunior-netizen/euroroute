@@ -889,6 +889,8 @@ const loadInc=async r=>{
 const remTime=along=>{if(!rt)return 0;let t=via&&rt.viaAlong>along?2700:0;rt.acts.forEach(a=>{const end=a.off+(a.length||0);if(end<=along)return;t+=a.off>=along?a.duration:a.duration*(end-along)/Math.max(1,a.length)});return t};
 
 /* parque pago (OpenStreetMap fee=yes): P verde com cadeado fechado */
+/* cor de cada tipo de sítio, igual no mapa e na lista do lado: pago verde, SNAP verde-azulado, berma roxo, parque laranja, posto verde */
+const poiCol=f=>isPaid(f)?PAID:isSnap(f)?'#0d9488':f.lay?'#7c3aed':f.park?'#ff6a1a':'#2f8f5b';
 const PAID='#16a34a',paidDot=(s=34)=>new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(s*1.35)}" height="${s}" viewBox="0 0 46 34"><circle cx="17" cy="17" r="15" fill="#fff"/><circle cx="17" cy="17" r="12" fill="${PAID}"/><text x="17" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="13" fill="#fff">P</text><rect x="28" y="15" width="16" height="14" rx="3" fill="#fff"/><rect x="30" y="17" width="12" height="10" rx="2" fill="#111"/><path d="M32.5 17v-3.5a3.5 3.5 0 0 1 7 0V17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32.5 17v-3.5a3.5 3.5 0 0 1 7 0V17" fill="none" stroke="#111" stroke-width="2"/><circle cx="36" cy="22" r="1.4" fill="#fff"/></svg>`,{anchor:{x:s/2,y:s/2}});
 const isPaid=o=>o&&o.park&&o.fee===1;
 const feeOf=t=>t.fee==='yes'||/^(yes|[0-9])/.test(t['fee:conditional']||'')?1:t.fee==='no'?0:undefined;
@@ -1336,11 +1338,11 @@ const panel=(along,force)=>{
  if(pauseAt){const pk=items.filter(x=>x.park&&x.along<=pauseAt).pop();if(pk){pk.hl=1;pk.nm+=' · pausa';pk.sub='Pausa de 45 min sugerida aqui'}else items.push({along:pauseAt,nm:'Pausa obrigatória 45 min',sub:'Sem parque de camiões antes deste ponto',c:'d-park',i:'P',hl:1})}
  items.sort((a,b)=>a.along-b.along);
  const tShort=sec=>{const m=Math.max(0,Math.round(sec/60));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')},r0=remTime(along);
- const rows=items.slice(0,25).map(x=>({km:km(Math.max(0,x.along-along)),t:x.along>along?tShort(r0-remTime(Math.min(x.along,rt.dist))):'',nm:x.nm,sub:x.sub,c:x.c,i:x.i,hl:x.hl,src:x}));
+ const rows=items.slice(0,25).map(x=>({km:km(Math.max(0,x.along-along)),t:x.along>along?tShort(r0-remTime(Math.min(x.along,rt.dist))):'',nm:x.nm,sub:x.sub,c:x.c,i:x.i,hl:x.hl,src:x,col:x.viaX||!x.pos||x.good==null?null:poiCol(x)}));
  rows.unshift({km:'',nm:nav.on?'Você está aqui':'Partida',sub:nav.on?(spanAt(nav.i)?.road||''):origin?.label||'',c:'',i:'▲'});
  if(rows.length===1)rows.push({km:'',nm:'Sem perigos nem avisos',sub:'A procurar postos e avisos ao longo da rota',c:'',i:''});
  rows.push({km:km(left),t:tShort(rem),nm:dest.address.label,sub:'Chegada '+clock(arr),c:'d-end',i:'●'});
- panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&(s.src.pos||s.src.viaX)?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}${s.t?`<small>${esc(s.t)}</small>`:''}</span><span class="dot ${s.c||''}">${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
+ panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&(s.src.pos||s.src.viaX)?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}${s.t?`<small>${esc(s.t)}</small>`:''}</span><span class="dot ${s.c||''}"${s.col?` style="background:${s.col}!important;color:#fff!important"`:''}>${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
 };
 $('stops').addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;const x=panel.rows?.[+k]?.src;if(!x)return;
  if(x.viaX&&via){if(Date.now()-(panel.viaArm||0)<6000){panel.viaArm=0;const n=via.nm;via=null;toast('Paragem retirada: '+n);say('Paragem retirada.');plan(nav.on?nav.pos:null,'parque')}else{panel.viaArm=Date.now();toast('Toque outra vez para deixar de parar em '+via.nm)}return}
