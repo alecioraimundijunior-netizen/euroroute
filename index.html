@@ -1665,7 +1665,9 @@ $('cmp').onclick=()=>{cmpShow();const seq=[null,0,270,180,90],i=seq.indexOf(cmpF
 let azOn=store.get('autoZoom',true);
 /* perto da manobra (últimos 600 m e até 80 m depois dela) o mapa aproxima bem para se ver a manobra */
 const manZ=(dist,past)=>past<80?18.2:dist<250?18.4:dist<450?18:dist<650?17.5:0;
-const autoZoom=(dist,spd,past=1e9)=>{const mz=manZ(dist,past);if(mz)return mz;if(!azOn)return 17;const kmh=(spd||0)*3.6;
+/* zonas de 30 km/h: mapa bem perto do camião (muitas manobras); 50 km/h: um pouco menos perto; o resto como antes */
+const limZ=()=>{const l=nav.lim;return l==null?0:l<=30?18.2:l<=50?17.4:0};
+const autoZoom=(dist,spd,past=1e9)=>{const mz=manZ(dist,past),lz=limZ();if(mz)return Math.max(mz,lz);if(!azOn)return Math.max(17,lz);if(lz)return lz;const kmh=(spd||0)*3.6;
  const zd=dist<400?17:dist<1000?16.5:dist<2500?15.8:dist<6000?15:dist<15000?14.3:13.6;
  const zs=kmh<25?17:kmh<50?16.3:kmh<75?15.6:15;return Math.min(17,Math.max(13.6,dist<1000?zd:Math.min(zd,zs+0.6)))};
 /* GPS da navegação: se ficar mais de 25 s sem posição (tablet a aquecer, ecrã bloqueado, app em segundo plano, túnel), volta a ligar o GPS sozinho.
