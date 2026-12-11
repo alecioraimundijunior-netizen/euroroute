@@ -224,7 +224,7 @@ dialog .sh{margin:16px 0 4px;font-size:17px;color:var(--org);text-transform:uppe
 dialog h2{margin:0 0 6px;font-size:24px}
 dialog p{margin:0 0 12px;color:var(--mute);font-size:15px}
 #infoDlg{width:min(560px,94vw);max-height:86vh}
-#infoDlg{width:min(720px,96vw)}.iMap{position:relative;height:min(42vh,340px);border-radius:12px;overflow:hidden;background:#dfe6ee;border:1px solid var(--line)}.iMap svg.iFb{position:absolute;inset:0;width:100%;height:100%}body.night .iMap{background:#1c2129}
+#infoDlg{width:min(720px,96vw)}.wpSv{max-height:34vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:0 -4px;padding:0 4px}.wpSvI{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:8px 10px;font:inherit;cursor:pointer}.wpSvI .ic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fff3d6;font-size:16px}.wpSvI b{flex:1;min-width:0;font-size:15px}.wpSvI b small{display:block;font-weight:600;color:var(--mute);font-size:12px}.wpSvI .plus{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(#ffe08a,#e3a81b 55%,#b07a06);color:#2b1d00;font-weight:900;font-size:20px}.iMap{position:relative;height:min(42vh,340px);border-radius:12px;overflow:hidden;background:#dfe6ee;border:1px solid var(--line)}.iMap svg.iFb{position:absolute;inset:0;width:100%;height:100%}body.night .iMap{background:#1c2129}
 .iRow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.iRow b{flex:1;font-size:16px;min-width:0}.iRow b small{display:block;font-weight:600;color:var(--mute);font-size:13px}.iRow .n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#2b1d00;background:linear-gradient(#ffe08a,#e3a81b 55%,#b07a06)}.iRow.o .n{background:#16a34a;color:#fff}.iRow.d .n{background:#e5322d;color:#fff}
 .iMan summary{font-weight:800;cursor:pointer;padding:8px 0}
 #infoList{max-height:60vh;overflow-y:auto;margin:0 -6px 14px;padding:0 6px}
@@ -457,7 +457,9 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p>A rota passa por estes pontos, por esta ordem. Também pode tocar sem largar no mapa, ou dizer “Ei GPS, passa por Évora”.</p>
  <div id="wpList"></div>
  <div class="row" style="margin-top:10px"><input id="wpIn" placeholder="Morada, cidade ou empresa" autocomplete="off" style="flex:1"><button class="btn sm" type="button" id="wpAdd">Adicionar</button></div>
- <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="wpSaved">⭐ Da lista guardada</button><button class="btn ghost sm" type="button" id="wpHist">🕘 Pesquisas recentes</button><button class="btn ghost sm" type="button" id="wpPlaces">Parques e postos</button></div>
+ <h3 class="sh" style="margin:12px 0 4px">⭐ Os meus pontos <small style="font-weight:600;color:var(--mute)">(toque para passar por lá)</small></h3>
+ <div id="wpSv" class="wpSv"></div>
+ <div class="row" style="margin-top:8px"><button class="btn ghost sm" type="button" id="wpHist">🕘 Pesquisas recentes</button><button class="btn ghost sm" type="button" id="wpPlaces">Parques e postos</button></div>
  <div class="msg" id="wpMsg"></div>
  <div class="row" style="margin-top:10px"><button class="btn ghost" type="button" id="wpClear">Tirar todos</button><button class="btn" value="">Fechar</button></div>
 </form></dialog>
@@ -1393,7 +1395,7 @@ const renderInfoWps=()=>{const el=$('infoWps');if(!el)return;const along=nav.alo
  el.innerHTML=row('o','A',oNm,'Partida')+items.map(x=>x.h).join('')+row('d','B',dest?.address?.label||'Destino',rt?`Chegada · ${km(rt.dist-along)} · chega às ${clock(new Date(Date.now()+r0*1000))}`:'Chegada')};
 $('infoWps').onclick=e=>{const v=e.target.closest('[data-ivia]');if(v){if(!v.dataset.sure){v.dataset.sure=1;v.textContent='Tirar?';return}via=null;plan.wpMsg='Parque retirado. Rota atualizada.';renderInfoWps();replan();return}
  const d=e.target.closest('[data-idel]');if(!d)return;if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tirar?';return}wps.splice(+d.dataset.idel,1);wps.forEach(w=>w.along=null);plan.wpMsg='Ponto de passagem retirado. Rota atualizada.';renderWps();renderInfoWps();replan()};
-$('infoWpAdd').onclick=()=>{$('infoDlg').close();openWps()};$('infoWpSaved').onclick=()=>{$('infoDlg').close();openS('saved','wp')};
+$('infoWpAdd').onclick=()=>{$('infoDlg').close();openWps()};$('infoWpSaved').onclick=()=>{$('infoDlg').close();openWps()};
 /* tudo o que aparece na caixa da esquerda também é dito uma vez: obras, acidentes, trânsito parado, atraso no trânsito, avisos da rota */
 const cardSaid=new Set();const wkey=(t,al,st)=>{const q=rt.pts[Math.max(0,rt.cum.findIndex(c=>c>=al))]||{lat:0,lng:0};return t+st+'|'+q.lat.toFixed(3)+','+q.lng.toFixed(3)};
 const cardSay=(delay,nx)=>{if(!nav.on||!rt)return;const A=nav.along,kt=d=>d>=1000?`daqui a ${Math.round(d/1000)} ${Math.round(d/1000)>1?'quilómetros':'quilómetro'}`:`daqui a ${Math.round(d/100)*100} metros`;
@@ -1966,7 +1968,7 @@ const wpTap=w=>{const i=wps.indexOf(w);if(i<0)return;const d=$('wpOne');$('wpOne
  d.showModal()};
 const viaTap=()=>{if(!via)return;const d=$('wpOne');$('wpOneT').textContent='Paragem escolhida (pausa de 45 min)';$('wpOneS').textContent=via.nm;
  d.returnValue='';d.onclose=()=>{const v=d.returnValue;if(v==='del'){via=null;plan.wpMsg='Parque retirado. Rota atualizada.';replan();toast('Paragem retirada')}else if(v==='all')openWps()};d.showModal()};
-const openWps=()=>{renderWps();$('wpMsg').textContent='';if(!$('wpDlg').open)$('wpDlg').showModal();setTimeout(()=>$('wpIn').focus(),50)};
+const openWps=()=>{renderWps();try{renderWpSv()}catch{}$('wpMsg').textContent='';if(!$('wpDlg').open)$('wpDlg').showModal();setTimeout(()=>$('wpIn').focus(),50)};
 $('wpBtn').onclick=openWps;
 $('wpList').onclick=e=>{const d=e.target.dataset;let i;
  if(d.up!=null){i=+d.up;[wps[i-1],wps[i]]=[wps[i],wps[i-1]]}
@@ -1975,7 +1977,16 @@ $('wpList').onclick=e=>{const d=e.target.dataset;let i;
  wps.forEach(w=>w.along=null);renderWps();replan()};
 const wpAdd=async()=>{const q=$('wpIn').value.trim();if(!q)return;$('wpMsg').textContent='A procurar…';
  try{const g=poiPlace(q)||await geocode(q);$('wpIn').value='';$('wpMsg').textContent='';addWp({pos:g.position,nm:g.address.label})}catch(e){$('wpMsg').textContent=e.message}};
-$('wpAdd').onclick=wpAdd;$('wpSaved').onclick=()=>{$('wpDlg').close();openS('saved','wp')};$('wpPlaces').onclick=()=>{$('wpDlg').close();openS('places','wp')};$('wpHist').onclick=()=>{$('wpDlg').close();openS('addr','wp')};$('wpIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();wpAdd()}});
+$('wpAdd').onclick=wpAdd;
+/* os pontos guardados aparecem logo na janela dos pontos de passagem (mais perto da rota primeiro); escrever filtra a lista */
+const renderWpSv=()=>{const el=$('wpSv');if(!el)return;const q=norm($('wpIn').value||''),w=q.split(' ').filter(Boolean);
+ let L=[...myPois.map(m=>({nm:m.nm,pos:{lat:m.lat,lng:m.lng},sub:(PCAT[m.cat]||PCAT.other)[2],ic:(PCAT[m.cat]||PCAT.other)[0]})),...favs.map(f=>({nm:f.nm,pos:f.pos,sub:'Parque guardado'+(f.city?' · '+f.city:''),ic:'P'}))].filter(x=>x.pos&&!wps.some(y=>hav(y.pos,x.pos)<100));
+ if(w.length)L=L.filter(x=>{const t=norm(x.nm+' '+x.sub);return w.every(k=>t.includes(k))});
+ if(rt)L.forEach(x=>{try{x.d=locate(x.pos).d}catch{x.d=1e9}});else{const c=nav.pos||lastGps;L.forEach(x=>x.d=c?hav(c,x.pos):0)}
+ L.sort((a,b)=>a.d-b.d);el._L=L.slice(0,40);
+ el.innerHTML=el._L.map((x,i)=>`<button type="button" class="wpSvI" data-i="${i}"><span class="ic">${esc(x.ic)}</span><b>${esc(x.nm)}<small>${esc(x.sub)}${rt&&x.d<1e8?' · a '+esc(km(x.d))+' da rota':''}</small></b><span class="plus">+</span></button>`).join('')||`<div class="empty">${myPois.length||favs.length?'Nenhum ponto com esse nome.':'Ainda não tem pontos guardados.'}</div>`};
+$('wpSv').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const x=$('wpSv')._L?.[+b.dataset.i];if(!x)return;addWp({pos:x.pos,nm:x.nm});renderWpSv()};
+$('wpIn').addEventListener('input',renderWpSv);$('wpPlaces').onclick=()=>{$('wpDlg').close();openS('places','wp')};$('wpHist').onclick=()=>{$('wpDlg').close();openS('addr','wp')};$('wpIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();wpAdd()}});
 $('wpClear').onclick=()=>{wps=[];renderWps();replan()};
 /* toque longo no mapa: passar por aqui ou ir para aqui */
 const revgeo=async p=>{try{const d=await api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${p.lat.toFixed(6)},${p.lng.toFixed(6)}&lang=pt-PT&limit=1`);return d.items?.[0]?.address?.label}catch{return null}};
