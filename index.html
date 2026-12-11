@@ -1976,7 +1976,7 @@ $('wpList').onclick=e=>{const d=e.target.dataset;let i;
  else if(d.del!=null){wps.splice(+d.del,1);plan.wpMsg='Ponto de passagem retirado. Rota atualizada.'}else return;
  wps.forEach(w=>w.along=null);renderWps();replan()};
 const wpAdd=async()=>{const q=$('wpIn').value.trim();if(!q)return;$('wpMsg').textContent='A procurar…';
- try{const g=poiPlace(q)||await geocode(q);$('wpIn').value='';$('wpMsg').textContent='';addWp({pos:g.position,nm:g.address.label})}catch(e){$('wpMsg').textContent=e.message}};
+ try{const g=poiPlace(q)||await findOne(q);$('wpIn').value='';$('wpMsg').textContent='';addWp({pos:g.position,nm:g.address.label})}catch(e){$('wpMsg').textContent=e.message}};
 $('wpAdd').onclick=wpAdd;
 /* os pontos guardados aparecem logo na janela dos pontos de passagem (mais perto da rota primeiro); escrever filtra a lista */
 const renderWpSv=()=>{const el=$('wpSv');if(!el)return;const q=norm($('wpIn').value||''),w=q.split(' ').filter(Boolean);
@@ -2364,13 +2364,25 @@ $('sTop').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){sCat=c;[
  if(e.target.id==='useGps'){$('from').value='A minha localização';pinFrom=null;fromShow();$('sDlg').close();openNR()}});
 $('sIn').addEventListener('input',()=>{clearTimeout(sT);sT=setTimeout(sSearch,sKind==='addr'||sKind==='online'?350:80)});
 const sRender=()=>{$('sList').innerHTML=sItems.length?sItems.map((x,i)=>`<div data-i="${i}">${x.del?`<button type="button" class="k sdel" data-del="${i}" title="Apagar" style="border:0;background:none;color:var(--red);font-size:18px;cursor:pointer">✕</button>`:''}${x.k?`<span class="k">${esc(x.k)}</span>`:''}${esc(x.nm)}<span>${esc(x.sub||'')}</span></div>`).join(''):`<div style="cursor:default;color:var(--mute)">${esc(sRender.empty||'Nada encontrado.')}</div>`};
+/* pesquisa de moradas E empresas pelo nome: junta HERE (sugestões + empresas), TomTom (se houver chave) e OpenStreetMap (Photon).
+   "Tafe - Alumínios" também procura "Tafe Alumínios"; os resultados com todas as palavras no nome vêm primeiro */
+const findPlaces=async(q,c,addr=true)=>{const q2=q.replace(/\s*[-–—|/]\s*/g,' ').replace(/\s+/g,' ').trim(),E=encodeURIComponent(q2),out=[];
+ const add=(nm,sub,pos,k,src)=>{if(!pos||pos.lat==null||!nm)return;if(out.some(o=>hav(o.pos,pos)<120&&norm(o.nm).slice(0,8)===norm(nm).slice(0,8)))return;out.push({nm,sub:sub||'',pos,k:k||'',src})};
+ const dk=p=>c?km(hav(c,p)):'';
+ const jobs=[api(`https://discover.search.hereapi.com/v1/discover?q=${E}&at=${c.lat},${c.lng}&lang=pt-PT&limit=12`).then(d=>(d.items||[]).forEach(x=>add(ptNm(x.title),x.address?.label!==x.title?x.address?.label:(x.categories?.[0]?.name||''),x.position,x.distance!=null?km(x.distance):'','here')))];
+ if(addr)jobs.push(api(`https://autosuggest.search.hereapi.com/v1/autosuggest?q=${E}&at=${c.lat},${c.lng}&lang=pt-PT&limit=8&result_types=address,place,city,area`).then(d=>(d.items||[]).forEach(x=>add(ptNm(x.title),x.address?.label!==x.title?x.address?.label:(x.categories?.[0]?.name||''),x.position,x.distance!=null?km(x.distance):'','here'))));
+ if(ttKey)jobs.push(ttApi(`https://api.tomtom.com/search/2/search/${E}.json?language=pt-PT&limit=10&lat=${c.lat}&lon=${c.lng}`).then(d=>(d.results||[]).forEach(x=>x.position&&add(x.poi?.name||x.address?.freeformAddress||'',x.poi?.name?x.address?.freeformAddress||'':[x.address?.municipality,x.address?.country].filter(Boolean).join(', '),{lat:x.position.lat,lng:x.position.lon},x.dist!=null?km(x.dist):'','tt'))));
+ if(q2.length>=4)jobs.push(fetch(`https://photon.komoot.io/api/?q=${E}&limit=6&lat=${c.lat}&lon=${c.lng}`).then(r=>r.json()).then(d=>(d.features||[]).forEach(f=>{const pp=f.properties||{},g=f.geometry?.coordinates;if(!g)return;const pos={lat:g[1],lng:g[0]};add(pp.name||[pp.street,pp.housenumber].filter(Boolean).join(' '),[pp.street&&pp.name?[pp.street,pp.housenumber].filter(Boolean).join(' '):'',pp.postcode,pp.city||pp.county,pp.country].filter(Boolean).join(', ')+' · OpenStreetMap',pos,dk(pos),'osm')})));
+ await Promise.allSettled(jobs);
+ const w=norm(q2).split(' ').filter(x=>x.length>1),hit=o=>{const ws=new Set(norm(o.nm.replace(/[-–—|/]/g,' ')).split(' '));return w.every(k=>ws.has(k))?3:w.every(k=>norm(o.nm).includes(k))?2:w.some(k=>k.length>3&&norm(o.nm).includes(k))?1:0},hit0=o=>w.some(k=>k.length>3&&norm(o.nm).includes(k))?1:0;
+ out.forEach((o,i)=>o.r=i);out.sort((a,b)=>hit(b)-hit(a)||a.r-b.r);return out.slice(0,20)};
+const findOne=async q=>{try{const g=await geocode(q);const w=norm(q.replace(/\s*[-–]\s*/g,' ')).split(' ').filter(x=>x.length>3);if(!w.length||g.resultType==='houseNumber'||g.resultType==='street'||w.some(k=>norm(g.title||g.address?.label||'').includes(k)))return g}catch{}
+ const c=herePos(),L=await findPlaces(q,c,false);if(!L.length)throw new Error('Não encontrei: '+q);return{position:L[0].pos,address:{label:L[0].nm+(L[0].sub?', '+L[0].sub.replace(/ · OpenStreetMap$/,''):'')}}};
 const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ').filter(Boolean),f=x=>w.every(y=>norm(x.nm+' '+(x.sub||'')).includes(y));sRender.empty='Nada encontrado.';
  try{
  if((sKind==='addr'||sKind==='online')&&gmParse(q)){const pl=await gmPlace(q);sItems=[{nm:pl.address.label,sub:'Do Google Maps · toque para ir',pos:pl.position}]}
  else if(sKind==='addr'||sKind==='online'){const rc=recent.filter(r=>r.pos).map(r=>({nm:r.label,sub:'🕘 Pesquisado antes',pos:r.pos,q:r.q})).filter(f);if(q.length<3){sItems=rc;sRender.empty=sKind==='addr'?'Escreva pelo menos 3 letras.':'Escreva o nome do sítio.';return sRender()}
-  const c=herePos(),u=sKind==='addr'?`https://autosuggest.search.hereapi.com/v1/autosuggest?q=${encodeURIComponent(q)}&at=${c.lat},${c.lng}&lang=pt-PT&limit=10&result_types=address,place,city,area`:`https://discover.search.hereapi.com/v1/discover?q=${encodeURIComponent(q)}&at=${c.lat},${c.lng}&lang=pt-PT&limit=15`;
-  if(useTT()){const d=await ttApi(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?language=pt-PT&limit=12&typeahead=true&lat=${c.lat}&lon=${c.lng}`);if($('sIn').value.trim()!==q)return;sItems=rc.slice(0,3).concat((d.results||[]).filter(x=>x.position).map(x=>({nm:x.poi?.name||x.address?.freeformAddress||'',sub:x.poi?.name?x.address?.freeformAddress||'':[x.address?.municipality,x.address?.country].filter(Boolean).join(', '),pos:{lat:x.position.lat,lng:x.position.lon},k:x.dist!=null?km(x.dist):''})));return sRender()}
-  const d=await api(u);if($('sIn').value.trim()!==q)return;sItems=(d.items||[]).filter(x=>x.position).map(x=>({nm:ptNm(x.title),sub:x.address?.label!==x.title?x.address?.label:(x.categories?.[0]?.name||''),pos:x.position,k:x.distance!=null?km(x.distance):''}))}
+  const c=herePos(),fp=await findPlaces(q,c,sKind==='addr');if($('sIn').value.trim()!==q)return;sItems=rc.slice(0,3).concat(fp)}
  else if(sKind==='places'){const cats={park:'700-7900-0131,700-7900-0132',fuel:'700-7600-0116',sa:'400-4300-0199',svc:'700-7900-0132'}[sCat];
   if(rt&&nav.on||rt){sItems=rt.fuel.filter(x=>x.along>(nav.along||0)&&(sCat==='park'?x.park:sCat==='fuel'?x.fuel:sCat==='sa'?x.sa:x.svc)).map(x=>({nm:x.nm,sub:'Na rota · '+[x.city,x.mine&&'★'].filter(Boolean).join(' '),pos:x.parkPos||x.pos,k:km(x.along-(nav.along||0))}))}else sItems=[];
   if(!sItems.length){const c=herePos();const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&categories=${cats}&limit=40&lang=pt-PT`);sItems=(d.items||[]).map(x=>({nm:ptNm(x.title),sub:x.address?.label||'',pos:x.position,k:km(x.distance||0)}))}
@@ -2461,7 +2473,7 @@ const cmdFixed=async raw=>{
  if(/quanto (custa|sao|e|pago).*(portage\w*|pedagio\w*)|preco.*portage/.test(t)){if(!rt)return answer('Ainda não há rota.');return answer(rt.toll>0?`As portagens desta rota custam cerca de ${rt.toll.toFixed(2).replace('.',',')} euros.`:'Esta rota não tem portagens.')}
  if(/\b(tira|tirar|remove|apaga|limpa)\w* .*(paragens|pontos de passagem|pontos)\b/.test(t)){wps=[];renderWps();replan();return answer('Tirei os pontos de passagem.')}
  if((m=t.match(/\b(?:passa|passar|passe|passando|passa me|adiciona\w*(?: uma| um)? (?:paragem|ponto de passagem|ponto)|parar em|para em)\s+(?:por|pelo|pela|pelos|pelas|em|no|na|a)?\s*(.+)/))){
-  const q=m[1].replace(/^(o|a|os|as)\s+/,'');try{const g=await geocode(q);addWp({pos:g.position,nm:g.address.label});return answer(dest?`A rota passa agora por ${g.address.label}.`:`Guardei ${g.address.label} como ponto de passagem. Diga agora o destino.`)}catch(e){return answer('Não encontrei '+q+'.')}}
+  const q=m[1].replace(/^(o|a|os|as)\s+/,'');try{const g=await findOne(q);addWp({pos:g.position,nm:g.address.label});return answer(dest?`A rota passa agora por ${g.address.label}.`:`Guardei ${g.address.label} como ponto de passagem. Diga agora o destino.`)}catch(e){return answer('Não encontrei '+q+'.')}}
  if((m=t.match(/\b(?:leva me|levar me|leve me|vamos|ir|vai|navega\w*|rota|caminho|quero ir|segue)\s+(?:ate|para|pra|a|ao|a)\s+(.+)/))){
   return toDest(m[1].replace(/^(o|a|os|as)\s+/,''),true)}
  if(/parque|estacionar|onde (posso )?(parar|dormir|descansar)|pausa|descanso/.test(t)){
@@ -2538,7 +2550,7 @@ const aiRun=async(n,a)=>{a=a||{};const wait=()=>new Promise(r=>{const w=()=>nav.
    proximo_posto:(()=>{const f=nextOf(x=>x.fuel&&x.good)||nextOf(x=>x.fuel);return f?`${f.nm} a ${km(f.along-(nav.along||0))}`:''})()})}else o.rota='sem rota';
   return o}
  case 'definir_destino':{const q=String(a.destino||'').trim();if(!q)return{erro:'destino vazio'};await toDest(q,!!a.iniciar);await wait();return rt&&dest?{ok:true,destino:dest.address.label,km:Math.round(rt.dist/1000),duracao:hm(rt.dur)}:{erro:'não consegui calcular a rota'}}
- case 'adicionar_paragem':{const g=await geocode(a.local);addWp({pos:g.position,nm:g.address.label});await wait();return{ok:true,local:g.address.label,com_destino:!!dest}}
+ case 'adicionar_paragem':{const g=await findOne(a.local);addWp({pos:g.position,nm:g.address.label});await wait();return{ok:true,local:g.address.label,com_destino:!!dest}}
  case 'tirar_paragens':wps=[];renderWps();replan();return{ok:true};
  case 'procurar_perto':{const p=await aiPos();if(!p)return{erro:'GPS indisponível'};const l=await nearFind(a.categoria||'parque',a.texto,p);aiNear=l;return{perto_de:aiPlace.txt||'posição atual',resultados:l.slice(0,6).map(x=>({nome:x.nome,distancia:km(x.distancia_m),morada:x.morada}))}}
  case 'ir_para_local_perto':{let l=aiNear;if(!l.length){const p=await aiPos();if(!p)return{erro:'GPS indisponível'};l=await nearFind('parque','',p)}const x=a.nome?l.find(y=>norm(y.nome).includes(norm(a.nome)))||l[0]:l[0];if(!x)return{erro:'nada encontrado'};$('from').value='A minha localização';pinFrom=null;await goPlace(x.pos,x.nome.replace(/ \((guardado|meu ponto)\)$/,''));await wait();if(rt&&a.iniciar!==false&&!nav.on)startNav(false);return rt?{ok:true,destino:x.nome,km:Math.round(rt.dist/1000),duracao:hm(rt.dur)}:{erro:'não consegui calcular a rota'}}
