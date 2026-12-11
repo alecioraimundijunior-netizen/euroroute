@@ -2257,10 +2257,12 @@ const roadShow=(a,p)=>{let t=a?.road||'';const el=$('roadNm');if(!el)return;
    api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${p.lat.toFixed(6)},${p.lng.toFixed(6)}&lang=pt-PT&limit=1`).then(d=>{const ad=d.items?.[0]?.address;roadShow.g=ad?.street||''}).catch(()=>{})}
   t=roadShow.g||''}
  if(el.textContent!==t)el.textContent=t;el.classList.toggle('on',!!t&&nav.on);roadFit()};
-const roadFit=()=>{const el=$('roadNm'),d=document.querySelector('.dock'),sp=document.querySelector('.speed');if(!el||!d||!sp)return;const w=el.parentElement.clientWidth,z=+getComputedStyle(document.documentElement).getPropertyValue('--uiz')||1;
- const dz=parseFloat(getComputedStyle(d).zoom)||1,used=[...d.children].filter(c=>c.offsetParent).reduce((a,c)=>a+c.offsetWidth+8,0)*dz+24,left=(sp.getBoundingClientRect().right-el.parentElement.getBoundingClientRect().left)+10;
- el.style.left=left/z+'px';el.style.maxWidth=Math.max(0,(w-left-used))/z+'px';el.style.visibility=w-left-used<80?'hidden':''};
-addEventListener('resize',roadFit);
+/* nome da rua sempre centrado no espaço livre entre o limite de velocidade e o primeiro botão visível à direita (Recentrar ou, sem ele, o microfone) */
+const roadFit=()=>{const el=$('roadNm'),d=document.querySelector('.dock'),sp=document.querySelector('.speed');if(!el||!d||!sp)return;const P=el.parentElement.getBoundingClientRect(),z=+getComputedStyle(document.documentElement).getPropertyValue('--uiz')||1;
+ const sr=[sp,...sp.querySelectorAll('*')].map(x=>x.getBoundingClientRect()).filter(r=>r.width).reduce((a,r)=>Math.max(a,r.right),0);
+ const rs=[...d.children].filter(c=>c.offsetParent).map(c=>c.getBoundingClientRect()).filter(r=>r.width);const R=(rs.length?Math.min(...rs.map(r=>r.left)):P.right)-P.left-12,L=sr-P.left+12,gap=R-L;
+ el.style.maxWidth=Math.max(0,gap)/z+'px';el.style.visibility=gap<80?'hidden':'';const w=el.getBoundingClientRect().width||0;el.style.left=(L+Math.max(0,(gap-w)/2))/z+'px'};
+addEventListener('resize',roadFit);try{new MutationObserver(()=>{if($('roadNm').classList.contains('on'))roadFit()}).observe(document.querySelector('.dock'),{subtree:true,attributes:true,attributeFilter:['hidden','style','class']})}catch{}
 const fitDock=()=>{const w=document.querySelector('.mapw');if(!w)return;const d=document.querySelector('.dock'),need=()=>{const k=[...d.children].filter(c=>c.offsetParent);return k.reduce((a,c)=>a+c.offsetWidth,0)+10*Math.max(0,k.length-1)};w.classList.remove('narrow','tight');if(need()>d.clientWidth)w.classList.add('narrow');if(need()>d.clientWidth)w.classList.add('tight')};
 addEventListener('resize',fitDock);
 /* painel da direita: só a chegada fica fixa; o resto recolhe e abre com um toque */
