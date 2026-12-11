@@ -1462,11 +1462,11 @@ const RPT={maxGrossWeight:['peso máx.',v=>(v/1000).toLocaleString('pt-PT')+' t'
 const noticeTxt=n=>{if(!n)return'';let t=NOTPT[n.code];if(t===undefined){const c=String(n.code||'');t=/^violated/i.test(c)?(/restriction|zone|truck|vehicle/i.test(c)?'A rota passa numa estrada ou zona com restrição para camiões. Confirme os sinais.':'A rota não cumpre uma das opções escolhidas. Confirme o caminho.'):'Há um aviso nesta rota. Confirme o caminho.'}if(!t)return'';
  try{const r=(n.details||[]).map(d=>d.restriction||d).filter(Boolean)[0];if(r){const xs=Object.entries(RPT).filter(([k])=>r[k]!=null).map(([k,[l,f]])=>l+' '+f(r[k]));if(xs.length)t+=' ('+xs.join(', ')+')'}}catch{}return t};
 const alerts=(delay)=>{
- const jz0=(()=>{try{return jamZones(rt).find(z=>z.end>nav.along)}catch{return null}})();let al=delay>60?`<div class="card alert tr big"${jz0?` data-goa="${jz0.along}"`:''}><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já contado na hora de chegada</em></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong></div></div>`;
+ let al=delay>60?`<div class="card alert tr big" data-go="tr"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já contado na hora de chegada</em></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong></div></div>`;
  const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000&&!x.closed);
  if(!nx){const jz=(()=>{try{return jamZones(rt).find(z=>z.end>nav.along&&z.along-nav.along<15000)}catch{return null}})();if(jz){const d=jz.along-nav.along,ln=jz.end-Math.max(jz.along,nav.along);al=`<div class="card alert no big" data-goa="${jz.along}"><span class="ic">!</span><div><strong>Trânsito parado</strong><em>${esc(d>100?'a '+km(d)+' · ':'agora · ')}${esc(km(ln))} de fila</em></div></div>`+(delay>60?al:'')}}
  if(nx)al=`<div class="card alert no big" data-goa="${nx.along}"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+(delay>60?al:'');
- rt.notices.filter(x=>noticeTxt(x)).slice(0,1).forEach(n=>al+=`<div class="card alert no big"${n.i!=null?` data-goi="${n.i}"`:''}><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(noticeTxt(n))}${n.i!=null?' · toque para ver no mapa':''}</em></div></div>`);
+ rt.notices.filter(x=>noticeTxt(x)).slice(0,1).forEach(n=>al+=`<div class="card alert no big" data-go="nt"${n.i!=null?` data-goi="${n.i}"`:''}><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(noticeTxt(n))}</em></div></div>`);
  try{al=wxCards()+al}catch{}if(regionTick.n)al+=regCard();
  $('alerts').innerHTML=al;alerts.delay=delay;alerts.t=Date.now();try{cardSay(delay,nx)}catch{}try{alRot(false)}catch{}
 };
@@ -1474,7 +1474,19 @@ const alerts=(delay)=>{
 const mapGo=pos=>{if(!pos)return;if(nav.on){follow=false;$('center').hidden=false}
  try{if(omOn&&omap){omap.easeTo({center:[pos.lng,pos.lat],zoom:15,pitch:0,duration:900});return}}catch{}
  try{map.getViewModel().setLookAtData({position:pos,zoom:16,tilt:0},true)}catch{}};
-$('alerts').addEventListener('click',e=>{const c=e.target.closest('[data-goa],[data-goi]');if(!c||!rt)return;const p=c.dataset.goi!=null?rt.pts[Math.min(rt.pts.length-1,+c.dataset.goi)]:ptAt(Math.min(rt.dist,+c.dataset.goa));mapGo(p)});
+/* sem sítio exato (trânsito espalhado, aviso sem posição): mostra o resto da rota inteira */
+const mapRest=()=>{if(!rt)return;if(nav.on){follow=false;$('center').hidden=false}const P=rt.pts.slice(Math.max(0,idxAt(nav.along||0)));const b=P.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);
+ try{if(omOn&&omap){omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:80,left:380,bottom:140,right:60},pitch:0,bearing:0,duration:900});return}}catch{}
+ try{map.getViewModel().setLookAtData({bounds:new H.geo.Rect(b[3],b[0],b[1],b[2]),tilt:0},true)}catch{}};
+/* onde fica o trânsito: início da fila mais próxima; senão o troço mais lento à frente (velocidade com trânsito muito abaixo da normal) */
+const trafficAt=()=>{try{const z=jamZones(rt).find(z=>z.end>nav.along);if(z)return Math.max(z.along,nav.along)}catch{}
+ const A=nav.along||0;let best=null;for(const x of rt.spans||[]){if(!x.ts||!x.bs)continue;const al=rt.cum[Math.min(rt.cum.length-1,x.idx)];if(al<A)continue;const r=x.ts/x.bs;if(r<.75&&(!best||r<best.r))best={al,r};if(best&&al-A>60000)break}return best?.al??null};
+/* pointerdown e não click: os cartões são redesenhados de vez em quando e um toque a meio do redesenho perdia-se */
+$('alerts').addEventListener('pointerdown',e=>{const c=e.target.closest('[data-goa],[data-goi],[data-go]');if(!c||!rt)return;
+ if(c.dataset.goi!=null)return mapGo(rt.pts[Math.min(rt.pts.length-1,+c.dataset.goi)]);if(c.dataset.goa!=null)return mapGo(ptAt(Math.min(rt.dist,+c.dataset.goa)));
+ if(c.dataset.go==='tr'){const a=trafficAt();if(a!=null)return mapGo(ptAt(a))}
+ if(c.dataset.go==='nt'){const r=(rt.restr||[]).find(x=>x.b>=(nav.along||0));if(r)return mapGo(ptAt(r.a))}
+ mapRest();toast(c.dataset.go==='nt'?'A HERE não diz onde fica este aviso: mostro o resto da rota':'Mostro o resto da rota')});
 const spanAt=i=>{if(!rt)return null;let s=null;for(const x of rt.spans){if(x.idx>i)break;s=x}return s};
 /* caixas de cima arrumadas sem se taparem: placas → manobra → "logo a seguir" → avisos; desenho da saída à direita ou, se não couber ao lado, por baixo.
    Contas em pixels reais do ecrã e divididas pelo zoom da interface (--uiz), que também escala o "top" das caixas */
