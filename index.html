@@ -183,6 +183,8 @@ body.sideMin #tachoBox,body.sideMin #stops{display:none!important}
  body.sideMin .eta{border-bottom:0;padding:6px 14px 12px}body.sideMin .stat{padding:10px 14px 0}body.sideMin .eta .big{font-size:40px}body.sideMin .eta .sub{font-size:17px}
  body.sideMin .jv,body.sideMin .noOvt{right:266px}body.sideMin .jv{width:min(588px,calc(100% - 290px))}}
 @media(max-width:900px){body.sideMin .side{height:auto}}
+/* ecrã dividido em paisagem (largura estreita mas altura boa): os avisos (radares, trânsito) continuam visíveis, numa coluna estreita à esquerda */
+@media(max-width:900px) and (min-height:600px){#alerts{display:grid;width:min(330px,calc(100% - 32px))}}
 /* ecrã pequeno (ecrã dividido, telemóvel): tudo à volta do mapa encolhe sozinho */
 .man,.then,.alerts,.jv,.noOvt,.speed,#workBox,#zoomCtl,.toast,.listen,.stopAsk,.welc,.side{zoom:var(--uiz,1)}
 .dock,#locBtn,#repBtn{zoom:clamp(1.12,calc(var(--uiz,1)*1.5625),1.5625)}#zoomCtl{zoom:calc(var(--uiz,1)*1.25)!important}
@@ -2284,7 +2286,7 @@ const sideSet=(v,auto)=>{sideMin=v;if(!auto)store.set('sideMin',v);document.body
  requestAnimationFrame(()=>{try{map?.getViewPort().resize()}catch{}try{omap?.resize()}catch{}fitDock();try{roadFit()}catch{}})};
 $('sideTog').onclick=()=>sideSet(!sideMin);
 const uiFit=()=>{const w=innerWidth,h=innerHeight,k=Math.max(.62,Math.min(1,w/1100,h/740));document.documentElement.style.setProperty('--uiz',k.toFixed(3));
- const sm=w<700||h<560;document.body.classList.toggle('small',sm);
+ const sm=w<900||h<560; /* ecrã dividido (ex.: 60% EuroRoute + 40% CamSam) ou telemóvel: os detalhes recolhem sozinhos para o mapa ficar grande */document.body.classList.toggle('small',sm);
  if(sm!==uiFit.sm){const first=uiFit.sm===undefined;uiFit.sm=sm;if(sm){uiFit.prev=sideMin;sideSet(true,1)}else if(!first)sideSet(uiFit.prev??sideMin,1)}
  try{map?.getViewPort().resize()}catch{}try{omap?.resize()}catch{}
  /* ecrã mudou de tamanho: o que foi mudado de sítio volta para dentro do ecrã */
