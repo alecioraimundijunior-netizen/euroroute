@@ -391,6 +391,13 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p class="hint" id="aiMsg" style="margin:0 0 6px"></p>
  <div class="row" style="margin-bottom:6px"><button type="button" class="btn ghost sm" id="aiTest">Experimentar</button><button type="button" class="btn ghost sm" id="aiDel">Apagar chave</button></div>
  </div>
+ <div class="sbox"><h3 class="sh">Voz natural (Google HD)</h3>
+ <p class="hint" style="margin:0 0 8px">Com uma chave do Google Cloud (Text-to-Speech), os avisos e as respostas da IA são ditos por uma voz humana (Chirp 3 HD, sotaque do Brasil; grátis até 1 milhão de letras por mês). A voz segue a escolha feminina/masculina acima. A chave fica só neste tablet. Sem rede (túneis, fronteiras) volta à voz do tablet.</p>
+ <div class="inrow" style="margin-bottom:6px"><input id="elKeyIn" type="password" placeholder="Chave do Google Cloud (AIza…)" autocomplete="off"><button type="button" class="btn sm" id="elKeySave">Guardar</button></div>
+ <div class="inrow" style="margin-bottom:6px"><input id="elVoiceIn" type="text" placeholder="Nome da voz (opcional, ex.: pt-BR-Chirp3-HD-Aoede)" autocomplete="off"></div>
+ <p class="hint" id="elMsg" style="margin:0 0 6px"></p>
+ <div class="row" style="margin-bottom:6px"><button type="button" class="btn ghost sm" id="elTest">Ouvir</button><button type="button" class="btn ghost sm" id="elDel">Apagar chave</button></div>
+ </div>
  <div class="sbox"><h3 class="sh">Ecrã</h3>
  <p class="hint" style="margin:0 0 8px">Escolha o que aparece no mapa, mude o tamanho e arraste cada caixa para onde quiser.</p>
  <div class="row" style="margin-bottom:6px"><button class="btn sm" type="button" id="lyEdit">Personalizar ecrã</button><button class="btn ghost sm" type="button" id="lyReset">Repor ecrã original</button></div>
@@ -584,7 +591,15 @@ const pickVoice=()=>{const v=window.speechSynthesis?.getVoices?.()||[];ptVoices=
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch{}
 const vTone=()=>{const g=ptVoice?vg(ptVoice):'?';if(vGender==='f')return g==='m'?{p:1.35,r:.95}:{p:1.08,r:.93};return g==='f'||g==='?'&&ptVoices.length<2?{p:.72,r:.98}:{p:.95,r:1}};
 const sayNav=t=>{if(sndMode==='all')say(t)};
-const say=t=>{if(!voiceOn||sndMode==='mute')return;try{const u=new SpeechSynthesisUtterance(t);u.lang=ptVoice?.lang||'pt-PT';if(ptVoice)u.voice=ptVoice;const k=vTone();u.pitch=Math.max(.1,Math.min(2,k.p*vPit));u.rate=Math.max(.5,Math.min(1.6,k.r*vRat));speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}};
+/* voz natural: Google Cloud Text-to-Speech, vozes Chirp 3 HD pt-BR (chave só neste tablet); se falhar, demorar mais de 3 s ou não houver rede, usa a voz do tablet */
+let elKey=store.get('gKey',''),elVoice=store.get('gVoice',''),elAud=null,elAb=null;const elDef=()=>vGender==='m'?'pt-BR-Chirp3-HD-Charon':'pt-BR-Chirp3-HD-Aoede';
+const elStop=()=>{try{elAb?.abort()}catch{}try{elAud?.pause()}catch{}elAud=null;elAb=null};
+const elSay=async(t,key=elKey)=>{elStop();try{speechSynthesis.cancel()}catch{}const ab=new AbortController();elAb=ab;const tm=setTimeout(()=>ab.abort(),3000);
+ try{const vn=elVoice||elDef(),r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize',{method:'POST',signal:ab.signal,headers:{'x-goog-api-key':key,'content-type':'application/json'},body:JSON.stringify({input:{text:t},voice:{languageCode:vn.slice(0,5),name:vn},audioConfig:Object.assign({audioEncoding:'MP3'},vRat!=1?{speakingRate:Math.max(.75,Math.min(1.4,vRat))}:{})})});
+  clearTimeout(tm);const j=await r.json().catch(()=>({}));if(!r.ok||!j.audioContent)throw new Error(j.error?.message||('HTTP '+r.status));const bin=atob(j.audioContent),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);const u=URL.createObjectURL(new Blob([buf],{type:'audio/mpeg'}));if(elAb!==ab)return true;const a=new Audio(u);elAud=a;a.onended=()=>URL.revokeObjectURL(u);await a.play();return true}
+ catch(e){clearTimeout(tm);if(e.name==='AbortError'&&elAb!==ab)return true;elSay.err=e.message;return false}};
+const say=t=>{if(!voiceOn||sndMode==='mute')return;if(elKey&&navigator.onLine){elSay(t).then(ok=>{if(!ok)sysSay(t)});return}sysSay(t)};
+const sysSay=t=>{elStop();try{const u=new SpeechSynthesisUtterance(t);u.lang=ptVoice?.lang||'pt-PT';if(ptVoice)u.voice=ptVoice;const k=vTone();u.pitch=Math.max(.1,Math.min(2,k.p*vPit));u.rate=Math.max(.5,Math.min(1.6,k.r*vRat));speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}};
 const renderVoices=()=>{if(!$('vList'))return;[...$('vSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.g===vGender));
  $('vList').innerHTML=ptVoices.length?ptVoices.map((v,i)=>`<div class="mrow"><div><b>${esc(v.name.replace(/^(Google|Microsoft|Samsung)\s*/,''))}</b><br><span>${esc(v.lang)}${vg(v)==='f'?' · feminina':vg(v)==='m'?' · masculina':''}${v===ptVoice?' · em uso':''}</span></div><div class="row"><button class="btn ghost sm" type="button" data-vt="${i}">Ouvir</button><button class="btn sm" type="button" data-vu="${i}" ${v===ptVoice?'disabled':''}>Usar</button></div></div>`).join(''):'<div class="empty">O tablet não tem vozes portuguesas instaladas. Instale-as em Definições → Idioma → Conversão de texto em voz.</div>'};
 
@@ -1282,6 +1297,11 @@ $('aiKeySave').onclick=async()=>{const v=aiClean($('aiKeyIn').value);if(!v)retur
  try{await aiCheck(v);aiKey=v;store.set('aiKey',v);aiHist=[];aiShow();$('aiMsg').textContent='Chave válida e guardada neste tablet ✓'}catch(e){$('aiMsg').textContent=e.message+(navigator.onLine?'':' (sem rede)')}};
 $('aiDel').onclick=()=>{aiKey='';store.set('aiKey','');aiHist=[];aiShow();toast('Chave da IA apagada')};
 $('aiSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;aiModel=m;store.set('aiModel',m);aiHist=[];aiShow()};
+const elShow=()=>{$('elKeyIn').value='';$('elKeyIn').placeholder=elKey?'Chave guardada':'Chave do Google Cloud (AIza…)';$('elVoiceIn').value=elVoice};elShow();
+$('elKeySave').onclick=async()=>{const v=$('elKeyIn').value.trim()||elKey;elVoice=$('elVoiceIn').value.trim();store.set('gVoice',elVoice);if(!v){$('elMsg').textContent='Cole primeiro a chave.';return}
+ $('elMsg').textContent='A experimentar…';const ok=await elSay('Olá motorista, esta é a nova voz.',v);if(ok){elKey=v;store.set('gKey',v);elShow();$('elMsg').textContent='Voz natural ligada ✓'}else $('elMsg').textContent='Não deu: '+(elSay.err||'erro')+(navigator.onLine?'':' (sem rede)')};
+$('elDel').onclick=()=>{elKey='';store.set('gKey','');elShow();$('elMsg').textContent='';toast('Voz natural desligada')};
+$('elTest').onclick=()=>say('Daqui a quinhentos metros, saia à direita. Destino à vista, bom trabalho, motorista!');
 $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
 $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.set('lite',liteOn);toast('A aplicar…');setTimeout(()=>location.reload(),600)};
 $('vehCol').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;vehC=b.dataset.c;store.set('vehC',vehC);vehApply();toast('Cor do ícone: '+b.textContent)};
@@ -2644,7 +2664,7 @@ const listenOnce=(cont)=>{if(cont!==true)convT=Date.now();
  if(!SR)return answer('Este navegador não reconhece voz. Use o Chrome.');
  if(wakeOn){awaiting=true;showListen('A ouvir…','Diga o que precisa');$('voice').classList.add('on');return}
  if(listening){convT=0;rec?.stop();return}
- try{speechSynthesis.cancel()}catch{}
+ try{speechSynthesis.cancel();elStop()}catch{}
  rec=makeRec(false);listening=true;$('voice').classList.add('on');showListen(cont===true?'A ouvir… (conversa)':'A ouvir…',cont===true?'Pode continuar, ou diga “obrigado”':'Diga o que precisa');
  let final='';
  rec.onresult=e=>{let txt='';for(const r of e.results){txt+=r[0].transcript;if(r.isFinal)final=txt}$('listenT').textContent=txt};
