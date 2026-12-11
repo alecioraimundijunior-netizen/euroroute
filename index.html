@@ -1151,15 +1151,15 @@ const roadLbl=bl=>{const k=1.45,sc=v=>typeof v==='number'?+(v*k).toFixed(1):Arra
 const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':(typeof omFl==='string'?omFl:'light'));const base=new URL('vendor/',location.href).href;
  return{version:8,glyphs:base+'fonts/{fontstack}/{range}.pbf',sprite:base+'sprites/'+(night?'dark':'light'),
   sources:{protomaps:{type:'vector',tiles:['offline://{z}/{x}/{y}'],maxzoom:Math.max(14,...omArch.map(a=>a.h.maxZoom)),attribution:'© OpenStreetMap'},
-   route:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
+   erroute:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
    erveil:{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]]}}},
    erpois:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
    ...(key?{traffic:{type:'raster',tiles:[`https://traffic.maps.hereapi.com/v3/flow/mc/{z}/{x}/{y}/png?apiKey=${encodeURIComponent(key)}`],tileSize:256,minzoom:8,maxzoom:20,attribution:'Trânsito © HERE'}}:{})},
   layers:(()=>{const bl=roadLbl(basemaps.layers('protomaps',fl,{lang:'pt'})),i=bl.findIndex(l=>l.type==='symbol'),k=i<0?bl.length:i;return[...bl.slice(0,k),
    ...(key&&navigator.onLine?[{id:'traffic',type:'raster',source:'traffic',paint:{'raster-opacity':.85}}]:[]),
    {id:'er-veil',type:'fill',source:'erveil',paint:{'fill-color':fl==='dark'||night?'#0c1016':'#f6f8fb','fill-opacity':0}},
-   {id:'route-casing',type:'line',source:'route',paint:{'line-color':'#ffffff','line-width':13},layout:{'line-cap':'round','line-join':'round'}},
-   {id:'route',type:'line',source:'route',paint:{'line-color':'#2563ff','line-width':8},layout:{'line-cap':'round','line-join':'round'}},
+   {id:'er-route-casing',type:'line',source:'erroute',paint:{'line-color':'#ffffff','line-width':13},layout:{'line-cap':'round','line-join':'round'}},
+   {id:'er-route',type:'line',source:'erroute',paint:{'line-color':'#2563ff','line-width':8},layout:{'line-cap':'round','line-join':'round'}},
    /* nomes e números das estradas ficam por cima da rota e do trânsito */
    ...bl.slice(k),
    {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['*',17,['coalesce',['get','s'],1]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':3}},
@@ -1180,12 +1180,13 @@ const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const 
 const ttStyCache={};
 const omStyleTT=async()=>{const k=night?'dark':'light',u=`https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1&key=${encodeURIComponent(ttKey)}&map=basic_street-${k}-driving&trafficFlow=flow_relative-${k}`;
  const st=JSON.parse(JSON.stringify(ttStyCache[k]||(ttStyCache[k]=await fetch(u).then(r=>{if(!r.ok)throw new Error('TomTom '+r.status);return r.json()}))));
- const L=st.layers||[],i0=L.findIndex(l=>l.type==='symbol'),k0=i0<0?L.length:i0,font=(L.find(l=>l.type==='symbol'&&l.layout?.['text-font'])?.layout['text-font'])||['Noto-Bold'];
- Object.assign(st.sources,{route:{type:'geojson',data:{type:'FeatureCollection',features:[]}},erveil:{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]]}}},erpois:{type:'geojson',data:{type:'FeatureCollection',features:[]}}});
+ /* a rota entra por cima de todas as estradas e áreas do estilo (no estilo da TomTom há nomes logo no início, e as estradas desenhadas depois tapavam a linha azul); só os nomes ficam por cima */
+ const L=st.layers||[],kl=L.reduce((m,l,i)=>l.type!=='symbol'&&l.type!=='background'?i:m,-1),k0=kl+1,font=(L.find(l=>l.type==='symbol'&&l.layout?.['text-font'])?.layout['text-font'])||['Noto-Bold'];
+ Object.assign(st.sources,{erroute:{type:'geojson',data:{type:'FeatureCollection',features:[]}},erveil:{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]]}}},erpois:{type:'geojson',data:{type:'FeatureCollection',features:[]}}});
  st.layers=[...L.slice(0,k0),
   {id:'er-veil',type:'fill',source:'erveil',paint:{'fill-color':night?'#0c1016':'#f6f8fb','fill-opacity':0}},
-  {id:'route-casing',type:'line',source:'route',filter:['!',['has','c']],paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],8,6,16,15]},layout:{'line-cap':'round','line-join':'round'}},
-  {id:'route',type:'line',source:'route',paint:{'line-color':['coalesce',['get','c'],'rgba(21,80,255,.92)'],'line-width':['interpolate',['linear'],['zoom'],8,4,16,10]},layout:{'line-cap':'round','line-join':'round','line-sort-key':['coalesce',['get','o'],0]}},
+  {id:'er-route-casing',type:'line',source:'erroute',filter:['!',['has','c']],paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],8,6,16,15]},layout:{'line-cap':'round','line-join':'round'}},
+  {id:'er-route',type:'line',source:'erroute',paint:{'line-color':['coalesce',['get','c'],'rgba(21,80,255,.92)'],'line-width':['interpolate',['linear'],['zoom'],8,4,16,10]},layout:{'line-cap':'round','line-join':'round','line-sort-key':['coalesce',['get','o'],0]}},
   ...L.slice(k0),
   {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['*',17,['coalesce',['get','s'],1]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':3}},
   {id:'er-pois-t',type:'symbol',source:'erpois',layout:{'text-field':['get','i'],'text-font':font,'text-size':['*',16,['coalesce',['get','s'],1]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':['coalesce',['get','tc'],'#fff']}}];
@@ -1216,13 +1217,13 @@ const omInit=()=>omReady||(omReady=(async()=>{
  const el=document.createElement('div');el.id='omVeh';el.innerHTML=vehSvg();
  omTruck=new maplibregl.Marker({element:el,rotationAlignment:'map'});
  await new Promise(r=>omap.loaded()?r():omap.once('load',r));$('omap').classList.toggle('tt',omSrc==='tt');omRoute();omPois();return omap})());
-const omRoute=()=>{if(!omap||!omap.getSource('route'))return;if(!rt){omap.getSource('route').setData({type:'FeatureCollection',features:[]});return}
+const omRoute=()=>{if(!omap||!omap.getSource('erroute'))return;if(!rt){omap.getSource('erroute').setData({type:'FeatureCollection',features:[]});return}
  const P=rt.pts,f=[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:P.map(p=>[p.lng,p.lat])}}];
  /* trânsito na linha da rota: laranja lento, vermelho parado (igual ao mapa HERE) */
  try{const n=P.length,c=new Uint8Array(n),sp=rt.spans||[];sp.forEach((x,i)=>{if(x.ts==null||!(x.bs>8))return;const k=(x.ts<x.bs*.4||x.ts<4.2)?2:x.ts<x.bs*.7?1:0;if(!k)return;const e=Math.min(n-1,sp[i+1]?.idx??n-1);for(let j=Math.max(0,x.idx);j<e;j++)c[j]=k});
   for(let j=1;j<n;j++)if(c[j]===2&&c[j-1]!==2){const a=rt.cum[j];for(let q=j-1;q>=0&&a-rt.cum[q]<300;q--)if(!c[q])c[q]=1}
   for(let j=0;j<n-1;){const k=c[j];if(!k){j++;continue}let e=j;while(e<n-1&&c[e]===k)e++;f.push({type:'Feature',properties:{c:k===2?'#e11d2e':'#ff8a00',o:k},geometry:{type:'LineString',coordinates:P.slice(j,e+1).map(p=>[p.lng,p.lat])}});j=e}}catch{}
- omap.getSource('route').setData({type:'FeatureCollection',features:f});
+ omap.getSource('erroute').setData({type:'FeatureCollection',features:f});
  if(omOn&&!nav.on&&omRoute.fit!==rt){omRoute.fit=rt;omFit()}};
 const omFit=()=>{if(!omap||!rt)return;const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);try{omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:Math.min(440,innerWidth*.35),bottom:160,right:60},duration:0,bearing:0,pitch:0})}catch{}};
 /* há mapa guardado para este sítio? (retângulo de cada ficheiro) */
