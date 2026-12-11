@@ -614,7 +614,7 @@ const hav=(a,b)=>{const dl=(b.lat-a.lat)*rad,dn=(b.lng-a.lng)*rad,x=Math.sin(dl/
 const bearing=(a,b)=>{const y=Math.sin((b.lng-a.lng)*rad)*Math.cos(b.lat*rad),x=Math.cos(a.lat*rad)*Math.sin(b.lat*rad)-Math.sin(a.lat*rad)*Math.cos(b.lat*rad)*Math.cos((b.lng-a.lng)*rad);return(Math.atan2(y,x)/rad+360)%360};
 const proj=(p,a,b)=>{const k=Math.cos(p.lat*rad)*R*rad,ax=(a.lng-p.lng)*k,ay=(a.lat-p.lat)*R*rad,bx=(b.lng-p.lng)*k,by=(b.lat-p.lat)*R*rad,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;let t=L?-(ax*dx+ay*dy)/L:0;t=Math.max(0,Math.min(1,t));const x=ax+t*dx,y=ay+t*dy;return{t,d:Math.hypot(x,y)}};
 /* posição de um ponto ao longo da rota: {along, d} */
-const locate=p=>{let b={d:1e9,i:0,t:0};for(let i=0;i<rt.pts.length-1;i++){const r=proj(p,rt.pts[i],rt.pts[i+1]);if(r.d<b.d)b={d:r.d,i,t:r.t}}return{along:rt.cum[b.i]+b.t*(rt.cum[b.i+1]-rt.cum[b.i]),d:b.d}};
+const locate=p=>{let b={d:1e9,i:0,t:0};for(let i=0;i<rt.pts.length-1;i++){const r=proj(p,rt.pts[i],rt.pts[i+1]);if(r.d<b.d)b={d:r.d,i,t:r.t}}return{along:rt.cum[b.i]+b.t*(rt.cum[b.i+1]-rt.cum[b.i]),d:b.d,i:b.i}};
 /* codificador "flexible polyline" da HERE, para pesquisar ao longo da rota */
 const flex=pts=>{const T='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';const u=v=>{let s='';while(v>31){s+=T[(v&31)|32];v=Math.floor(v/32)}return s+T[v]};const sv=v=>u(v<0?-2*v-1:2*v);let o=u(1)+u(5),pl=0,pn=0;for(const p of pts){const a=Math.round(p.lat*1e5),b=Math.round(p.lng*1e5);o+=sv(a-pl)+sv(b-pn);pl=a;pn=b}return o};
 const chunks=(step,size)=>{const out=[];let cur=[rt.pts[0]],last=0,start=0;for(let i=1;i<rt.pts.length;i++){if(rt.cum[i]-last>=step||i===rt.pts.length-1){cur.push(rt.pts[i]);last=rt.cum[i];if(rt.cum[i]-start>=size){out.push(cur);cur=[rt.pts[i]];start=rt.cum[i]}}}if(cur.length>1)out.push(cur);return out};
@@ -829,19 +829,25 @@ const build=route=>{
 const INC={accident:['Acidente','d-jam','!'],disabledVehicle:['Veículo parado na berma','d-jam','!'],roadHazard:['Perigo na estrada','d-jam','!'],construction:['Obras','d-work','O'],laneRestriction:['Via condicionada','d-work','O'],roadClosure:['Estrada cortada','d-jam','X'],congestion:['Trânsito parado','d-jam','!'],weather:['Mau tempo','d-jam','!'],massTransit:['Aviso','d-work','!'],plannedEvent:['Evento','d-work','!'],other:['Aviso','d-work','!']};
 /* nomes de parques/postos que a HERE manda em inglês → português */
 const ptNm=t=>String(t||'').replace(/^lay[\s-]?by\b\s*/i,'Berma ').replace(/\btruck\s*stop\b/ig,'Paragem de camiões').replace(/\btruck\s*park(?:ing)?\b/ig,'Parque de camiões').replace(/\blorry\s*park\b/ig,'Parque de camiões').replace(/\brest\s*area\b/ig,'Área de repouso').replace(/\bservice\s*area\b/ig,'Área de serviço').replace(/\bpicnic\s*area\b/ig,'Área de piquenique').replace(/\bcar\s*park\b/ig,'Parque').replace(/\bparking\s*lot\b/ig,'Parque').replace(/\s{2,}/g,' ').trim();
+/* lado da estrada: à direita ou à esquerda de quem segue a rota (pela entrada do sítio, quando a HERE a dá).
+   Conduz-se pela direita (menos Reino Unido e Irlanda): do lado de lá numa autoestrada = área do outro sentido, sem acesso.
+   Longe da estrada (> 300 m) ou mesmo em cima da linha fica sem lado, para não errar */
+const roadSide=(p,acc)=>{try{const q=acc||p,L=locate(q);if(L.d>300||L.d<12)return null;const a=rt.pts[L.i],b=rt.pts[L.i+1],k=Math.cos(a.lat*Math.PI/180);
+ const cr=((b.lng-a.lng)*k)*(q.lat-a.lat)-(b.lat-a.lat)*((q.lng-a.lng)*k);const sp=spanAt(L.i),lht=/^(GB|GBR|UK|IE|IRL)$/i.test(sp?.cc||''),left=cr>0;
+ const mw=!!sp&&(rdCls(sp.road||'')==='a'||rdCls(sp.road||'')==='e'||(sp.lim||0)>=30);return{other:lht?!left:left,mw}}catch{return null}};
 const loadFuel=async r=>{
  try{const parts=await batch(rings(24000),c=>api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&in=circle:${c.lat},${c.lng};r=14000&categories=700-7600-0116,700-7900-0131,700-7900-0132,400-4300-0199&limit=100&lang=pt-PT`));
   if(r!==rt)return;const out=[];
   parts.flatMap(d=>d.items||[]).forEach(it=>{const L=locate(it.position);const ids=(it.categories||[]).map(c=>c.id);
    const park=ids.some(c=>c==='700-7900-0131'||c==='700-7900-0132'),fuel=ids.some(c=>c==='700-7600-0116'||c==='400-4300-0199');if(L.d>(park?2000:500))return;const svc=ids.includes('700-7900-0132'),sa=ids.includes('400-4300-0199'),ch=(it.chains||[]).map(c=>c.name).join(' '),h24=(it.openingHours||[]).some(o=>(o.text||[]).some(t=>/00:00\s*-\s*24:00/.test(t)));
    const o=out.find(o=>Math.abs(o.along-L.along)<1500&&Math.abs(o.away-L.d)<700);if(o){o.park=o.park||park;o.fuel=o.fuel||fuel;o.svc=o.svc||svc;o.sa=o.sa||sa;o.ch=o.ch||ch;o.h24=o.h24||h24;if(park&&!o.parkPos){o.parkPos=it.position;o.nm=ptNm(it.title);o.id=it.id}return}
-   out.push({along:L.along,away:L.d,nm:ptNm(it.title),id:it.id,city:it.address?.city||'',pos:it.position,parkPos:park?it.position:null,park,fuel,svc,sa,ch,h24})});
+   out.push({along:L.along,away:L.d,nm:ptNm(it.title),id:it.id,city:it.address?.city||'',pos:it.position,acc:it.access?.[0]?{lat:it.access[0].lat,lng:it.access[0].lng}:null,parkPos:park?it.position:null,park,fuel,svc,sa,ch,h24})});
   const bb=rt.pts.reduce((b,q)=>[Math.min(b[0],q.lat),Math.max(b[1],q.lat),Math.min(b[2],q.lng),Math.max(b[3],q.lng)],[90,-90,180,-180]);
   myPois.filter(m=>(m.cat==='park'||m.cat==='fuel')&&m.lat>bb[0]-.03&&m.lat<bb[1]+.03&&m.lng>bb[2]-.04&&m.lng<bb[3]+.04).forEach(m=>{const pos={lat:m.lat,lng:m.lng},L=locate(pos);if(L.d>2000)return;
    const o=out.find(o=>hav(o.parkPos||o.pos,pos)<300);if(o){o.mine=m.nm;if(m.cat==='park'){o.park=true;o.parkPos=o.parkPos||pos}return}
    out.push({along:L.along,away:L.d,nm:m.nm,id:'mine'+m.id,city:'',pos,parkPos:m.cat==='park'?pos:null,park:m.cat==='park',fuel:m.cat==='fuel',mine:m.nm})});
   favs.forEach(f=>{if(out.some(o=>o.id===f.id))return;const L=locate(f.pos);if(L.d<2000)out.push({along:L.along,away:L.d,nm:f.nm,id:f.id,city:f.city||'',pos:f.pos,parkPos:f.pos,park:true})});
-  out.forEach(o=>{o.c=o.park?'d-park':'d-fuel';o.i=o.park?'P':'G';o.sub=[o.mine&&o.mine!==o.nm&&'★ '+o.mine,o.mine===o.nm&&'★ Os meus pontos',o.park&&'Parque camiões',o.fuel&&'gasóleo',o.city].filter(Boolean).join(' · ')});
+  out.forEach(o=>{const sd=o.mine?null:roadSide(o.pos,o.acc);o.side=sd;o.noAcc=!!(sd&&sd.other&&sd.mw);o.c=o.park?'d-park':'d-fuel';o.i=o.park?'P':'G';o.sub=[o.mine&&o.mine!==o.nm&&'★ '+o.mine,o.mine===o.nm&&'★ Os meus pontos',o.park&&'Parque camiões',o.fuel&&'gasóleo',sd&&sd.other&&!sd.mw&&'↔ do outro lado da estrada',o.city].filter(Boolean).join(' · ')});
   out.sort((a,b)=>a.along-b.along);
   /* só os bons ou grandes: guardados, áreas de serviço, paragens de camiões com serviços, parques com gasóleo,
      marcas para pesados, ou postos de marca abertos 24 h; destes últimos, no máximo um a cada 20 km */
@@ -1331,7 +1337,7 @@ const panel=(along,force)=>{
  if(via&&rt.viaAlong>along){const tv=remTime(along)-remTime(rt.viaAlong)-2700;$('tachoP').textContent=tv<=tl?`Pausa planeada em ${via.nm}, daqui a ${km(rt.viaAlong-along)}. Chega lá com ${hm(tl-tv)} de condução de sobra.`:`Atenção: não chega a ${via.nm} dentro do tempo de condução.`}
  else if(rem>tl){pauseAt=along+left*(tl/rem);$('tachoP').textContent=`A viagem passa o limite: pausa de 45 min daqui a ${km(pauseAt-along)}. No menu, toque em P Parques para escolher o parque.`}
  else $('tachoP').textContent=`${hm(lim-tl)} de 4 h 30 conduzidas. Chega sem pausa obrigatória.`;
- const items=[...wps.filter(w=>w.along!=null).map((w,k)=>({along:w.along,nm:w.nm,sub:'Ponto de passagem',c:'d-wp',i:String(k+1),hl:1})),...rt.inc.map(x=>({...x})),...rt.fuel.filter(x=>x.good).map(x=>({...x})),...camItems()].filter(x=>x.along>along-50);
+ const items=[...wps.filter(w=>w.along!=null).map((w,k)=>({along:w.along,nm:w.nm,sub:'Ponto de passagem',c:'d-wp',i:String(k+1),hl:1})),...rt.inc.map(x=>({...x})),...rt.fuel.filter(x=>x.good&&!(x.noAcc&&!(via&&x.nm===via.nm))).map(x=>({...x})),...camItems()].filter(x=>x.along>along-50);
  const vp=via&&items.find(x=>x.park&&x.nm===via.nm);if(vp){vp.hl=1;vp.viaX=1;vp.c='d-via';vp.sub='Paragem escolhida · toque para desmarcar';pauseAt=null}
  /* a paragem escolhida fica sempre na lista (mesmo que o parque já não venha na lista de postos da rota nova) */
  else if(via&&rt.viaAlong!=null&&rt.viaAlong>along-50){items.push({along:rt.viaAlong,nm:via.nm,sub:'Paragem escolhida · toque para desmarcar',c:'d-via',i:'P',hl:1,viaX:1,pos:via.pos});pauseAt=null}
@@ -2055,7 +2061,7 @@ let via=null,favs=store.get('favParks',[]);
 const isFav=x=>favs.some(f=>f.id===x.id);
 const bestParks=()=>{
  if(!rt)return[];const tl=driveLeft(),now=remTime(nav.along);
- return rt.fuel.filter(x=>x.park&&x.along>nav.along+200).map(x=>({...x,drive:now-remTime(x.along)+(x.away||0)/14,dist:x.along-nav.along}))
+ return rt.fuel.filter(x=>x.park&&!x.noAcc&&x.along>nav.along+200).map(x=>({...x,drive:now-remTime(x.along)+(x.away||0)/14,dist:x.along-nav.along}))
   .map(x=>({...x,ok:x.drive<=tl,left:tl-x.drive,score:(isFav(x)||x.mine?100:0)+(x.svc?3:0)+(x.sa?2:0)+(x.fuel?1:0)+(x.away<300?3:0)+3*Math.min(1,x.drive/Math.max(1,tl))}))
   .filter(x=>x.ok).map(x=>({...x,score:x.score+(x.good?10:0)})).sort((a,b)=>b.score-a.score);
 };
@@ -2649,7 +2655,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},cam,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
+window.__er={get map(){return map},cam,roadSide,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
