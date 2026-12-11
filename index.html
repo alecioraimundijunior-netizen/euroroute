@@ -1281,8 +1281,12 @@ const omRoute=()=>{if(!omap||!omap.getSource('erroute'))return;if(!rt){omap.getS
  try{const n=P.length,c=new Uint8Array(n),sp=rt.spans||[];sp.forEach((x,i)=>{if(x.ts==null||!(x.bs>8))return;const k=(x.ts<x.bs*.4||x.ts<4.2)?2:x.ts<x.bs*.7?1:0;if(!k)return;const e=Math.min(n-1,sp[i+1]?.idx??n-1);for(let j=Math.max(0,x.idx);j<e;j++)c[j]=k});
   for(let j=1;j<n;j++)if(c[j]===2&&c[j-1]!==2){const a=rt.cum[j];for(let q=j-1;q>=0&&a-rt.cum[q]<300;q--)if(!c[q])c[q]=1}
   for(let j=0;j<n-1;){const k=c[j];if(!k){j++;continue}let e=j;while(e<n-1&&c[e]===k)e++;f.push({type:'Feature',properties:{c:k===2?'#e11d2e':'#ff8a00',o:k},geometry:{type:'LineString',coordinates:P.slice(j,e+1).map(p=>[p.lng,p.lat])}});j=e}}catch{}
- omap.getSource('erroute').setData({type:'FeatureCollection',features:f});
+ omRoute.f=f;omRoute.r=rt;omDone.k=null;omDone(true);
  if(omOn&&!nav.on&&omRoute.fit!==rt){omRoute.fit=rt;omFit()}};
+/* parte da rota já feita: azul claro por cima; o que falta fica no azul forte (com as cores do trânsito) */
+const omDone=force=>{if(!omap||!omRoute.f||omRoute.r!==rt||!rt)return;const A=nav.on?Math.max(0,nav.along||0):0,k=Math.round(A/25);if(!force&&k===omDone.k)return;if(!force&&Date.now()-(omDone.t||0)<1500)return;omDone.k=k;omDone.t=Date.now();
+ const f=[...omRoute.f];if(A>5){const i=Math.min(rt.pts.length-1,idxAt(A));const c=rt.pts.slice(0,i+1).map(p=>[p.lng,p.lat]);const e=ptAt(A);c.push([e.lng,e.lat]);if(c.length>1)f.push({type:'Feature',properties:{c:'#9cc2ff',o:9},geometry:{type:'LineString',coordinates:c}})}
+ try{omap.getSource('erroute').setData({type:'FeatureCollection',features:f})}catch{}};
 const omFit=()=>{if(!omap||!rt)return;const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);try{omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:Math.min(440,innerWidth*.35),bottom:160,right:60},duration:0,bearing:0,pitch:0})}catch{}};
 /* há mapa guardado para este sítio? (retângulo de cada ficheiro) */
 const omCovers=p=>!!p&&omArch.some(a=>p.lng>=a.h.minLon&&p.lng<=a.h.maxLon&&p.lat>=a.h.minLat&&p.lat<=a.h.maxLat);
@@ -1674,7 +1678,7 @@ const onPos=p=>{
  if(nav.sim){if(p.speed>1.5&&dt<10)driven+=dt*nav.mult}else logMotion(p.speed,now);
  if(!nav.sim&&best.d>60&&(p.speed||0)>1.5){nav.off++;if(nav.off>=3&&!nav.busy&&!navigator.onLine){nav.off=0;nav.needRe=1;if(!nav.warned.offline){nav.warned.offline=1;say('Sem rede. Volte à rota. Recalculo assim que houver rede.');toast('Sem rede: volte à rota. Recalculo quando a rede voltar.')}}
  if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');plan(p,'desvio')}}else nav.off=0;
- nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);if(p.est&&p.al!=null){nav.along=p.al;nav.i=Math.max(0,Math.min(rt.cum.length-2,idxAt(p.al)))}
+ nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);if(p.est&&p.al!=null){nav.along=p.al;nav.i=Math.max(0,Math.min(rt.cum.length-2,idxAt(p.al)))}try{omDone()}catch{}
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed,(()=>{const b=rt.acts[k-1];return b&&b.action!=='depart'?nav.along-b.off:1e9})());
  ovtShow();restrShow();repNear();try{tunTick()}catch{}roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}try{wxTickW(p)}catch{}
@@ -2237,7 +2241,7 @@ $('wxBtn').onclick=()=>{const L=wxLast;if(!L)return;const a=L.a,p=nav.pos||lastG
 $('wxExp').onclick=async()=>{if(!wx.length){toast('Ainda não há saídas erradas guardadas');return}const txt=JSON.stringify(wx,null,1),f=new File([txt],'saidas-erradas.json',{type:'application/json'});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Saídas erradas EuroRoute'});return}}catch(e){if(e&&e.name==='AbortError')return}
  const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download='saidas-erradas.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
-const stopNav=()=>{try{drawManArr(null,1e9)}catch{}try{$('wxBtn').hidden=true}catch{}try{setFocus(false)}catch{}try{$('sgBar').classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px')}catch{}$('roadNm')?.classList.remove('on');
+const stopNav=()=>{setTimeout(()=>{try{omDone(true)}catch{}},0);try{drawManArr(null,1e9)}catch{}try{$('wxBtn').hidden=true}catch{}try{setFocus(false)}catch{}try{$('sgBar').classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px')}catch{}$('roadNm')?.classList.remove('on');
  tripEnd();nav.on=false;cam.cur=cam.tgt=null;cam.z=17;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
  try{nav.lock?.release()}catch{}
  $('stop').hidden=$('center').hidden=true;$('start').hidden=$('sim').hidden=false;$('then').style.display='none';
