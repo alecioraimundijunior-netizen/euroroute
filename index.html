@@ -617,6 +617,8 @@ let profiles=store.get('profiles',[{name:'Meu camião 40 t',w:40,h:4,wi:2.55,l:1
 let cur=store.get('cur',0);if(!profiles[cur])cur=0;
 const P=()=>profiles[cur];
 const truckCap=()=>P().w>3.5?90:120;
+/* número no ícone do radar: o limite para o camião (o mais baixo entre o da estrada e o dos pesados) */
+const camLim=l=>l?Math.min(l,truckCap()):null;
 const showProf=()=>{const p=P();$('profBtn').innerHTML=`<span>${esc(p.w)} t</span><span>${esc(p.h)} m</span><span>${esc(p.l)} m</span>`;$('prof2').textContent=p.name;if($('sProf'))$('sProf').textContent=`${p.name}: ${p.w} t · ${p.h} m de altura · ${p.wi} m de largura · ${p.l} m de comprimento · ${p.a} eixos`;$('lim').textContent=truckCap()};
 const fillProf=i=>{const p=profiles[i]||{name:'',w:40,h:4,wi:2.55,l:16.5,a:5,t:1,drv:'0:00'};$('pName').value=p.name;$('pW').value=p.w;$('pH').value=p.h;$('pWi').value=p.wi;$('pL').value=p.l;$('pA').value=p.a;$('pT').value=p.t;$('pDrv').value=p.drv||'0:00'};
 const openProf=()=>{$('pSel').innerHTML=profiles.map((p,i)=>`<option value="${i}" ${i==cur?'selected':''}>${esc(p.name)}</option>`).join('');fillProf(cur);$('profDlg').showModal()};
@@ -1076,7 +1078,7 @@ const camItems=()=>{
   if(l==='off'||(l==='drive'&&nav.on))return;
   if(l==='zone'){const z=out.find(o=>o.zone&&c.along-o.end<4000);if(z){z.end=c.along+500;return}
    out.push({zone:1,along:Math.max(0,c.along-1500),end:c.along+500,nm:'Zona de perigo',sub:'Atenção à velocidade',c:'d-zone',i:'!',id:'z'+c.id,pos:c.pos});return}
-  out.push({along:c.along,nm:'Radar fixo',sub:c.lim?`Limite ${c.lim}`+(c.lim>truckCap()?` · pesados ${truckCap()}`:''):'Respeite o limite',c:'d-radar',i:c.lim||'R',lim:c.lim,id:c.id,pos:c.pos})});
+  out.push({along:c.along,nm:'Radar fixo',sub:c.lim?(c.lim>truckCap()?`Pesados ${truckCap()} · geral ${c.lim}`:`Limite ${c.lim}`):'Respeite o limite',c:'d-radar',i:camLim(c.lim)||'R',lim:c.lim,id:c.id,pos:c.pos})});
  return out;
 };
 /* sempre no mapa (com ou sem rota): só parques de camiões, áreas de serviço e postos de pesados (AS24, IDS, DKV…), em células de ~30 km, guardadas em memória 30 min */
@@ -1137,7 +1139,7 @@ const drawPois=()=>{
  if(poiGrp)map.removeObject(poiGrp);poiGrp=new H.map.Group();
  const mk=(pos,icon,d)=>{const m=new H.map.Marker(pos,{icon});m.setData(d);poiGrp.addObject(m)};
  dedupe(rt.fuel.filter(f=>f.good)).forEach(f=>mk(f.pos,isPaid(f)?paidDot(38):dot(f.i,isSnap(f)?'#0d9488':f.lay?'#7c3aed':f.park?'#ff6a1a':'#2f8f5b',f.lay?28:38),{t:'place',o:f}));
- camItems().forEach(f=>{if(!f.zone)mk(f.pos,dot(f.lim||'R','#11151c',30),{t:'cam',o:f})});
+ camItems().forEach(f=>{if(!f.zone)mk(f.pos,dot(camLim(f.lim)||'R','#11151c',30),{t:'cam',o:f})});
  rt.inc.forEach(f=>mk(f.pos,dot(f.i,f.c==='d-work'?'#d97706':'#e5322d',30),{t:'inc',o:f}));
  poiGrp.addEventListener('tap',e=>{const d=e.target.getData?.();if(d)openPoi(d)});
  map.addObject(poiGrp);saveTrip();omPois();drawClusters();
@@ -1205,10 +1207,10 @@ const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':(typeof omFl==='st
    {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,['*',3,['coalesce',['get','s'],1]],7,['*',6,['coalesce',['get','s'],1]],10,['*',11,['coalesce',['get','s'],1]],12.5,['*',17,['coalesce',['get','s'],1]]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':['interpolate',['linear'],['zoom'],5,1,9,2,12,3]}},
    {id:'er-pois-t',type:'symbol',source:'erpois',minzoom:7,layout:{'text-field':['get','i'],'text-font':['Noto Sans Medium'],'text-size':['interpolate',['linear'],['zoom'],7,['*',6,['coalesce',['get','s'],1]],10,['*',10,['coalesce',['get','s'],1]],12.5,['*',16,['coalesce',['get','s'],1]]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':'#fff'}}]})()}};
 /* os mesmos postos, parques, radares e avisos do mapa HERE, no mapa do tablet */
-let omPoiData=[];
+let omPoiData=[],omTouch=0;
 const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const f=[],add=(o,i,c,t)=>{if(!o.pos)return;omPoiData.push({t,o});f.push({type:'Feature',properties:{i:String(i).slice(0,3),c,k:omPoiData.length-1,s:o.lay?.75:1},geometry:{type:'Point',coordinates:[o.pos.lng,o.pos.lat]}})};
  amb.forEach(x=>add(x,x.park?'P':'⛽',isPaid(x)?PAID:x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));
- if(rt){dedupe(rt.fuel.filter(x=>x.good)).forEach(x=>add(x,x.i||(x.park?'P':'⛽'),isPaid(x)?PAID:isSnap(x)?'#0d9488':x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));camItems().forEach(x=>{if(!x.zone)add(x,x.lim||'R','#11151c','cam')});rt.inc.forEach(x=>add(x,x.i,x.c==='d-work'?'#d97706':'#e5322d','inc'))}
+ if(rt){dedupe(rt.fuel.filter(x=>x.good)).forEach(x=>add(x,x.i||(x.park?'P':'⛽'),isPaid(x)?PAID:isSnap(x)?'#0d9488':x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));camItems().forEach(x=>{if(!x.zone)add(x,camLim(x.lim)||'R','#11151c','cam')});rt.inc.forEach(x=>add(x,x.i,x.c==='d-work'?'#d97706':'#e5322d','inc'))}
  try{reps.forEach(x=>{omPoiData.push({t:'rep',o:x});f.push({type:'Feature',properties:{i:(REP[x.k]||REP.haz)[0],c:'#ff6a1a',k:omPoiData.length-1},geometry:{type:'Point',coordinates:[x.pos.lng,x.pos.lat]}})})}catch{}
  try{wps.forEach((w,k)=>{omPoiData.push({t:'wp',o:w});f.push({type:'Feature',properties:{i:String(k+1),c:'#d4a017',tc:'#2b1d00',k:omPoiData.length-1,s:1.1},geometry:{type:'Point',coordinates:[w.pos.lng,w.pos.lat]}})})}catch{}
  try{if(via){omPoiData.push({t:'via',o:via});f.push({type:'Feature',properties:{i:'P',c:'#d4a017',tc:'#2b1d00',k:omPoiData.length-1,s:1.2},geometry:{type:'Point',coordinates:[via.pos.lng,via.pos.lat]}})}}catch{}
@@ -1246,7 +1248,10 @@ const omInit=()=>omReady||(omReady=(async()=>{
  const c=map?map.getCenter():{lat:39.6,lng:-8.4};
  const st0=await omStyleNow();omap=new maplibregl.Map({container:'omap',style:st0,transformRequest:omTx,maxPitch:60,center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
  omap.on('click','er-pois',e=>{const k=e.features?.[0]?.properties?.k;const d=omPoiData[k];if(d)d.t==='wp'?wpTap(d.o):d.t==='via'?viaTap():d.t==='cluster'?openCluster(d.o):openPoi(d)});
- omap.on('dragstart',()=>{if(nav.on){follow=false;$('center').hidden=false}});
+ /* qualquer gesto do motorista (arrastar, beliscar para zoom, rodar, inclinar, roda do rato) solta o mapa do camião logo no início;
+    enquanto o dedo está no ecrã a câmara automática não mexe no mapa (antes lutava com o gesto e o mapa parecia travado) */
+ const omFree=e=>{if(e&&e.originalEvent&&nav.on&&follow){follow=false;$('center').hidden=false}};['dragstart','zoomstart','rotatestart','pitchstart','movestart'].forEach(ev=>omap.on(ev,omFree));
+ {const cv=omap.getCanvasContainer();cv.addEventListener('touchstart',e=>{omTouch=e.touches.length;if(e.touches.length>1)omFree({originalEvent:e})},{passive:true,capture:true});['touchend','touchcancel'].forEach(ev=>cv.addEventListener(ev,e=>{omTouch=e.touches.length},{passive:true,capture:true}));cv.addEventListener('wheel',e=>omFree({originalEvent:e}),{passive:true,capture:true})}
  /* carregar e segurar no mapa do tablet abre a mesma caixa (passar, ir, guardar) */
  try{const oc=omap.getCanvasContainer();oc.addEventListener('contextmenu',e=>e.preventDefault());oc.addEventListener('selectstart',e=>e.preventDefault())}catch{}
  omap.on('contextmenu',e=>{e.originalEvent?.preventDefault?.();openPin({lat:e.lngLat.lat,lng:e.lngLat.lng})});
@@ -1276,7 +1281,7 @@ const omUpdate=async()=>{const fs=await omFiles();if(fs.length&&!omArch.length&&
  if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();try{applyBase()}catch{}if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){toast('Mapa sem rede: '+e.message)}}
  else if(!want&&omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove();try{applyBase()}catch{}}};
 addEventListener('online',()=>setTimeout(omUpdate,500));addEventListener('offline',()=>setTimeout(omUpdate,500));
-const omFollow=(at,head,A,brg)=>{if(omForce&&omArch.length&&!!omOn!==omCovers(at)&&Date.now()-(omFollow.t||0)>20000){omFollow.t=Date.now();omUpdate()}if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(head||0).addTo(omap);if(follow)omap.jumpTo({center:[at.lng,at.lat],zoom:(cam.z||17)-1,bearing:brg??head,pitch:45})};
+const omFollow=(at,head,A,brg)=>{if(omForce&&omArch.length&&!!omOn!==omCovers(at)&&Date.now()-(omFollow.t||0)>20000){omFollow.t=Date.now();omUpdate()}if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(head||0).addTo(omap);if(follow&&!omTouch)omap.jumpTo({center:[at.lng,at.lat],zoom:(cam.z||17)-1,bearing:brg??head,pitch:45})};
 const omRender=async()=>{const fs=await omFiles();let est='';try{const e=await navigator.storage.estimate();est=` Espaço livre no tablet: ${(Math.max(0,e.quota-e.usage)/1e9).toFixed(1)} GB.`}catch{}
  $('omSum').textContent=(fs.length?`${fs.length} mapa${fs.length>1?'s':''} guardado${fs.length>1?'s':''}.`:'Ainda não há mapas sem rede.')+est;
  $('omList').innerHTML=fs.map((f,i)=>`<div class="mrow"><div><b>${esc(f.n.replace(/\.pmtiles$/,''))}</b><br><span>${(f.size/1e6).toFixed(0)} MB</span></div><button class="btn ghost sm" type="button" data-omdel="${esc(f.n)}">Apagar</button></div>`).join('');
@@ -1663,7 +1668,7 @@ const onPos=p=>{
   if(cb){nav.warned['b'+cb.id]=1;const v=(nav.pos?.speed||0)*3.6,lim=cb.lim?Math.min(cb.lim,truckCap()):null;beep(lim&&v>lim+2?6:3,lim&&v>lim+2)}}
  const ci=camItems().find(x=>x.along>nav.along&&x.along-nav.along<(x.zone?1500:1000)&&!nav.warned[x.id]);
  if(ci){nav.warned[ci.id]=1;const dm=Math.round((ci.along-nav.along)/100)*100;say(ci.zone?'Zona de perigo. Atenção à velocidade.':`Radar a ${dm} metros.`+(ci.lim?` Limite ${Math.min(ci.lim,truckCap())}.`:''));
-  $('alerts').insertAdjacentHTML('afterbegin',`<div class="card alert no rad big"><span class="ic">${esc(ci.zone?'!':ci.lim||'R')}</span><div><strong>${ci.zone?'Zona de perigo':'Radar fixo a '+esc(km(ci.along-nav.along))}</strong><em>${esc(ci.sub)}</em></div></div>`);setTimeout(()=>alerts(alerts.delay||0),30000)}
+  $('alerts').insertAdjacentHTML('afterbegin',`<div class="card alert no rad big"><span class="ic">${esc(ci.zone?'!':camLim(ci.lim)||'R')}</span><div><strong>${ci.zone?'Zona de perigo':'Radar fixo a '+esc(km(ci.along-nav.along))}</strong><em>${esc(ci.sub)}</em></div></div>`);setTimeout(()=>alerts(alerts.delay||0),30000)}
  /* a rota da HERE já foge das estradas mesmo cortadas: se ainda passa por um "corte", é só uma faixa, saída ou outro sentido, por isso não se fala dele */
  const hz=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<2000&&!x.closed&&(x.crit==='critical'||x.crit==='major')&&!nav.warned[x.id]&&!incSaid.has(x.id));if(hz)incSaid.add(hz.id);
  if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');if(nav.sim)driven=0;via=null}
@@ -2258,17 +2263,18 @@ const roadShow=(a,p)=>{let t=a?.road||'';const el=$('roadNm');if(!el)return;
   t=roadShow.g||''}
  if(el.textContent!==t)el.textContent=t;el.classList.toggle('on',!!t&&nav.on);roadFit()};
 /* nome da rua sempre centrado no espaço livre entre o limite de velocidade e o primeiro botão visível à direita (Recentrar ou, sem ele, o microfone) */
-const roadFit=()=>{const el=$('roadNm'),d=document.querySelector('.dock'),sp=document.querySelector('.speed');if(!el||!d||!sp)return;const P=el.parentElement.getBoundingClientRect(),z=+getComputedStyle(document.documentElement).getPropertyValue('--uiz')||1;
- const sr=[sp,...sp.querySelectorAll('*')].map(x=>x.getBoundingClientRect()).filter(r=>r.width).reduce((a,r)=>Math.max(a,r.right),0);
- const rs=[...d.children].filter(c=>c.offsetParent).map(c=>c.getBoundingClientRect()).filter(r=>r.width);const R=(rs.length?Math.min(...rs.map(r=>r.left)):P.right)-P.left-12,L=sr-P.left+12,gap=R-L;
- el.style.maxWidth=Math.max(0,gap)/z+'px';el.style.visibility=gap<80?'hidden':'';const w=el.getBoundingClientRect().width||0;el.style.left=(L+Math.max(0,(gap-w)/2))/z+'px'};
+const roadFit=()=>{const el=$('roadNm'),d=document.querySelector('.dock'),sp=document.querySelector('.speed');if(!el||!d||!sp)return;const P=el.parentElement.getBoundingClientRect();
+ /* a etiqueta não leva o zoom da interface (só o limite e os botões levam), por isso as contas são em pixels reais do ecrã, sem dividir por --uiz */
+ const vis=x=>x&&x.offsetParent&&x.getBoundingClientRect().width>0;const sr=Math.max(...[$('spdC'),$('lim'),$('profBtn')].filter(vis).map(x=>x.getBoundingClientRect().right),P.left);
+ const rs=[...d.children].filter(vis).map(c=>c.getBoundingClientRect());const R=(rs.length?Math.min(...rs.map(r=>r.left)):P.right)-P.left-12,L=sr-P.left+12,gap=R-L;
+ el.style.maxWidth=Math.max(0,gap)+'px';el.style.visibility=gap<80?'hidden':'';const w=el.getBoundingClientRect().width||0;el.style.left=(L+Math.max(0,(gap-w)/2))+'px'};
 addEventListener('resize',roadFit);try{new MutationObserver(()=>{if($('roadNm').classList.contains('on'))roadFit()}).observe(document.querySelector('.dock'),{subtree:true,attributes:true,attributeFilter:['hidden','style','class']})}catch{}
 const fitDock=()=>{const w=document.querySelector('.mapw');if(!w)return;const d=document.querySelector('.dock'),need=()=>{const k=[...d.children].filter(c=>c.offsetParent);return k.reduce((a,c)=>a+c.offsetWidth,0)+10*Math.max(0,k.length-1)};w.classList.remove('narrow','tight');if(need()>d.clientWidth)w.classList.add('narrow');if(need()>d.clientWidth)w.classList.add('tight')};
 addEventListener('resize',fitDock);
 /* painel da direita: só a chegada fica fixa; o resto recolhe e abre com um toque */
 let sideMin=store.get('sideMin',false);
 const sideSet=(v,auto)=>{sideMin=v;if(!auto)store.set('sideMin',v);document.body.classList.toggle('sideMin',v);$('sideTog').innerHTML=v?'Mostrar detalhes ▾':'Esconder detalhes ▴';
- requestAnimationFrame(()=>{try{map?.getViewPort().resize()}catch{}try{omap?.resize()}catch{}fitDock()})};
+ requestAnimationFrame(()=>{try{map?.getViewPort().resize()}catch{}try{omap?.resize()}catch{}fitDock();try{roadFit()}catch{}})};
 $('sideTog').onclick=()=>sideSet(!sideMin);
 const uiFit=()=>{const w=innerWidth,h=innerHeight,k=Math.max(.62,Math.min(1,w/1100,h/740));document.documentElement.style.setProperty('--uiz',k.toFixed(3));
  const sm=w<700||h<560;document.body.classList.toggle('small',sm);
@@ -2801,7 +2807,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-11f',VER='v5.0';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-11g',VER='v5.1';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
