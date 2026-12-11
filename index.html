@@ -2425,7 +2425,7 @@ const pickS=async i=>{const x=sItems[i];if(!x)return;$('sDlg').close();
  goPlace(pos,nm)};
 /* apagar rota */
 /* chegada: termina a navegação, apaga a rota e pergunta se quer ir para o parque mais próximo */
-const arrived=()=>{const at=nav.pos;wps=[];say('Chegou ao seu destino.');tripEnd();nav.trip=null;delRoute(true);$('toast').style.display='none';
+const arrived=()=>{const at=nav.pos;wps=[];say('Destino à vista. Bom trabalho, motorista!');tripEnd();nav.trip=null;delRoute(true);$('toast').style.display='none';
  const d=$('arrAsk');d.dataset.lat=at?.lat||'';d.dataset.lng=at?.lng||'';d.classList.add('on');clearTimeout(arrived.t);arrived.t=setTimeout(()=>d.classList.remove('on'),120000)};
 const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.dataset.lat?{lat:+d.dataset.lat,lng:+d.dataset.lng}:await here().catch(()=>null);if(!p){toast('Sem GPS');return}
  try{const r=await api(`https://browse.search.hereapi.com/v1/browse?at=${p.lat},${p.lng}&categories=700-7900-0131,700-7900-0132&limit=10&lang=pt-PT`);
