@@ -1619,7 +1619,7 @@ const alRot=step=>{const al=$('alerts');if(!al)return;const cs=[...al.children];
    Com o painel escondido, no telemóvel ou em ecrã dividido (painel por baixo do mapa) fica no mapa como antes */
 const jvSideOn=()=>{try{const sd=document.querySelector('.side'),W=$('map').parentElement;if(!sd||document.body.classList.contains('sideOff')||document.body.classList.contains('sideMin'))return false;const r=sd.getBoundingClientRect(),w=W.getBoundingClientRect();return r.width>=200&&r.height>=200&&r.left>=w.right-2}catch{return false}};
 const jvPlace=()=>{const jv=$('jv');if(!jv)return false;const on=jvSideOn(),app=document.querySelector('.app');
- if(on){if(jv.parentElement!==app)app.appendChild(jv);jv.classList.add('jvS');const sd=document.querySelector('.side').getBoundingClientRect(),z=uiZ();jv.style.width=Math.round(sd.width-8)/z+'px';jv.style.top=6/z+'px'}
+ if(on){if(jv.parentElement!==app)app.appendChild(jv);jv.classList.add('jvS');const sd=document.querySelector('.side').getBoundingClientRect(),z=uiZ();jv.style.width=Math.round(Math.min(2*(sd.width-8),app.getBoundingClientRect().width*.48))/z+'px';jv.style.top=6/z+'px'}
  else if(jv.classList.contains('jvS')){jv.classList.remove('jvS');jv.style.width='';$('map').parentElement.insertBefore(jv,$('alerts'))}
  return on};
 const layout=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),z=uiZ(),sgE=$('sgBar'),sg=sgE.classList.contains('on')?sgE.getBoundingClientRect().bottom-wr.top+8:0;
@@ -3082,7 +3082,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12a2',VER='v7.2';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12a3',VER='v7.2';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
