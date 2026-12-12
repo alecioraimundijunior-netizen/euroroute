@@ -1026,16 +1026,21 @@ const ohNow=c=>{const m=String(c||'').match(/no\s*@\s*\(?([^)]*)\)?/i);if(!m)ret
   if(!hm.length&&!dm&&!off)return;any=true;const inT=!hm.length||hm.some(h=>{const s=+h[1]*60+ +h[2],e=+h[3]*60+ +h[4];return s<=e?mins>=s&&mins<e:mins>=s||mins<e});
   if(dayOk&&inT)res=!off});
  return any?res:true};
-const loadOvt=async(r,ask)=>{try{const iv=[];
- /* proibições com horário (muito comum na Holanda e Alemanha): "no @ (Mo-Fr 06:00-19:00)". Conta se a hora de agora estiver dentro; se não se perceber o horário, conta */
- const nowIn=c=>ohNow(c);
- for(const c of chunks(600,100000)){if(r!==rt)return;const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
-  const d=await ask(`[out:json][timeout:25];(way(around:40,${pts})[~"^overtaking(:hgv)?(:forward|:backward)?(:conditional)?$"~"^no"];way(around:40,${pts})[traffic_sign~"FR:B3a|DE:277|ES:R-306|BE:C35|IT:Fig\\.II\\.51"];);out geom;`);if(d.fail)r.ovtFail=1;
-  (d.elements||[]).forEach(w=>{const g=(w.geometry||[]).map(x=>locate({lat:x.lat,lng:x.lon}));const near=g.filter(L=>L.d<25);if(near.length<2)return;
-   const fwd=near[near.length-1].along>near[0].along,t=w.tags||{};if(!fwd&&(t.oneway==='yes'||/motorway/.test(t.highway||'')))return;/* faixa do outro sentido */
-   const no=k=>/^no/.test(t[k]||'')&&!/@/.test(t[k]||'')||nowIn(t[k+':conditional'])===true;
-   const sg=/FR:B3a|DE:277|ES:R-306|BE:C35|IT:Fig\.II\.51/.test(t.traffic_sign||''),all=sg||no('overtaking:hgv')||no('overtaking'),dir=fwd?(no('overtaking:hgv:forward')||no('overtaking:forward')):(no('overtaking:hgv:backward')||no('overtaking:backward'));
+const OVT_SG=/(?:^|[;:,\s])(?:DE:277(?:\.1)?|FR:B3a|ES:R-306|PT:C14b|BE:C35|LU:C,?13ab?|NL:F0?3|PL:B-26|CZ:B21b|SK:B23|AT:52\.4b|CH:2\.45|IT:Fig\.II\.51)\b/,OVT_END=/(?:^|[;:,\s])(?:DE:28[012](?:\.1)?|FR:B3[14]a?|ES:R-50[02]|PT:C20c|BE:C36|NL:F0?4|PL:B-28|CH:2\.46|AT:52\.4c)\b/;
+const loadOvt=async(r,ask)=>{try{const iv=[],nowIn=c=>ohNow(c),sgs=[],ends=[];
+ /* proibições com horário (muito comum na Holanda e Alemanha): "no @ (Mo-Fr 06:00-19:00)". Conta se a hora de agora estiver dentro; se não se perceber o horário, conta.
+    O "around" do Overpass com vários pontos é uma linha reta entre eles: com pontos a cada 600 m perdiam-se as curvas (onde mais há proibição). Agora a cada 120 m */
+ for(const c of chunks(120,40000)){if(r!==rt)return;const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
+  const d=await ask(`[out:json][timeout:30];(way(around:35,${pts})[~"^overtaking(:hgv)?(:forward|:backward)?(:conditional)?$"~"^no"];way(around:35,${pts})[traffic_sign];node(around:30,${pts})[traffic_sign];);out geom;`);if(d.fail)r.ovtFail=1;
+  (d.elements||[]).forEach(w=>{const t=w.tags||{};
+   if(w.type==='node'){const ts=String(t.traffic_sign||'');if(!OVT_SG.test(ts)&&!OVT_END.test(ts))return;const L=locate({lat:w.lat,lng:w.lon});if(L.d>30)return;(OVT_SG.test(ts)?sgs:ends).push(L.along);return}
+   const g=(w.geometry||[]).map(x=>locate({lat:x.lat,lng:x.lon}));const near=g.filter(L=>L.d<25);if(near.length<2)return;
+   const fwd=near[near.length-1].along>near[0].along;if(!fwd&&(t.oneway==='yes'||/motorway/.test(t.highway||'')))return;/* faixa do outro sentido */
+   const no=k=>/^no/.test(t[k]||'')&&!/@/.test(t[k]||'')||nowIn(t[k+':conditional'])===true,hgvYes=t['overtaking:hgv']==='yes';
+   const sg=OVT_SG.test(String(t.traffic_sign||'')),all=sg||no('overtaking:hgv')||(!hgvYes&&no('overtaking')),dir=fwd?(no('overtaking:hgv:forward')||(!hgvYes&&no('overtaking:forward'))):(no('overtaking:hgv:backward')||(!hgvYes&&no('overtaking:backward')));
    if(!all&&!dir)return;const a=Math.min(...near.map(L=>L.along)),b=Math.max(...near.map(L=>L.along));if(b-a>30)iv.push([a,b])})}
+ /* placa solta (só o poste no mapa): conta desde a placa até à placa de fim, ou 2 km se não houver */
+ ends.sort((x,y)=>x-y);sgs.forEach(a=>{const e=ends.find(x=>x>a+50&&x<a+8000);iv.push([a,e??a+2000])});
  iv.sort((x,y)=>x[0]-y[0]);const m=[];iv.forEach(x=>{const l=m[m.length-1];if(l&&x[0]<=l[1]+150)l[1]=Math.max(l[1],x[1]);else m.push([...x])});r.ovt=m;ovtShow();
 }catch{}};
 /* reportar avisos: ficam guardados neste aparelho, no mapa, e a app avisa ao aproximar-se */
@@ -2907,7 +2912,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12c',VER='v6.0';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12d',VER='v6.1';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
