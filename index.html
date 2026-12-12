@@ -148,7 +148,7 @@ body.sideOff .side{display:none!important}body.sideOff .sgBar{right:12px}body.si
 .fzT{font:900 30px/1.1 Figtree,sans-serif;color:#d71920;letter-spacing:.01em}.fzW{font:800 19px Figtree,sans-serif;background:#fee2e2;color:#7f1d1d;border-radius:12px;padding:6px 12px}
 .fzBox p{margin:6px 0 4px;font:700 18px/1.35 Figtree,sans-serif;color:#222}.fzH{font:600 14px Figtree,sans-serif;color:#666}.alert.tollC .ic{background:#ffd60a;color:#111;font-weight:900}.alert.fzC{background:#d71920;color:#fff;border-color:#d71920}.alert.fzC .ic{background:#ffd60a;color:#111}.alert.fzC em{color:#ffe4e4}
 .arrQ{width:min(460px,92vw);text-align:center}.arrQi{font-size:54px;line-height:1}.arrQ h2{margin:8px 0 6px;font-size:28px}.arrQb{justify-content:center;gap:12px;margin-top:14px}.arrQb .btn{font-size:20px;padding:16px 22px;min-width:160px}
-.lhide{visibility:hidden!important}.side.lhide{display:none!important}.side .lhide{display:none!important}.mapw.lyEdit #man.lyDemo,.mapw.lyEdit #jv.lyDemo{display:block!important}
+.lhide{visibility:hidden!important}.side.lhide{display:none!important}.side .lhide{display:none!important}.mapw.lyEdit #man.lyDemo,.mapw.lyEdit #jv.lyDemo{display:block!important}.app:has(.mapw.lyEdit) #jv.jvS.lyDemo{display:block!important}.app:has(.mapw.lyEdit) #jv.jvS{z-index:7}
 .noOvt{position:absolute;right:16px;top:16px;width:84px;height:84px;z-index:5;display:none;filter:drop-shadow(0 6px 12px #0006)}.noOvt.on,.mapw.lyEdit .noOvt{display:block}
 .workBox{position:absolute;left:12px;bottom:118px;z-index:5;background:var(--route);color:#fff;border-radius:12px;padding:6px 9px;display:none;flex-direction:column;align-items:center;min-width:70px;box-shadow:0 8px 20px -10px #000a;line-height:1.15}.workBox.on,.mapw.lyEdit .workBox{display:flex}.workBox b{font-size:20px;font-weight:800}.workBox small{font-size:12px;font-weight:700;opacity:.9}
 #sim{display:none!important}
@@ -1606,7 +1606,7 @@ const spanAt=i=>{if(!rt)return null;let s=null;for(const x of rt.spans){if(x.idx
    Contas em pixels reais do ecrã e divididas pelo zoom da interface (--uiz), que também escala o "top" das caixas */
 const uiZ=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uiz'))||1;
 const boxB=(e,wr)=>{if(!e||getComputedStyle(e).display==='none'||!e.offsetWidth)return null;const r=e.getBoundingClientRect();return{t:r.top-wr.top,b:r.bottom-wr.top,l:r.left-wr.left,r:r.right-wr.left}};
-const jvBot=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),j=$('jv').classList.contains('jvS')?null:boxB($('jv'),wr);return j?j.b+12:(parseFloat(W.style.getPropertyValue('--sgH'))||0)+16};
+const jvBot=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),j=boxB($('jv'),wr);return j?j.b+12:(parseFloat(W.style.getPropertyValue('--sgH'))||0)+16};
 /* avisos da esquerda: no máximo 5 (ou os que couberem acima da velocidade). Se houver mais, rodam como uma roleta:
    a cada 4 s o de cima sai e entra um novo por baixo, a subir */
 const alRot=step=>{const al=$('alerts');if(!al)return;const cs=[...al.children];cs.forEach(c=>{c.style.display='';c.style.order='';c.classList.remove('rin')});if(!cs.length)return;
@@ -2055,6 +2055,7 @@ const lySave=()=>{store.set('layout',lay);lyApply()};
 const lyOpen=()=>{$('setDlg').open&&$('setDlg').close();$('menuDlg').open&&$('menuDlg').close();const w=document.querySelector('.mapw');
  if(!$('man').textContent.trim()&&getComputedStyle($('man')).display==='none'){$('manA').innerHTML='<path d="M32 56V20M18 32l14-14 14 14" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';$('manD').textContent='12 km';$('manT').textContent='Exemplo: siga pela A1';$('man').dataset.demo=1}
  if(getComputedStyle($('man')).display==='none')$('man').classList.add('lyDemo');if(getComputedStyle($('jv')).display==='none'){$('jv').classList.add('lyDemo');if(!$('jv').innerHTML)$('jv').innerHTML='<div style="height:150px;display:grid;place-items:center;color:#fff;font-weight:700">Imagem das saídas</div>',$('jv').dataset.demo=1}
+ try{layout()}catch{}
  if(!document.querySelector('.lyBox'))LY.forEach(g=>{if(g.fixed)return;const b=document.createElement('div');b.className='lyBox';b.id='ly_'+g.k;b.innerHTML=`<div class="lyT"><span>${esc(g.nm)}</span><button type="button" data-z="-1" aria-label="Mais pequeno">−</button><button type="button" data-z="1" aria-label="Maior">+</button></div>`;w.appendChild(b);
   b.querySelectorAll('[data-z]').forEach(z=>z.onpointerdown=e=>e.stopPropagation());b.querySelectorAll('[data-z]').forEach(z=>z.onclick=e=>{e.stopPropagation();const c=lay[g.k]=lay[g.k]||{},prev={dx:c.dx||0,dy:c.dy||0,s:c.s||1};c.s=Math.round(Math.min(1.6,Math.max(.5,(c.s||1)+(+z.dataset.z)*.1))*10)/10;lyApply();lyClamp(g,prev);lySave()});
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);const c=lay[g.k]=lay[g.k]||{},sx=e.clientX,sy=e.clientY,dx=c.dx||0,dy=c.dy||0,prev={dx,dy,s:c.s};
@@ -3082,7 +3083,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12a4',VER='v7.2';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12a5',VER='v7.2';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
