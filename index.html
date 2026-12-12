@@ -140,7 +140,7 @@ body.sideOff .side{display:none!important}body.sideOff .sgBar{right:12px}body.si
 .setD .chk input{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:15px;background:#c3cad5;position:relative;cursor:pointer;transition:background .2s;margin:0}
 .setD .chk input::before{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 5px #0004;transition:transform .2s}
 .setD .chk input:checked{background:var(--route)}.setD .chk input:checked::before{transform:translateX(20px)}
-.setD .hint{font-size:13px}.setD .seg button{font-family:Figtree,sans-serif}.setH .xa{position:absolute;right:16px;top:16px;margin:0;float:none}.setD .chips{flex-wrap:wrap}.setF{position:sticky;bottom:0;background:var(--panel);padding:10px 16px;border-top:1px solid var(--line);margin:0}
+.setD .hint{font-size:13px}.gpsSteps{margin:4px 0;padding-left:20px;font-size:13.5px;line-height:1.45;color:var(--ink)}.gpsSteps li{margin:5px 0}.setD .seg button{font-family:Figtree,sans-serif}.setH .xa{position:absolute;right:16px;top:16px;margin:0;float:none}.setD .chips{flex-wrap:wrap}.setF{position:sticky;bottom:0;background:var(--panel);padding:10px 16px;border-top:1px solid var(--line);margin:0}
 .fzDlg{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:radial-gradient(circle,#d7192033,#7f1d1d99);animation:fzP 1.2s ease-in-out infinite alternate}.fzDlg.on{display:flex}
 @keyframes fzP{from{background-color:#0000}to{background-color:#d7192040}}
 .fzBox{zoom:var(--uiz,1);width:min(520px,88%);background:#fff;color:#111;border-radius:26px;border:6px solid #d71920;padding:24px 26px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;box-shadow:0 30px 70px -20px #000c}
@@ -449,6 +449,15 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p class="hint" style="margin:0 0 8px">Escolha o que aparece no mapa, mude o tamanho e arraste cada caixa para onde quiser.</p>
  <div class="row" style="margin-bottom:6px"><button class="btn sm" type="button" id="lyEdit">Personalizar ecrã</button><button class="btn ghost sm" type="button" id="lyReset">Repor ecrã original</button></div>
  <label class="chk"><input type="checkbox" id="sKbApp"><span><b>Teclado pequeno da app</b><br>Ao escrever (rotas, locais, pesquisa) aparece um teclado pequeno em baixo que não tapa os resultados. Desligado, volta o teclado do tablet.</span></label>
+ </div>
+ <div class="sbox" id="sg-gps"><h3 class="sh"><i class="sic">🛰️</i>GPS com o tablet na bateria</h3>
+ <p class="hint" style="margin:0 0 6px">Se o GPS falha só quando o tablet não está a carregar, é o Android a poupar bateria. Mude isto uma vez no tablet (nomes de um tablet Samsung):</p>
+ <ol class="gpsSteps"><li><b>Poupança de energia desligada:</b> Definições → Bateria → <i>Poupança de energia</i>: desligar.</li>
+ <li><b>Chrome sem restrições:</b> Definições → Aplicações → Chrome → Bateria → <i>Sem restrições</i>.</li>
+ <li><b>Chrome nunca a dormir:</b> Definições → Bateria → Limites de utilização em segundo plano → tirar o Chrome de "Aplicações em suspensão" e desligar <i>Colocar aplicações não usadas em suspensão</i>.</li>
+ <li><b>Localização precisa:</b> Definições → Localização → ligada, e em Serviços de localização ligar <i>Precisão da localização do Google</i>.</li>
+ <li><b>Permissão do Chrome:</b> Definições → Aplicações → Chrome → Permissões → Localização → <i>Permitir sempre</i> (ou "durante a utilização") e <i>Usar localização exata</i> ligado.</li></ol>
+ <p class="hint" style="margin:6px 0 0">A app já pede o GPS de alta precisão, mantém o ecrã ligado e reinicia o GPS sozinha quando para de receber posições.</p>
  </div>
  <div class="sbox" id="sg-out"><h3 class="sh"><i class="sic">⚙️</i>Outros</h3>
  <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button><button class="btn ghost" type="button" id="wxExp">Enviar saídas erradas (0)</button></div>
@@ -1849,8 +1858,14 @@ const gpsStart=()=>{if(!navigator.geolocation)return;try{if(nav.watch!=null)navi
 /* parado ou devagar, o tablet pode não mandar posições novas (o GPS só avisa quando muda): antes de dizer "sem sinal" pergunta a posição diretamente */
 const gpsFix=g=>{try{forbZone({lat:g.coords.latitude,lng:g.coords.longitude,speed:g.coords.speed})}catch{}nav.fixT=Date.now();gpsChk.fail=0;if(nav.gpsLost){nav.gpsLost=0;toast('Sinal GPS de volta')}onPos({lat:g.coords.latitude,lng:g.coords.longitude,speed:g.coords.speed,head:g.coords.heading})};
 const gpsChk=()=>{if(gpsChk.busy)return;gpsChk.busy=1;navigator.geolocation.getCurrentPosition(g=>{gpsChk.busy=0;if(nav.on)gpsFix(g)},e=>{gpsChk.busy=0;if(!nav.on)return;gpsChk.fail=(gpsChk.fail||0)+1;gpsStart();
- if(gpsChk.fail>=2&&!nav.gpsLost&&!tunNow()){nav.gpsLost=1;toast('A procurar sinal GPS…');say('Sem sinal de GPS. A tentar de novo.')}},{enableHighAccuracy:true,maximumAge:5000,timeout:15000})};
-setInterval(()=>{if(!nav.on||nav.sim||!navigator.geolocation)return;if(Date.now()-(nav.fixT||Date.now())>20000)gpsChk()},5000);
+ if(gpsChk.fail>=2&&!nav.gpsLost&&!tunNow()){nav.gpsLost=1;toast('A procurar sinal GPS…');say('Sem sinal de GPS. A tentar de novo.');setTimeout(gpsBattTip,5500)}},{enableHighAccuracy:true,maximumAge:5000,timeout:15000})};
+/* a andar, sem posição há 8 s: reinicia o GPS logo (antes esperava 20 s). Parado, continua a esperar 20 s */
+setInterval(()=>{if(!nav.on||nav.sim||!navigator.geolocation)return;const age=Date.now()-(nav.fixT||Date.now()),mv=(nav.lastSpd||0)>2;if(age>(mv?8000:20000))gpsChk();
+ try{if(!document.hidden&&(!nav.lock||nav.lock.released))navigator.wakeLock?.request('screen').then(l=>nav.lock=l).catch(()=>{})}catch{}},4000);
+/* GPS perdido com o tablet só na bateria: explica uma vez por dia o que mudar no tablet (o Android corta a potência do GPS para poupar bateria) */
+let batt=null;try{navigator.getBattery?.().then(b=>batt=b).catch(()=>{})}catch{}
+const gpsBattTip=()=>{try{if(!batt||batt.charging)return;const d=new Date().toDateString();if(store.get('gpsTipD','')===d)return;store.set('gpsTipD',d);
+ const t=$('toast');toast('GPS parou com o tablet na bateria. Toque aqui para ver como resolver.');clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',15000);t.onclick=()=>{t.style.display='none';openSet();setTimeout(()=>$('sg-gps')?.scrollIntoView({block:'start'}),300)}}catch{}};
 document.addEventListener('visibilitychange',async()=>{if(document.hidden||!nav.on||nav.sim)return;gpsStart();try{if(!nav.lock||nav.lock.released)nav.lock=await navigator.wakeLock?.request('screen')}catch{}});
 const lerpH=(a,b,k)=>{const d=((b-a+540)%360)-180;return(a+d*k+360)%360};
 const camTo=(at,h)=>{const now=performance.now();const c=cam.cur;
@@ -2991,7 +3006,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12h',VER='v6.5';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12i',VER='v6.6';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
