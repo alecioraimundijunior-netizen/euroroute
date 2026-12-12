@@ -2030,7 +2030,7 @@ const tachoMini=()=>{const tl=driveLeft();$('left').textContent=hm(tl);$('barI')
 const openDrv=(start)=>{const tl=driveLeft(),T=tacho();$('drvT').textContent=start?'Antes de arrancar':'Ajustar condução';
  $('drvH').textContent=start?'A app não sabe o que conduziu desde a última viagem. Quanto tempo de condução lhe resta até à pausa? (veja no tacógrafo do camião)':'Acerte com o que o tacógrafo do camião mostra.';
  $('drvRh').value=Math.floor(tl/3600);$('drvRm').value=Math.floor(tl%3600/60);
- $('drvOk').textContent=start?'Está certo':'Guardar';if(!$('drvDlg').open)$('drvDlg').showModal();setTimeout(()=>{const h=$('drvRh');h.focus();h.select()},60)};
+ $('drvOk').textContent=start?'Está certo':'Guardar';if(!$('drvDlg').open)$('drvDlg').showModal();setTimeout(()=>{const a=document.activeElement;if(a&&(a.id==='drvRh'||a.id==='drvRm'))a.blur();try{$('drvOk').focus({preventScroll:true})}catch{}},30)};
 const setDriven=(sec,day)=>{drvSet={at:Date.now(),since:Math.max(0,Math.round(sec)),...(day!=null?{day:Math.max(0,Math.round(day))}:{})};store.set('drvSet',drvSet);driven=drvSet.since;if(rt)panel(nav.along,true);else tachoMini()};
 const tacho=()=>{
  const now=Date.now(),all=segs();
@@ -2917,7 +2917,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,forbZone,fzCells,get jvOff(){return jvOff}};
+window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,forbZone,fzCells,openDrv,get jvOff(){return jvOff}};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
