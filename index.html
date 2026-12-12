@@ -916,9 +916,26 @@ const warn5k=()=>{if(!rt||!nav.on)return;const A=nav.along,key=(t,al,st)=>{const
  if(inc){const d=inc.along-A,st=wStage(d);incSaid.add(inc.id);jamSaid.add(key('i',inc.along,st));say(`Atenção: ${(inc.nm||'aviso').toLowerCase()} ${wDist(d)}.`);return}
  const jz=jamZones(rt).find(z=>{const d=z.along-A,st=d<=150?'0':wStage(d);return z.end>A&&st&&!jamSaid.has(key('j',z.along,st))});
  if(jz){const d=jz.along-A,st=d<=150?'0':wStage(d);if(st==='0'){['15','5','2','05','0'].forEach(x=>jamSaid.add(key('j',jz.along,x)));return}jamSaid.add(key('j',jz.along,st));const ln=jz.end-Math.max(jz.along,A);say(`Atenção: trânsito parado ${wDist(d)}, durante ${ln>=1000?(ln/1000).toFixed(ln<10000?1:0).replace(/\.0$/,'').replace('.',',')+' quilómetros':Math.round(ln/100)*100+' metros'}.`)}};
+/* placas: a HERE é a fonte principal; onde falta número de saída, direção ou estrada, a TomTom preenche (um pedido por rota, só com chave TomTom) */
+const ttSignFill=async r=>{if(!r||r.tt||r.ttSg||!ttKey||!navigator.onLine||!dest)return;r.ttSg=1;
+ try{const f6=v=>(+v).toFixed(6),locs=[r.pts[0],...(r.stops||stopList()).map(x=>x.pos),dest.position].map(q=>f6(q.lat)+','+f6(q.lng)).join(':'),p=P();
+  const q=new URLSearchParams({travelMode:'truck',vehicleCommercial:'true',vehicleWeight:String(Math.round(p.w*1000)),vehicleHeight:String(p.h),vehicleWidth:String(p.wi||2.55),vehicleLength:String(p.l),instructionsType:'text',language:'pt-PT',traffic:'false',routeRepresentation:'polyline'});
+  const d=await ttApi(`https://api.tomtom.com/routing/1/calculateRoute/${locs}/json?`+q);if(r!==rt)return;
+  const R=d.routes?.[0];if(!R)return;const tp=[];(R.legs||[]).forEach(l=>(l.points||[]).forEach(x=>tp.push({lat:x.latitude,lng:x.longitude})));
+  const ex=/^(TAKE_EXIT|MOTORWAY_EXIT_LEFT|MOTORWAY_EXIT_RIGHT|KEEP_LEFT|KEEP_RIGHT|BEAR_LEFT|BEAR_RIGHT|ENTER_MOTORWAY|ENTER_FREEWAY|ENTER_HIGHWAY|ENTRANCE_RAMP|SWITCH_MAIN_ROAD|SWITCH_PARALLEL_ROAD|TURN_LEFT|TURN_RIGHT)$/;let n=0;
+  (R.guidance?.instructions||[]).forEach(x=>{if(!ex.test(x.maneuver||''))return;const sp=String(x.signpostText||'').split(/\s*[\/,;]\s*/).filter(Boolean),rn=x.roadNumbers||[];if(!x.exitNumber&&!sp.length&&!rn.length)return;
+   const pt=x.point?{lat:x.point.latitude,lng:x.point.longitude}:tp[x.pointIndex];if(!pt)return;
+   let best=null,bd=180;(r.acts||[]).forEach(a=>{if(!/^(exit|keep|ramp|turn|continue)$/.test(a.action||''))return;const ap=r.pts[Math.min(r.pts.length-1,a.idx)];if(!ap)return;const dd=hav(ap,pt);if(dd<bd){bd=dd;best=a}});
+   if(!best)return;let ch=0;
+   if(!best.exitNo&&x.exitNumber&&/^(exit|keep|ramp)$/.test(best.action)){best.exitNo=String(x.exitNumber).split(/[;,]/)[0].trim();ch=1}
+   if(!best.sign?.length&&(sp.length||rn.length)){best.sign=[...rn.map(v=>({routeNumber:{value:v}})),...sp.map(v=>({name:{value:v}}))];ch=1}
+   if(!best.next&&rn[0]){best.next=rn[0];ch=1}
+   if(ch){best.tts=1;n++}});
+  if(n){showJV.k=null;showSG.k=null;if(nav.on&&r===rt)try{panel(nav.along,true)}catch{}}
+ }catch{}};
 const incSaid=new Set();let incMute=store.get('incMute',{});
 const loadInc=async r=>{
- if(r.tt){r.inc=(r.ttInc||[]).filter(x=>!(incMute[x.id]&&Date.now()-incMute[x.id]<864e5));drawPois();panel(nav.along,true);r.refT=0;refineTT(r);return}
+ ttSignFill(r);if(r.tt){r.inc=(r.ttInc||[]).filter(x=>!(incMute[x.id]&&Date.now()-incMute[x.id]<864e5));drawPois();panel(nav.along,true);r.refT=0;refineTT(r);return}
  try{const parts=await batch(rings(30000),c=>api(`https://data.traffic.hereapi.com/v7/incidents?in=circle:${c.lat},${c.lng};r=17000&locationReferencing=shape&lang=pt-PT`));
   if(r!==rt)return;const out=[],seen=new Set();
   parts.flatMap(d=>d.results||[]).forEach(x=>{if(seen.has(x.incidentDetails?.id))return;seen.add(x.incidentDetails?.id);const det=x.incidentDetails||{},now=Date.now(),st=Date.parse(det.startTime||'')||0,en=Date.parse(det.endTime||'')||0;
@@ -2797,7 +2814,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois};
+window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
@@ -2866,7 +2883,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12a',VER='v5.8';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12b',VER='v5.9';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
