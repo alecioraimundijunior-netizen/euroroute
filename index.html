@@ -452,6 +452,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  </div>
  <div class="sbox" id="sg-out"><h3 class="sh"><i class="sic">⚙️</i>Outros</h3>
  <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button><button class="btn ghost" type="button" id="wxExp">Enviar saídas erradas (0)</button></div>
+ <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Últimos erros da app</summary><pre id="errList" style="white-space:pre-wrap;font-size:12px;max-height:220px;overflow:auto;background:var(--soft);padding:8px;border-radius:10px"></pre><button class="btn ghost sm" type="button" id="errClr">Limpar</button></details>
  </div>
  </div>
  <div class="row setF"><button class="btn" value="">Fechar</button></div>
@@ -663,6 +664,9 @@ const renderVoices=()=>{if(!$('vList'))return;[...$('vSeg').children].forEach(b=
 let profiles=store.get('profiles',[{name:'Meu camião 40 t',w:40,h:4,wi:2.55,l:16.5,a:5,t:1,drv:'0:00'}]);
 let cur=store.get('cur',0);if(!profiles[cur])cur=0;
 const P=()=>profiles[cur];
+/* registo dos últimos erros (fica só no tablet; aparece em Configurações → Outros) para se perceber o que falhou na estrada */
+const erLog=e=>{try{const L=JSON.parse(localStorage.getItem('er.errs')||'[]');L.push({t:new Date().toISOString(),v:typeof VER!=='undefined'?VER:'',m:String(e?.message||e).slice(0,200),s:String(e?.stack||'').split('\n').slice(0,3).join(' | ').slice(0,300)});localStorage.setItem('er.errs',JSON.stringify(L.slice(-8)))}catch{}};
+addEventListener('error',e=>erLog(e.error||e.message));addEventListener('unhandledrejection',e=>erLog(e.reason));
 const truckCap=()=>P().w>3.5?90:120;
 /* número no ícone do radar: o limite para o camião (o mais baixo entre o da estrada e o dos pesados) */
 const camLim=l=>l?Math.min(l,truckCap()):null;
@@ -963,7 +967,7 @@ const ttSignFill=async r=>{if(!r||r.tt||r.ttSg||!ttKey||!navigator.onLine||!dest
    const pt=x.point?{lat:x.point.latitude,lng:x.point.longitude}:tp[x.pointIndex];if(!pt)return;
    let best=null,bd=180;(r.acts||[]).forEach(a=>{if(!/^(exit|keep|ramp|turn|continue)$/.test(a.action||''))return;const ap=r.pts[Math.min(r.pts.length-1,a.idx)];if(!ap)return;const dd=hav(ap,pt);if(dd<bd){bd=dd;best=a}});
    if(!best)return;let ch=0;
-   if(!best.exitNo&&x.exitNumber&&/^(exit|keep|ramp)$/.test(best.action)){best.exitNo=String(x.exitNumber).split(/[;,]/)[0].trim();ch=1}
+   if(!best.exitNo&&x.exitNumber&&/^(exit|ramp)$/.test(best.action)){best.exitNo=String(x.exitNumber).split(/[;,]/)[0].trim();ch=1}
    if(!best.sign?.length&&(sp.length||rn.length)){best.sign=[...rn.map(v=>({routeNumber:{value:v}})),...sp.map(v=>({name:{value:v}}))];ch=1}
    if(!best.next&&rn[0]){best.next=rn[0];ch=1}
    if(ch){best.tts=1;n++}});
@@ -1757,8 +1761,8 @@ const onPos=p=>{
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);if(p.est&&p.al!=null){nav.along=p.al;nav.i=Math.max(0,Math.min(rt.cum.length-2,idxAt(p.al)))}try{omDone()}catch{}
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed,(()=>{const b=rt.acts[k-1];return b&&b.action!=='depart'?nav.along-b.off:1e9})());
- ovtShow();restrShow();repNear();try{tunTick()}catch{}roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}try{wxTickW(p)}catch{}
- if(a){const dist=a.off-nav.along;showMan(a,dist);try{drawManArr(a,dist)}catch{}showJV(a,dist);showSG(a,dist,k>0?rt.acts[k-1].road:'');try{focusTick(p,k)}catch{}try{wxTick()}catch{}
+ try{ovtShow()}catch(e){erLog(e)}try{restrShow()}catch(e){erLog(e)}try{repNear()}catch(e){erLog(e)}try{tunTick()}catch{}roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}try{wxTickW(p)}catch{}
+ if(a){const dist=a.off-nav.along;showMan(a,dist);try{drawManArr(a,dist)}catch{}try{showJV(a,dist)}catch(e){erLog(e)}try{showSG(a,dist,k>0?rt.acts[k-1].road:'')}catch(e){erLog(e)}try{focusTick(p,k)}catch{}try{wxTick()}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
   /* caixa laranja só a 1 km da manobra atual, quando a seguinte vem logo depois */
    if(nx&&gap<1500&&dist<=1000){$('then').style.display='block';$('then').classList.toggle('soon',!!close);$('then').innerHTML=`<div class="tL1"><span>${close?'Logo a seguir':'Depois'}</span> <b>${esc(km(gap))}</b></div><div class="tL2"><svg class="tAr" viewBox="0 0 64 64">${arrow(nx)}</svg><i>${esc(thenTxt(nx))}</i></div>`}else $('then').style.display='none';
@@ -2898,6 +2902,7 @@ $('menuBtn').onclick=()=>{$('mStop').hidden=$('stop').hidden;$('menuDlg').showMo
 $('mPark').onclick=()=>{$('menuDlg').close();$('parkBtn').click()};$('mStop').onclick=()=>{$('menuDlg').close();$('stop').click()};
 const openSet=()=>{pickVoice();renderVoices();$('s3d').checked=b3d;$('sAz').checked=azOn;omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
 $('setBtn').onclick=openSet;
+{const sh=()=>{const L=JSON.parse(localStorage.getItem('er.errs')||'[]');$('errList').textContent=L.length?L.slice().reverse().map(x=>`${x.t.slice(5,16).replace('T',' ')} ${x.v} · ${x.m}\n${x.s}`).join('\n\n'):'Sem erros.'};$('setDlg').addEventListener('toggle',sh);$('errList').closest('details').addEventListener('toggle',sh);$('errClr').onclick=()=>{localStorage.removeItem('er.errs');sh()}}
 $('fzDlg').addEventListener('pointerup',()=>fzSmall());$('alerts').addEventListener('click',e=>{if(e.target.closest('[data-fz]'))fzBig()});
 /* atalhos no topo das Configurações: um toque salta para a secção */
 {const nv=$('setNav');document.querySelectorAll('#setDlg .sbox').forEach(bx=>{const h=bx.querySelector('.sh');if(!h)return;const b=document.createElement('button');b.type='button';const ic=h.querySelector('.sic')?.textContent||'';b.textContent=ic+'  '+h.textContent.slice(ic.length).replace(/\s*\(.*\)$/,'');b.onclick=()=>bx.scrollIntoView({behavior:'smooth',block:'start'});nv.appendChild(b)});setTimeout(()=>{const x=document.querySelector('#setDlg .xa');if(x)document.querySelector('#setDlg .setH').appendChild(x)},0)}
@@ -2986,7 +2991,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12g',VER='v6.4';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12h',VER='v6.5';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
