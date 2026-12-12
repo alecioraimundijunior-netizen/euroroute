@@ -462,7 +462,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p class="hint" style="margin:6px 0 0">A app já pede o GPS de alta precisão, mantém o ecrã ligado e reinicia o GPS sozinha quando para de receber posições.</p>
  </div>
  <div class="sbox" id="sg-out"><h3 class="sh"><i class="sic">⚙️</i>Outros</h3>
- <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button><button class="btn ghost" type="button" id="wxExp">Enviar saídas erradas (0)</button></div>
+ <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" data-v="ttkey">Mudar chave TomTom</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button><button class="btn ghost" type="button" id="wxExp">Enviar saídas erradas (0)</button></div>
  <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Últimos erros da app</summary><pre id="errList" style="white-space:pre-wrap;font-size:12px;max-height:220px;overflow:auto;background:var(--soft);padding:8px;border-radius:10px"></pre><button class="btn ghost sm" type="button" id="errClr">Limpar</button></details>
  </div>
  </div>
@@ -717,8 +717,10 @@ $('profForm').addEventListener('submit',e=>{
 showProf();
 
 /* chave */
-let key=store.get('key','');
-const askKey=()=>new Promise(res=>{$('keyIn').value='';$('keyDlg').showModal();$('keyForm').onsubmit=()=>{key=$('keyIn').value.trim();store.set('key',key);res()}});
+/* chaves: no iPad/telemóvel ao colar vêm às vezes espaços, quebras de linha, aspas ou caracteres invisíveis — tira tudo isso */
+const keyClean=v=>String(v||'').replace(/[\s\u200B-\u200D\u2060\uFEFF"'“”‘’`<>]/g,'');
+let key=keyClean(store.get('key',''));
+const askKey=()=>new Promise(res=>{$('keyIn').value='';$('keyDlg').showModal();$('keyForm').onsubmit=()=>{key=keyClean($('keyIn').value);store.set('key',key);res()}});
 
 /* geometria */
 const R=6371000,rad=Math.PI/180;
@@ -803,7 +805,7 @@ if(!store.get('mapSty2',0)){store.set('mapSty','logistics');store.set('mapSty2',
 let mapSty=store.get('mapSty','logistics'),omFl=store.get('omFl','light');const rCache={};
 const hereR=(res,sty)=>rCache[res+sty]||(rCache[res+sty]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:2,max:20,tileSize:256,getURL:(x,y,z)=>`https://maps.hereapi.com/v3/${res}/mc/${z}/${x}/${y}/png?style=${sty}&size=256&lang=pt&apiKey=${encodeURIComponent(key)}`})));
 /* mapa da TomTom (só o desenho do mapa; rotas, trânsito e avisos continuam da HERE). A chave da TomTom é escrita no tablet e fica só nele (er.ttKey) */
-let ttKey=store.get('ttKey','');
+let ttKey=keyClean(store.get('ttKey',''));
 /* o Alecio prefere o desenho do mapa da TomTom (dia e noite): passa a ser o mapa por defeito quando há chave da TomTom; rotas de camião continuam como escolhido */
 if(ttKey){mapSty='tomtom';store.set('mapSty','tomtom')}else if(mapSty!=='vector'&&mapSty!=='tomtom')mapSty='vector'
 const ttR=(st,ly='basic')=>rCache['tt'+ly+st]||(rCache['tt'+ly+st]=new H.map.layer.TileLayer(new H.map.provider.ImageTileProvider({min:0,max:22,tileSize:512,getURL:(x,y,z)=>`https://api.tomtom.com/map/1/tile/${ly}/${st}/${z}/${x}/${y}.png?key=${encodeURIComponent(ttKey)}&tileSize=512&language=pt-PT`})));
@@ -829,7 +831,7 @@ const applyBase=()=>{if(!map)return;const tl=layers.vector.normal.traffic,tr=lay
   map.setBaseLayer(ttR(night?'night':'main'));try{map.addLayer(ttT())}catch{}rl();try{map.addLayer(ttR(night?'night':'main','labels'))}catch{}return}
  const sty=(mapSty==='vector'||mapSty==='tomtom'?'logistics':mapSty)+(night?'.night':'.day');under(hereR('background',sty));try{map.addLayer(tr)}catch{}rl();try{map.addLayer(hereR('label',sty))}catch{}};
 const styMark=()=>{[...$('mapSty').children].forEach(b=>b.classList.toggle('on',b.dataset.s===mapSty));[...$('omSty').children].forEach(b=>b.classList.toggle('on',b.dataset.f===omFl))};styMark();
-$('mapSty').onclick=e=>{const v=e.target.dataset.s;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}mapSty=v;store.set('mapSty',v);styMark();applyBase();toast('Estilo do mapa: '+e.target.textContent)};
+$('mapSty').onclick=e=>{const v=e.target.dataset.s;if(!v)return;if(v==='tomtom'&&!ttKey){const k=keyClean(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.'));if(!k)return;ttKey=k;store.set('ttKey',k)}mapSty=v;store.set('mapSty',v);styMark();applyBase();toast('Estilo do mapa: '+e.target.textContent)};
 $('omSty').onclick=e=>{const v=e.target.dataset.f;if(!v)return;omFl=v;store.set('omFl',v);styMark();if(omap)omRestyle();toast('Mapa do tablet: '+e.target.textContent)};
 const setNight=()=>{try{setFocus(false)}catch{}night=!night;document.body.classList.toggle('night',night);vehApply();$('night').textContent=night?'Dia':'Noite';$('mNight').textContent=night?'Modo dia':'Modo noite';applyBase();if(omap)omRestyle()};
 $('night').onclick=setNight;
@@ -847,7 +849,7 @@ setInterval(autoNight,60000);setTimeout(autoNight,3000);
 
 /* HERE */
 const api=async url=>{let r;try{r=await fetch(url+'&apiKey='+encodeURIComponent(key))}catch{throw new Error('Sem ligação à internet. Tente quando houver rede.')}const d=await r.json().catch(()=>({}));
- if(r.status===401||r.status===403)throw new Error('A chave HERE foi recusada. Mude-a no menu.');
+ if(r.status===429)throw new Error('A HERE recusou: limite de pedidos da chave esgotado. Tente mais tarde.');if(r.status===401||r.status===403){const why=String(d.error_description||d.title||'');if(/limit|quota|plan|exceed/i.test(why))throw new Error('A HERE recusou: limite da chave esgotado ('+why.slice(0,80)+').');throw new Error('A chave HERE foi recusada. Mude-a em Configurações → Outros → Mudar chave HERE.')}
  if(!r.ok)throw new Error(d.title||'Erro da HERE');return d};
 const geocode=async q=>{if(useTT())return geocodeTT(q);const d=await api(`https://geocode.search.hereapi.com/v1/geocode?q=${encodeURIComponent(q)}&lang=pt-PT&limit=1`);if(!d.items?.length)throw new Error('Não encontrei: '+q);return d.items[0]};
 const here=()=>new Promise((res,rej)=>{
@@ -879,7 +881,7 @@ const fetchRoute=async(from,head,alts)=>{
 let prov=store.get('prov','here');
 const useTT=()=>prov==='tomtom'&&!!ttKey;
 const ttApi=async url=>{let r;try{r=await fetch(url+(url.includes('?')?'&':'?')+'key='+encodeURIComponent(ttKey))}catch{throw new Error('Sem ligação à internet. Tente quando houver rede.')}
- const d=await r.json().catch(()=>({}));if(r.status===401||r.status===403)throw new Error('A chave da TomTom foi recusada. Veja em Configurações.');
+ const d=await r.json().catch(()=>({}));if(r.status===401||r.status===403||r.status===429){const why=String(d.detailedError?.message||d.error?.description||d.errorText||r.headers.get('x-error-detail')||'');if(r.status===429||/over|limit|quota|rate/i.test(why))throw new Error('A TomTom recusou: limite diário da chave esgotado. Tente amanhã ou use outra chave.');if(/inactive|disabled|domain|referr?er|origin|not allowed/i.test(why))throw new Error('A chave da TomTom não autoriza este site/serviço ('+why.slice(0,80)+'). Veja as definições da chave em developer.tomtom.com.');throw new Error('A chave da TomTom foi recusada. Mude-a em Configurações → Outros → Mudar chave TomTom.')}
  if(!r.ok)throw new Error(d.detailedError?.message||d.error?.description||d.errorText||'Erro da TomTom');return d};
 const TTM={DEPART:['depart'],ARRIVE:['arrive'],ARRIVE_LEFT:['arrive','left'],ARRIVE_RIGHT:['arrive','right'],STRAIGHT:['continue'],FOLLOW:['continue'],TAKE_FERRY:['continue'],
  WAYPOINT_LEFT:['continue','left'],WAYPOINT_RIGHT:['continue','right'],WAYPOINT_REACHED:['continue'],KEEP_RIGHT:['keep','right'],KEEP_LEFT:['keep','left'],SWITCH_PARALLEL_ROAD:['keep'],SWITCH_MAIN_ROAD:['keep'],
@@ -1446,7 +1448,7 @@ $('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('s
 $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.set('lite',liteOn);toast('A aplicar…');setTimeout(()=>location.reload(),600)};
 $('vehCol').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;vehC=b.dataset.c;store.set('vehC',vehC);vehApply();toast('Cor do ícone: '+b.textContent)};
 $('vehSel').onclick=e=>{const v=e.target.dataset.v;if(!v)return;vehK=v;store.set('veh',v);vehApply();toast('Ícone: '+e.target.textContent)};vehApply();
-{const mk=()=>document.querySelectorAll('#provSel button').forEach(b=>b.classList.toggle('on',b.dataset.p===prov));mk();$('provSel').onclick=e=>{const v=e.target.dataset.p;if(!v)return;if(v==='tomtom'&&!ttKey){const k=(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.')||'').trim();if(!k)return;ttKey=k;store.set('ttKey',k)}prov=v;store.set('prov',v);mk();toast('Rotas e trânsito: '+e.target.textContent);if(dest&&rt)plan(nav.on?nav.pos:null,'fornecedor')}}
+{const mk=()=>document.querySelectorAll('#provSel button').forEach(b=>b.classList.toggle('on',b.dataset.p===prov));mk();$('provSel').onclick=e=>{const v=e.target.dataset.p;if(!v)return;if(v==='tomtom'&&!ttKey){const k=keyClean(prompt('Chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste tablet.'));if(!k)return;ttKey=k;store.set('ttKey',k)}prov=v;store.set('prov',v);mk();toast('Rotas e trânsito: '+e.target.textContent);if(dest&&rt)plan(nav.on?nav.pos:null,'fornecedor')}}
 $('sTtVec').checked=ttVec;$('sTtVec').onchange=e=>{ttVec=e.target.checked;ttVecBad=0;store.set('ttVec',ttVec);omUpdate();toast(ttVec?'Mapa TomTom com nomes em pé':'Mapa TomTom normal')};
 $('sHarp').checked=store.get('harp2',false);$('sHarp').onchange=e=>{store.set('harp2',e.target.checked);toast('A reiniciar o mapa…');setTimeout(()=>location.reload(),700)};
 $('sForb').checked=store.get('forb',true);$('sForb').onchange=e=>{forbOn=e.target.checked;store.set('forb',forbOn);loadForb();if(forbOn&&map&&map.getZoom()<12)toast('As estradas proibidas aparecem com mais zoom')};
@@ -3019,6 +3021,7 @@ const menuAct=v=>{
  else if(v==='wake')setWake(!wakeOn);
  else if(v==='blue')setBlue(!blueOn);
  else if(v==='key')askKey().then(()=>location.reload());
+ else if(v==='ttkey'){const k=keyClean(prompt('Nova chave da TomTom (developer.tomtom.com → Keys). Fica guardada só neste aparelho. Deixe vazio para apagar.',''));ttKey=k;store.set('ttKey',k);toast(k?'Chave TomTom guardada. A app vai reiniciar.':'Chave TomTom apagada. A app vai reiniciar.');setTimeout(()=>location.reload(),1500)}
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
@@ -3091,7 +3094,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12a6',VER='v7.3';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12a7',VER='v7.3';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
