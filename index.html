@@ -146,7 +146,7 @@ body.sideOff .side{display:none!important}body.sideOff .sgBar{right:12px}body.si
 .fzBox{zoom:var(--uiz,1);width:min(520px,88%);background:#fff;color:#111;border-radius:26px;border:6px solid #d71920;padding:24px 26px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;box-shadow:0 30px 70px -20px #000c}
 .fzTri{width:150px;height:132px;animation:fzB .6s ease-in-out infinite alternate}@keyframes fzB{to{transform:scale(1.07)}}
 .fzT{font:900 30px/1.1 Figtree,sans-serif;color:#d71920;letter-spacing:.01em}.fzW{font:800 19px Figtree,sans-serif;background:#fee2e2;color:#7f1d1d;border-radius:12px;padding:6px 12px}
-.fzBox p{margin:6px 0 4px;font:700 18px/1.35 Figtree,sans-serif;color:#222}.fzBox .btn{min-width:200px;font-size:19px;padding:14px 22px;background:#d71920}
+.fzBox p{margin:6px 0 4px;font:700 18px/1.35 Figtree,sans-serif;color:#222}.fzH{font:600 14px Figtree,sans-serif;color:#666}.alert.fzC{background:#d71920;color:#fff;border-color:#d71920}.alert.fzC .ic{background:#ffd60a;color:#111}.alert.fzC em{color:#ffe4e4}
 .lhide{visibility:hidden!important}.side.lhide{display:none!important}.side .lhide{display:none!important}.mapw.lyEdit #man.lyDemo,.mapw.lyEdit #jv.lyDemo{display:block!important}
 .noOvt{position:absolute;right:16px;top:16px;width:84px;height:84px;z-index:5;display:none;filter:drop-shadow(0 6px 12px #0006)}.noOvt.on,.mapw.lyEdit .noOvt{display:block}
 .workBox{position:absolute;left:12px;bottom:118px;z-index:5;background:var(--route);color:#fff;border-radius:12px;padding:6px 9px;display:none;flex-direction:column;align-items:center;min-width:70px;box-shadow:0 8px 20px -10px #000a;line-height:1.15}.workBox.on,.mapw.lyEdit .workBox{display:flex}.workBox b{font-size:20px;font-weight:800}.workBox small{font-size:12px;font-weight:700;opacity:.9}
@@ -333,7 +333,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="workBox" id="workBox" title="Martelos parado"><small>Martelos</small><b id="wbNow">0:00</b><small id="wbDay"></small></div>
   <div class="lyBar card" id="lyBar"><b id="lyGrip" style="cursor:move;touch-action:none">✥ Personalizar ecrã <small style="font-weight:600;color:var(--mute)">(arraste aqui para mover este quadro)</small></b><span class="hint">Arraste as caixas. Use − e + para o tamanho. Para esconder uma informação, toque no nome dela (fica riscado). Toque outra vez para voltar a mostrar.</span><div class="lyChips" id="lyChips"></div><div class="lySide">Largura do painel da direita <button type="button" id="lySideM" aria-label="Mais estreito">−</button><b id="lySideW"></b><button type="button" id="lySideP" aria-label="Mais largo">+</button></div><div class="row"><button class="btn ghost sm" type="button" id="lyBarReset">Repor original</button><button class="btn sm" type="button" id="lyDone">Concluído</button></div></div>
   <div class="card stopAsk" id="stopAsk"><b>Camião parado. O que está a fazer?</b><div class="actRow"><button type="button" data-a="rest" class="a-rest">Pausa</button><button type="button" data-a="work" class="a-work">Trabalho<small>martelos</small></button><button type="button" data-a="avail" class="a-avail">Disponibilidade</button></div><span class="sa-hint">Se não tocar, conta como pausa.</span></div>
-  <div class="fzDlg" id="fzDlg" role="alertdialog" aria-live="assertive"><div class="fzBox"><svg viewBox="0 0 120 106" class="fzTri"><path d="M60 6 114 100H6z" fill="#ffd60a" stroke="#111" stroke-width="7" stroke-linejoin="round"/><rect x="54" y="34" width="12" height="38" rx="5" fill="#111"/><circle cx="60" cy="85" r="7" fill="#111"/></svg><b class="fzT">ZONA PROIBIDA PARA O SEU CAMIÃO</b><span class="fzW" id="fzWhy"></span><p>Saia daqui assim que for seguro.<br>A responsabilidade é do condutor.</p><button type="button" class="btn" id="fzOk">Entendi</button></div></div>
+  <div class="fzDlg" id="fzDlg" role="alertdialog" aria-live="assertive"><div class="fzBox"><svg viewBox="0 0 120 106" class="fzTri"><path d="M60 6 114 100H6z" fill="#ffd60a" stroke="#111" stroke-width="7" stroke-linejoin="round"/><rect x="54" y="34" width="12" height="38" rx="5" fill="#111"/><circle cx="60" cy="85" r="7" fill="#111"/></svg><b class="fzT">ZONA PROIBIDA PARA O SEU CAMIÃO</b><span class="fzW" id="fzWhy"></span><p>Saia daqui assim que for seguro.<br>A responsabilidade é do condutor.</p><small class="fzH">Toque em qualquer sítio para encolher</small></div></div>
   <div class="card toast" id="toast"></div>
   <div class="card busy" id="busy" hidden><span class="spin"></span><b id="busyT">A calcular a rota…</b></div>
   <div class="card listen" id="listen" aria-live="polite"><b id="listenH">A ouvir…</b><span id="listenT"></span></div>
@@ -1533,7 +1533,7 @@ const alerts=(delay)=>{
  if(!nx){const jz=(()=>{try{return jamZones(rt).find(z=>z.end>nav.along&&z.along-nav.along<15000)}catch{return null}})();if(jz){const d=jz.along-nav.along,ln=jz.end-Math.max(jz.along,nav.along);al=`<div class="card alert no big" data-goa="${jz.along}"><span class="ic">!</span><div><strong>Trânsito parado</strong><em>${esc(d>100?'a '+km(d)+' · ':'agora · ')}${esc(km(ln))} de fila</em></div></div>`+(delay>60?al:'')}}
  if(nx)al=`<div class="card alert no big" data-goa="${nx.along}"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+(delay>60?al:'');
  rt.notices.filter(x=>noticeTxt(x)).slice(0,1).forEach(n=>al+=`<div class="card alert no big" data-go="nt"${n.i!=null?` data-goi="${n.i}"`:''}><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(noticeTxt(n))}</em></div></div>`);
- try{al=wxCards()+al}catch{}if(regionTick.n)al+=regCard();
+ try{al=fzCard()+wxCards()+al}catch{}if(regionTick.n)al+=regCard();
  $('alerts').innerHTML=al;alerts.delay=delay;alerts.t=Date.now();try{cardSay(delay,nx)}catch{}try{alRot(false)}catch{}
 };
 /* tocar num aviso (esquerda) ou num item da lista (direita) leva o mapa até lá; "Recentrar" volta ao camião */
@@ -1911,8 +1911,13 @@ const fzLoad=async q=>{if(fzBusy||!navigator.onLine||!forbOn)return;const S=.05,
   fzCells.set(k,{t:Date.now(),w:(d.elements||[]).filter(e=>e.geometry?.length>1&&forbBad(e.tags||{})).map(e=>({id:e.id,t:e.tags||{},g:e.geometry.map(g=>({lat:g.lat,lng:g.lon}))}))});
   if(fzCells.size>40)fzCells.delete(fzCells.keys().next().value)}}catch{}finally{fzBusy=false}
  for(const [k,v] of fzCells)if(v.fail&&Date.now()-v.t>60000)fzCells.delete(k)};
-const fzShow=(w)=>{const el=$('fzDlg');if(!w){if(el.classList.contains('on')){el.classList.remove('on')}return}
- if(el.classList.contains('on')&&fzShow.id===w.id)return;fzShow.id=w.id;$('fzWhy').textContent=forbWhy(w.t);el.classList.add('on');try{navigator.vibrate?.([400,150,400,150,600])}catch{}
+/* grande durante 3 s (ou até um toque em qualquer sítio); depois encolhe para um cartão vermelho junto dos avisos da esquerda. Tocar no cartão volta a abrir */
+let fzMin=null;const fzCard=()=>fzMin?`<div class="card alert no big fzC" data-fz="1"><span class="ic">⚠</span><div><strong>Zona proibida</strong><em>${esc(fzMin)}</em></div></div>`:'';
+const fzAl=()=>{try{if(rt&&nav.on&&alerts.t)alerts(alerts.delay||0);else{const al=$('alerts');al.querySelectorAll('.fzC').forEach(x=>x.remove());if(fzMin)al.insertAdjacentHTML('afterbegin',fzCard())}}catch{}try{layout()}catch{}};
+const fzSmall=()=>{clearTimeout(fzSmall.t);const el=$('fzDlg');if(!el.classList.contains('on'))return;el.classList.remove('on');fzMin=$('fzWhy').textContent;fzAl()};
+const fzBig=()=>{clearTimeout(fzSmall.t);fzMin=null;fzAl();$('fzDlg').classList.add('on');fzSmall.t=setTimeout(fzSmall,3000)};
+const fzShow=(w)=>{const el=$('fzDlg');if(!w){clearTimeout(fzSmall.t);fzShow.id=null;el.classList.remove('on');if(fzMin){fzMin=null;fzAl()}return}
+ if(fzShow.id===w.id)return;fzShow.id=w.id;$('fzWhy').textContent=forbWhy(w.t);fzBig();try{navigator.vibrate?.([400,150,400,150,600])}catch{}
  say('Atenção! Está numa estrada proibida para o seu camião. Saia daqui assim que for seguro.')};
 const forbZone=p=>{try{if(!p||p.est||!forbOn)return;const S=.05;fzLoad(p);
  const prev=fzLast;let hd=null;if(prev&&hav(prev,p)>=8){hd=bearing(prev,p);fzLast=p}else if(!prev)fzLast=p;
@@ -2893,7 +2898,7 @@ $('menuBtn').onclick=()=>{$('mStop').hidden=$('stop').hidden;$('menuDlg').showMo
 $('mPark').onclick=()=>{$('menuDlg').close();$('parkBtn').click()};$('mStop').onclick=()=>{$('menuDlg').close();$('stop').click()};
 const openSet=()=>{pickVoice();renderVoices();$('s3d').checked=b3d;$('sAz').checked=azOn;omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
 $('setBtn').onclick=openSet;
-$('fzOk').onclick=()=>{if(fzWay!=null)fzMute.add(fzWay);$('fzDlg').classList.remove('on')};
+$('fzDlg').addEventListener('pointerup',()=>fzSmall());$('alerts').addEventListener('click',e=>{if(e.target.closest('[data-fz]'))fzBig()});
 /* atalhos no topo das Configurações: um toque salta para a secção */
 {const nv=$('setNav');document.querySelectorAll('#setDlg .sbox').forEach(bx=>{const h=bx.querySelector('.sh');if(!h)return;const b=document.createElement('button');b.type='button';const ic=h.querySelector('.sic')?.textContent||'';b.textContent=ic+'  '+h.textContent.slice(ic.length).replace(/\s*\(.*\)$/,'');b.onclick=()=>bx.scrollIntoView({behavior:'smooth',block:'start'});nv.appendChild(b)});setTimeout(()=>{const x=document.querySelector('#setDlg .xa');if(x)document.querySelector('#setDlg .setH').appendChild(x)},0)}
 $('sTollShow').onchange=e=>{tollShow=e.target.checked;store.set('tollShow',tollShow);showToll()};
