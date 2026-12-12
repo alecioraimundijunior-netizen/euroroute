@@ -1801,9 +1801,8 @@ const onPos=p=>{
  const pw=wps.find(w=>w.along!=null&&w.along-nav.along<80);if(pw){wps=wps.filter(w=>w!==pw);say('Chegou ao ponto de passagem '+pw.nm+'. A rota continua.');toast('Ponto de passagem feito: '+pw.nm+'. A rota continua.');drawRoute()}
  /* chegada: a navegação acaba a 500 m do destino (antes só acabava a 30 m) */
  {const L=rt.cum[rt.cum.length-1],rem=L-nav.along,E=rt.pts[rt.pts.length-1],dE=hav(nav.pos||p,E);
-  /* 500 m antes só avisa; a navegação só acaba quando o motorista disser que chegou (pergunta a 10 m do fim da rota) */
-  if(nav.on&&!wps.length&&!nav.vista&&rem<=500&&(L>1500||nav.along>200)&&dE<700){nav.vista=1;say('Destino à vista.')}
-  if(nav.on&&!wps.length&&!nav.endDone&&!nav.endAsk&&rem<=10&&dE<40){arrQ()}
+  /* a navegação só acaba quando o motorista disser que chegou (pergunta a 10 m do fim da rota) */
+    if(nav.on&&!wps.length&&!nav.endDone&&!nav.endAsk&&rem<=10&&dE<40){arrQ()}
   if(nav.endAsk&&rem>60){nav.endAsk=0;if($('arrQ').open)$('arrQ').close('away')}}
  const tlNow=driveLeft();if(nav.on&&tlNow<1800&&!nav.warned.drive){nav.warned.drive=1;
   /* já há um parque escolhido na rota que se alcança antes de o tempo acabar: não é preciso avisar */
@@ -2665,7 +2664,7 @@ const pickS=async i=>{const x=sItems[i];if(!x)return;$('sDlg').close();
 /* chegada: termina a navegação, apaga a rota e pergunta se quer ir para o parque mais próximo */
 /* a 10 m do fim: pergunta se chegou. Sim acaba a navegação; Não continua (volta a perguntar se se afastar e voltar) */
 const arrQ=()=>{if(nav.endAsk||nav.endDone)return;nav.endAsk=1;const d=$('arrQ');if(!d.open)d.showModal();say('Chegou ao seu destino?')};
-const arrived=()=>{const at=nav.pos;wps=[];say('Chegou ao destino. Bom trabalho, motorista!');tripEnd();nav.trip=null;delRoute(true);$('toast').style.display='none';
+const arrived=()=>{const at=nav.pos;wps=[];say('Destino à vista. Bom trabalho, motorista!');tripEnd();nav.trip=null;delRoute(true);$('toast').style.display='none';
  const d=$('arrAsk');d.dataset.lat=at?.lat||'';d.dataset.lng=at?.lng||'';d.classList.add('on');clearTimeout(arrived.t);arrived.t=setTimeout(()=>d.classList.remove('on'),120000)};
 const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.dataset.lat?{lat:+d.dataset.lat,lng:+d.dataset.lng}:await here().catch(()=>null);if(!p){toast('Sem GPS');return}
  try{const r=await api(`https://browse.search.hereapi.com/v1/browse?at=${p.lat},${p.lng}&categories=700-7900-0131,700-7900-0132&limit=10&lang=pt-PT`);
