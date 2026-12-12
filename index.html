@@ -476,6 +476,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="chips" id="drvQuick" style="margin:10px 0 4px"><button type="button" data-r="270">4 h 30 (descansado)</button><button type="button" data-r="180">3 h</button><button type="button" data-r="120">2 h</button><button type="button" data-r="60">1 h</button></div>
 </form></dialog>
 <dialog id="arrQ" class="arrQ"><form method="dialog"><div class="arrQi">🏁</div><h2>Chegou ao seu destino?</h2><p id="arrQd" class="hint"></p><div class="row arrQb"><button class="btn" value="yes">Sim, cheguei</button><button class="btn ghost" value="no">Não, continuar</button></div></form></dialog>
+<dialog id="fastQ" class="arrQ"><form method="dialog"><div class="arrQi">⚡</div><h2>Rota mais rápida encontrada</h2><p id="fastQd" class="hint" style="font-size:17px"></p><div class="row arrQb"><button class="btn" value="yes">Mudar de rota</button><button class="btn ghost" value="no">Manter a atual</button></div></form></dialog>
 <dialog id="rtAsk"><form method="dialog"><h2>Rota guardada</h2><p id="rtAskT"></p><div class="row"><button class="btn" value="yes">Usar a rota guardada</button><button class="btn ghost" value="no">Não, rota normal</button></div></form></dialog>
 <dialog id="nrDlg" class="big"><form method="dialog">
  <div class="dh"><h2>Nova rota para…</h2><button class="x" value="" aria-label="Fechar">✕</button></div>
@@ -1624,13 +1625,18 @@ const mergeTraffic=nr=>{try{if(!rt||!nr?.spans)return;const A=nav.along||0,C=rt.
  rt.spans=[...keep,...add].sort((a,b)=>a.idx-b.idx);rt._jz=null;rt.dur=nr.dur+(rt.dur&&remTime?0:0);rt.base=nr.base;
  if(rt.tt||nr.tt){rt.tt=1;rt.ttInc=(nr.ttInc||[]).map(x=>({...x,along:x.along+A}))}
  drawRoute();try{warn5k()}catch{}}catch{}};
+const fastAsk=(nr,gain,cur)=>{const d=$('fastQ'),gm=Math.round(gain/60);$('fastQd').textContent=`A nova rota poupa ${gm} min. Chegada prevista: ${(()=>{try{return clockL(new Date(Date.now()+nr.dur*1000),(nav.along||0)+nr.dist)}catch{return''}})()}`;
+ d.returnValue='';d.onclose=()=>{clearTimeout(fastAsk.t);const v=d.returnValue;if(v==='yes'&&nav.on&&rt===cur){adopt(nr);toast(`Rota mudada: poupa ${gm} min`);say('Rota mudada.')}else{plan.decl={t:Date.now(),g:gain};if(v!=='old')toast('Mantém a rota atual.')}};
+ if(!d.open)d.showModal();say(`Encontrei uma rota mais rápida. Poupa ${gm} minutos. Quer mudar?`);clearTimeout(fastAsk.t);fastAsk.t=setTimeout(()=>{if(d.open)d.close('old')},45000)};
 const plan=async(from,why)=>{
  if(nav.busy)return;nav.busy=true;$('msg').textContent='';$('go').disabled=true;
  try{
   const nr=await fetchRoute(from||origin.position,from?.head);
   if(why==='trafego'&&rt){const rem=remTime(nav.along),gain=rem-nr.dur;
    if(gain<180){mergeTraffic(nr);alerts(nr.dur-nr.base);loadInc(rt);if(rt.camsFail){rt.camsFail=false;loadCams(rt)}else if(rt.ovtFail){rt.ovtFail=0;loadOvt(rt,q=>ovp(q).then(d=>d||{elements:[],fail:1}))}return}
-   toast(`Rota mais rápida encontrada: poupa ${Math.round(gain/60)} min`);say(`Encontrei uma rota mais rápida. Poupa ${Math.round(gain/60)} minutos.`)}
+   /* rota mais rápida: não troca sozinha, pergunta. Se disser não, não volta a perguntar durante 10 min, salvo se a nova poupar pelo menos mais 3 min */
+   const gm=Math.round(gain/60),dc=plan.decl;if(dc&&Date.now()-dc.t<600000&&gain<dc.g+180){mergeTraffic(nr);alerts(nr.dur-nr.base);loadInc(rt);return}
+   mergeTraffic(nr);alerts(nr.dur-nr.base);fastAsk(nr,gain,rt);return}
   adopt(nr);
   if(why==='paragem'&&plan.wpMsg){say(plan.wpMsg);plan.wpMsg=''}
   if($('infoDlg').open){try{renderInfoWps();infoMapDraw()}catch{}}
@@ -2945,7 +2951,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,forbZone,fzCells,openDrv,arrQ,get jvOff(){return jvOff}};
+window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,forbZone,fzCells,openDrv,arrQ,fastAsk,get jvOff(){return jvOff}};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
@@ -3014,7 +3020,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12j',VER='v6.7';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12k',VER='v6.8';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
