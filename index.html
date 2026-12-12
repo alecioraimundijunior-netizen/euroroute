@@ -147,6 +147,7 @@ body.sideOff .side{display:none!important}body.sideOff .sgBar{right:12px}body.si
 .fzTri{width:150px;height:132px;animation:fzB .6s ease-in-out infinite alternate}@keyframes fzB{to{transform:scale(1.07)}}
 .fzT{font:900 30px/1.1 Figtree,sans-serif;color:#d71920;letter-spacing:.01em}.fzW{font:800 19px Figtree,sans-serif;background:#fee2e2;color:#7f1d1d;border-radius:12px;padding:6px 12px}
 .fzBox p{margin:6px 0 4px;font:700 18px/1.35 Figtree,sans-serif;color:#222}.fzH{font:600 14px Figtree,sans-serif;color:#666}.alert.fzC{background:#d71920;color:#fff;border-color:#d71920}.alert.fzC .ic{background:#ffd60a;color:#111}.alert.fzC em{color:#ffe4e4}
+.arrQ{width:min(460px,92vw);text-align:center}.arrQi{font-size:54px;line-height:1}.arrQ h2{margin:8px 0 6px;font-size:28px}.arrQb{justify-content:center;gap:12px;margin-top:14px}.arrQb .btn{font-size:20px;padding:16px 22px;min-width:160px}
 .lhide{visibility:hidden!important}.side.lhide{display:none!important}.side .lhide{display:none!important}.mapw.lyEdit #man.lyDemo,.mapw.lyEdit #jv.lyDemo{display:block!important}
 .noOvt{position:absolute;right:16px;top:16px;width:84px;height:84px;z-index:5;display:none;filter:drop-shadow(0 6px 12px #0006)}.noOvt.on,.mapw.lyEdit .noOvt{display:block}
 .workBox{position:absolute;left:12px;bottom:118px;z-index:5;background:var(--route);color:#fff;border-radius:12px;padding:6px 9px;display:none;flex-direction:column;align-items:center;min-width:70px;box-shadow:0 8px 20px -10px #000a;line-height:1.15}.workBox.on,.mapw.lyEdit .workBox{display:flex}.workBox b{font-size:20px;font-weight:800}.workBox small{font-size:12px;font-weight:700;opacity:.9}
@@ -474,6 +475,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="hm drvRow"><input type="text" id="drvRh" maxlength="1" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off"> h <input type="text" id="drvRm" maxlength="2" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off"> min<button class="btn" value="ok" id="drvOk">Guardar</button><button class="btn ghost" value="" type="submit" formnovalidate>Cancelar</button></div>
  <div class="chips" id="drvQuick" style="margin:10px 0 4px"><button type="button" data-r="270">4 h 30 (descansado)</button><button type="button" data-r="180">3 h</button><button type="button" data-r="120">2 h</button><button type="button" data-r="60">1 h</button></div>
 </form></dialog>
+<dialog id="arrQ" class="arrQ"><form method="dialog"><div class="arrQi">🏁</div><h2>Chegou ao seu destino?</h2><p id="arrQd" class="hint"></p><div class="row arrQb"><button class="btn" value="yes">Sim, cheguei</button><button class="btn ghost" value="no">Não, continuar</button></div></form></dialog>
 <dialog id="rtAsk"><form method="dialog"><h2>Rota guardada</h2><p id="rtAskT"></p><div class="row"><button class="btn" value="yes">Usar a rota guardada</button><button class="btn ghost" value="no">Não, rota normal</button></div></form></dialog>
 <dialog id="nrDlg" class="big"><form method="dialog">
  <div class="dh"><h2>Nova rota para…</h2><button class="x" value="" aria-label="Fechar">✕</button></div>
@@ -1779,7 +1781,7 @@ const onPos=p=>{
   /* manobras seguidas: diz as duas juntas e a seguinte fica avisada */
   const both=t=>{if(!close)return t;const n=short(nx.instruction).replace(/ em direção a.*$/,'');const ns=saidFor(nx);ns.n1k=1;return t+(gap<250?' e logo a seguir, ':` e depois de ${Math.round(gap/50)*50} metros, `)+n.charAt(0).toLowerCase()+n.slice(1)};
   if(a.action==='arrive'&&!isFinalArr(a)){if(dist<60&&!s.now){s.now=s.n300=s.n1k=1}}
-  else if(a.action==='arrive'&&dist<30&&!wps.length){if(!s.end){s.end=1;arrived()}}
+  else if(a.action==='arrive'&&!wps.length){if(dist<=10&&!s.end){s.end=1;arrQ()}}
   else if(dist<60&&!s.now){s.now=s.n300=s.n1k=1;sayNav(both(cut))}
   else if(dist<350&&dist>=60&&!s.n300){s.n300=s.n1k=1;sayNav('Daqui a '+(Math.round(dist/50)*50)+' metros, '+both(cut))}
   else if(dist<800&&dist>=350&&!s.n1k){s.n1k=1;sayNav('Daqui a '+(Math.round(dist/50)*50)+' metros, '+both(cut))}
@@ -1798,7 +1800,11 @@ const onPos=p=>{
  if(via&&rt.viaAlong-nav.along<80&&!nav.warned.via){nav.warned.via=1;say('Chegou ao parque. Boa pausa.');toast('Chegou ao parque: pausa de 45 min');if(nav.sim)driven=0;via=null}
  const pw=wps.find(w=>w.along!=null&&w.along-nav.along<80);if(pw){wps=wps.filter(w=>w!==pw);say('Chegou ao ponto de passagem '+pw.nm+'. A rota continua.');toast('Ponto de passagem feito: '+pw.nm+'. A rota continua.');drawRoute()}
  /* chegada: a navegação acaba a 500 m do destino (antes só acabava a 30 m) */
- {const L=rt.cum[rt.cum.length-1];if(nav.on&&!wps.length&&!nav.endDone&&L-nav.along<=500&&(L>1500||nav.along>200)&&hav(nav.pos||p,rt.pts[rt.pts.length-1])<700){nav.endDone=1;arrived();return}}
+ {const L=rt.cum[rt.cum.length-1],rem=L-nav.along,E=rt.pts[rt.pts.length-1],dE=hav(nav.pos||p,E);
+  /* 500 m antes só avisa; a navegação só acaba quando o motorista disser que chegou (pergunta a 10 m do fim da rota) */
+  if(nav.on&&!wps.length&&!nav.vista&&rem<=500&&(L>1500||nav.along>200)&&dE<700){nav.vista=1;say('Destino à vista.')}
+  if(nav.on&&!wps.length&&!nav.endDone&&!nav.endAsk&&rem<=10&&dE<40){arrQ()}
+  if(nav.endAsk&&rem>60){nav.endAsk=0;if($('arrQ').open)$('arrQ').close('away')}}
  const tlNow=driveLeft();if(nav.on&&tlNow<1800&&!nav.warned.drive){nav.warned.drive=1;
   /* já há um parque escolhido na rota que se alcança antes de o tempo acabar: não é preciso avisar */
   if(via&&rt.viaAlong!=null&&rt.viaAlong>nav.along){let tv=Infinity;try{tv=remTime(nav.along)-remTime(rt.viaAlong)}catch{}if(tv<=tlNow)nav.parkOk=1}
@@ -2330,7 +2336,7 @@ const tripEnd=()=>{const tr=nav.trip;if(!tr||!nav.on)return;nav.trip=null;tr.dur
  if(tr.dur<120&&tr.km<200)trips=trips.filter(x=>x!==tr);store.set('trips',trips)};
 const startNav=async sim=>{
  if(!sim){const l=tlog[tlog.length-1],gap=!l||Date.now()-l.t>20*60000;if(gap&&!(drvSet&&Date.now()-drvSet.at<20*60000))setTimeout(()=>openDrv(true),1200)}
- if(!sim)tripStart();nav.st0=Date.now();nav.sa0=nav.along||0;nav.mvT=0;nav.vmax=0;nav.fixT0=0;nav.on=true;nav.sim=sim;nav.cc=undefined;nav.lim=null;nav.limC=null;nav.over=0;nav.overT=0;nav.last=0;nav.off=0;follow=true;nav.said={};spoken=new Map();nav.warned={};nav.mult=4;nav.endDone=0;
+ if(!sim)tripStart();nav.st0=Date.now();nav.sa0=nav.along||0;nav.mvT=0;nav.vmax=0;nav.fixT0=0;nav.on=true;nav.sim=sim;nav.cc=undefined;nav.lim=null;nav.limC=null;nav.over=0;nav.overT=0;nav.last=0;nav.off=0;follow=true;nav.said={};spoken=new Map();nav.warned={};nav.mult=4;nav.endDone=0;nav.vista=0;nav.endAsk=0;
  $('start').hidden=$('sim').hidden=true;$('stop').hidden=false;$('center').hidden=true;$('search').style.display='none';
  map.getViewPort().setPadding(260,40,40,40);
  try{nav.lock=await navigator.wakeLock?.request('screen')}catch{}
@@ -2657,7 +2663,9 @@ const pickS=async i=>{const x=sItems[i];if(!x)return;$('sDlg').close();
  goPlace(pos,nm)};
 /* apagar rota */
 /* chegada: termina a navegação, apaga a rota e pergunta se quer ir para o parque mais próximo */
-const arrived=()=>{const at=nav.pos;wps=[];say('Destino à vista. Bom trabalho, motorista!');tripEnd();nav.trip=null;delRoute(true);$('toast').style.display='none';
+/* a 10 m do fim: pergunta se chegou. Sim acaba a navegação; Não continua (volta a perguntar se se afastar e voltar) */
+const arrQ=()=>{if(nav.endAsk||nav.endDone)return;nav.endAsk=1;const d=$('arrQ');if(!d.open)d.showModal();say('Chegou ao seu destino?')};
+const arrived=()=>{const at=nav.pos;wps=[];say('Chegou ao destino. Bom trabalho, motorista!');tripEnd();nav.trip=null;delRoute(true);$('toast').style.display='none';
  const d=$('arrAsk');d.dataset.lat=at?.lat||'';d.dataset.lng=at?.lng||'';d.classList.add('on');clearTimeout(arrived.t);arrived.t=setTimeout(()=>d.classList.remove('on'),120000)};
 const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.dataset.lat?{lat:+d.dataset.lat,lng:+d.dataset.lng}:await here().catch(()=>null);if(!p){toast('Sem GPS');return}
  try{const r=await api(`https://browse.search.hereapi.com/v1/browse?at=${p.lat},${p.lng}&categories=700-7900-0131,700-7900-0132&limit=10&lang=pt-PT`);
@@ -2917,6 +2925,7 @@ $('menuBtn').onclick=()=>{$('mStop').hidden=$('stop').hidden;$('menuDlg').showMo
 $('mPark').onclick=()=>{$('menuDlg').close();$('parkBtn').click()};$('mStop').onclick=()=>{$('menuDlg').close();$('stop').click()};
 const openSet=()=>{pickVoice();renderVoices();$('s3d').checked=b3d;$('sAz').checked=azOn;omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
 $('setBtn').onclick=openSet;
+$('arrQ').addEventListener('close',()=>{const v=$('arrQ').returnValue;$('arrQ').returnValue='';if(v==='yes'&&nav.on&&!nav.endDone){nav.endDone=1;arrived()}else if(nav.on&&v!=='away')toast('A navegação continua.')});
 {const sh=()=>{const L=JSON.parse(localStorage.getItem('er.errs')||'[]');$('errList').textContent=L.length?L.slice().reverse().map(x=>`${x.t.slice(5,16).replace('T',' ')} ${x.v} · ${x.m}\n${x.s}`).join('\n\n'):'Sem erros.'};$('setDlg').addEventListener('toggle',sh);$('errList').closest('details').addEventListener('toggle',sh);$('errClr').onclick=()=>{localStorage.removeItem('er.errs');sh()}}
 $('fzDlg').addEventListener('pointerup',()=>fzSmall());$('alerts').addEventListener('click',e=>{if(e.target.closest('[data-fz]'))fzBig()});
 /* atalhos no topo das Configurações: um toque salta para a secção */
@@ -2937,7 +2946,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,forbZone,fzCells,openDrv,get jvOff(){return jvOff}};
+window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,forbZone,fzCells,openDrv,arrQ,get jvOff(){return jvOff}};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
@@ -3006,7 +3015,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12i',VER='v6.6';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12j',VER='v6.7';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
