@@ -117,6 +117,7 @@ body.night .H_ctl .H_btn,body.night .H_ctl .H_grp,body.night .H_zoom,body.night 
 .lim.chg{animation:limchg 1.2s ease 2}@keyframes limchg{0%,100%{transform:scale(1)}40%{transform:scale(1.18);box-shadow:0 0 0 6px #fff8}}
 .hm{display:flex;align-items:center;gap:8px;font-weight:700;margin-top:6px}#drvDlg{width:min(660px,95vw)}.drvRow{flex-wrap:wrap}.drvRow .btn{min-height:52px;font-size:17px}.drvRow #drvOk{margin-left:8px}
 .hm input{width:78px;font:800 24px Figtree,sans-serif;text-align:center;padding:8px;border-radius:12px;border:2px solid var(--line);background:var(--soft);color:var(--ink)}
+.lySlots{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:700 13px Figtree,sans-serif;margin:2px 0 4px}.lySlots button{min-width:74px;height:38px;padding:0 12px;border-radius:12px;border:2px solid var(--route);background:transparent;color:var(--route);font:800 15px Figtree,sans-serif;cursor:pointer}.lySlots button.on{background:var(--route);color:#fff}
 .lySide{display:flex;align-items:center;gap:8px;font:700 13px Figtree,sans-serif}.lySide button{width:30px;height:30px;border-radius:50%;border:2px solid var(--route);background:transparent;color:var(--route);font:800 17px/1 Figtree,sans-serif;cursor:pointer;padding:0}.lySide b{min-width:48px;text-align:center}
 .lyChips{display:flex;flex-wrap:wrap;gap:6px}.lyChips button{flex:none;border-radius:16px;padding:6px 12px;border:2px solid var(--route);font:700 13px Figtree,sans-serif;background:var(--route);color:#fff;cursor:pointer}.lyChips button.off{background:transparent;color:var(--mute);border-color:var(--line);text-decoration:line-through}
 .lyBox{position:absolute;z-index:8;border:3px dashed var(--route);border-radius:14px;background:#2563ff22;touch-action:none;cursor:move;display:none}.mapw.lyEdit .lyBox{display:block}.lyBox.off{display:none!important}
@@ -332,7 +333,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="welc" id="welc"></div>
   <div class="card stopAsk" id="arrAsk"><b>Chegou ao destino 🏁</b><span>Quer uma rota para o parque de camiões mais próximo?</span><div class="row"><button type="button" class="btn" id="arrPark">Levar ao parque</button><button type="button" class="btn ghost" id="arrNo">Não, obrigado</button></div></div>
   <div class="workBox" id="workBox" title="Martelos parado"><small>Martelos</small><b id="wbNow">0:00</b><small id="wbDay"></small></div>
-  <div class="lyBar card" id="lyBar"><b id="lyGrip" style="cursor:move;touch-action:none">✥ Personalizar ecrã <small style="font-weight:600;color:var(--mute)">(arraste aqui para mover este quadro)</small></b><span class="hint">Arraste as caixas. Use − e + para o tamanho. Para esconder uma informação, toque no nome dela (fica riscado). Toque outra vez para voltar a mostrar.</span><div class="lyChips" id="lyChips"></div><div class="lySide">Largura do painel da direita <button type="button" id="lySideM" aria-label="Mais estreito">−</button><b id="lySideW"></b><button type="button" id="lySideP" aria-label="Mais largo">+</button></div><div class="row"><button class="btn ghost sm" type="button" id="lyBarReset">Repor original</button><button class="btn sm" type="button" id="lyDone">Concluído</button></div></div>
+  <div class="lyBar card" id="lyBar"><b id="lyGrip" style="cursor:move;touch-action:none">✥ Personalizar ecrã <small style="font-weight:600;color:var(--mute)">(arraste aqui para mover este quadro)</small></b><span class="hint">Arraste as caixas. Use − e + para o tamanho. Para esconder uma informação, toque no nome dela (fica riscado). Toque outra vez para voltar a mostrar. Pode guardar até 3 ecrãs diferentes e trocar entre eles com um toque.</span><div class="lySlots" data-slots><span>Ecrã guardado:</span><button type="button" data-s="0">Ecrã 1</button><button type="button" data-s="1">Ecrã 2</button><button type="button" data-s="2">Ecrã 3</button></div><div class="lyChips" id="lyChips"></div><div class="lySide">Largura do painel da direita <button type="button" id="lySideM" aria-label="Mais estreito">−</button><b id="lySideW"></b><button type="button" id="lySideP" aria-label="Mais largo">+</button></div><div class="row"><button class="btn ghost sm" type="button" id="lyBarReset">Repor original</button><button class="btn sm" type="button" id="lyDone">Concluído</button></div></div>
   <div class="card stopAsk" id="stopAsk"><b>Camião parado. O que está a fazer?</b><div class="actRow"><button type="button" data-a="rest" class="a-rest">Pausa</button><button type="button" data-a="work" class="a-work">Trabalho<small>martelos</small></button><button type="button" data-a="avail" class="a-avail">Disponibilidade</button></div><span class="sa-hint">Se não tocar, conta como pausa.</span></div>
   <div class="fzDlg" id="fzDlg" role="alertdialog" aria-live="assertive"><div class="fzBox"><svg viewBox="0 0 120 106" class="fzTri"><path d="M60 6 114 100H6z" fill="#ffd60a" stroke="#111" stroke-width="7" stroke-linejoin="round"/><rect x="54" y="34" width="12" height="38" rx="5" fill="#111"/><circle cx="60" cy="85" r="7" fill="#111"/></svg><b class="fzT">ZONA PROIBIDA PARA O SEU CAMIÃO</b><span class="fzW" id="fzWhy"></span><p>Saia daqui assim que for seguro.<br>A responsabilidade é do condutor.</p><small class="fzH">Toque em qualquer sítio para encolher</small></div></div>
   <div class="card toast" id="toast"></div>
@@ -448,7 +449,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  </div>
  <div class="sbox" id="sg-ecra"><h3 class="sh"><i class="sic">📱</i>Ecrã e teclado</h3>
  <p class="hint" style="margin:0 0 8px">Escolha o que aparece no mapa, mude o tamanho e arraste cada caixa para onde quiser.</p>
- <div class="row" style="margin-bottom:6px"><button class="btn sm" type="button" id="lyEdit">Personalizar ecrã</button><button class="btn ghost sm" type="button" id="lyReset">Repor ecrã original</button></div>
+ <div class="lySlots" data-slots><span>Ecrã guardado:</span><button type="button" data-s="0">Ecrã 1</button><button type="button" data-s="1">Ecrã 2</button><button type="button" data-s="2">Ecrã 3</button></div><div class="row" style="margin-bottom:6px"><button class="btn sm" type="button" id="lyEdit">Personalizar ecrã</button><button class="btn ghost sm" type="button" id="lyReset">Repor ecrã original</button></div>
  <label class="chk"><input type="checkbox" id="sKbApp"><span><b>Teclado pequeno da app</b><br>Ao escrever (rotas, locais, pesquisa) aparece um teclado pequeno em baixo que não tapa os resultados. Desligado, volta o teclado do tablet.</span></label>
  </div>
  <div class="sbox" id="sg-gps"><h3 class="sh"><i class="sic">🛰️</i>GPS com o tablet na bateria</h3>
@@ -2039,10 +2040,17 @@ const stopCheck=async t0=>{const p=nav.pos;
 /* ecrã personalizável: cada grupo pode ser arrastado, mudado de tamanho ou escondido; guardado no tablet (er.layout) */
 const LY=[{k:'man',nm:'Manobra e avisos',sel:['#man','#then','#alerts']},{k:'jv',nm:'Imagem das saídas',sel:['#jv']},{k:'speed',nm:'Velocidade e limite',sel:['.speed']},{k:'dock',nm:'Botões',sel:['.dock']},{k:'loc',nm:'Seta da localização',sel:['#locBtn']},{k:'ovt',nm:'Proibido ultrapassar',sel:['#noOvt']},{k:'restr',nm:'Sinais de altura e peso',sel:['#restrBox']},{k:'rep',nm:'Botão reportar',sel:['#repBtn']},{k:'road',nm:'Nome da estrada',sel:['#roadNm']},{k:'work',nm:'Martelos parado',sel:['#workBox']},{k:'zoom',nm:'Zoom + −',sel:['#zoomCtl']},{k:'side',nm:'Painel da direita',sel:['.side'],fixed:1},{k:'clock',nm:'Hora (painel)',sel:['.side .stat'],fixed:1},{k:'eta',nm:'Chegada e km (painel)',sel:['.side .eta'],fixed:1},{k:'tacho',nm:'Condução restante (painel)',sel:['#tachoBox'],fixed:1},{k:'stops',nm:'Postos e avisos (painel)',sel:['#stops'],fixed:1}];
 let lay=store.get('layout',{});
+/* até 3 ecrãs guardados: o "lay" é sempre o ecrã escolhido; cada alteração fica guardada nesse ecrã */
+let layI=store.get('layI',0),lays=store.get('lays',null);if(!Array.isArray(lays)||lays.length!==3){lays=[null,null,null];lays[layI]=JSON.parse(JSON.stringify(lay))}
+const layPut=()=>{store.set('layout',lay);lays[layI]=JSON.parse(JSON.stringify(lay));store.set('lays',lays)};
+const laySlots=()=>document.querySelectorAll('[data-slots] button[data-s]').forEach(b=>{const k=+b.dataset.s;b.classList.toggle('on',k===layI);b.title=lays[k]?'':'Vazio: começa igual ao ecrã atual'});
+const layPick=k=>{if(k===layI){toast('Já está no Ecrã '+(k+1));return}layPut();layI=k;store.set('layI',k);lay=lays[k]?JSON.parse(JSON.stringify(lays[k])):JSON.parse(JSON.stringify(lay));layPut();lyApply();try{lyChips()}catch{}laySlots();try{layout()}catch{}toast('Ecrã '+(k+1)+(lays[k]?'':' (novo, igual ao anterior)'))};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-slots] button[data-s]');if(b)layPick(+b.dataset.s)});
+
 /* versões antigas empurravam a velocidade para o meio e guardavam isso: volta ao canto esquerdo (uma vez) */
-if(!store.get('lyFix1',0)){if(lay.speed){delete lay.speed.dx;delete lay.speed.dy;store.set('layout',lay)}store.set('lyFix1',1)}
+if(!store.get('lyFix1',0)){if(lay.speed){delete lay.speed.dx;delete lay.speed.dy;layPut()}store.set('lyFix1',1)}
 /* v6.9: outra vez a velocidade guardada fora do canto (a ~120 px): volta a encostar à esquerda, alinhada com os cartões de cima */
-if(!store.get('lyFix2',0)){if(lay.speed&&(lay.speed.dx||lay.speed.dy)){delete lay.speed.dx;delete lay.speed.dy;store.set('layout',lay)}store.set('lyFix2',1)}
+if(!store.get('lyFix2',0)){if(lay.speed&&(lay.speed.dx||lay.speed.dy)){delete lay.speed.dx;delete lay.speed.dy;layPut()}store.set('lyFix2',1)}
 const lyEls=g=>g.sel.map(q=>document.querySelector(q)).filter(Boolean);
 const lyApply=()=>{setTimeout(()=>{try{sideTabPos()}catch{}},80);const sd=document.querySelector('.side');if(sd){sd.style.width=lay.side?.w&&innerWidth>900?lay.side.w+'px':'';if($('lySideW'))$('lySideW').textContent=(lay.side?.w||280)+' px'}LY.forEach(g=>{const c=lay[g.k]||{};lyEls(g).forEach(el=>{el.classList.toggle('lhide',!!c.hide);if(g.fixed)return;el.style.translate=c.dx||c.dy?`${c.dx||0}px ${c.dy||0}px`:'';el.style.scale=c.s&&c.s!==1?String(c.s):'';el.style.transformOrigin=g.k==='ovt'?'right top':g.k==='dock'?'right bottom':g.k==='speed'?'left bottom':g.k==='loc'?'right bottom':'left top'})});
  if(map)setTimeout(()=>{try{map.getViewPort().resize()}catch{}},50);if(omap)try{omap.resize()}catch{};lyBoxes()};
@@ -2051,8 +2059,8 @@ const lyBoxes=()=>{const w=document.querySelector('.mapw');if(!w.classList.conta
   const x0=Math.min(...rs.map(r=>r.left)),y0=Math.min(...rs.map(r=>r.top)),x1=Math.max(...rs.map(r=>r.right)),y1=Math.max(...rs.map(r=>r.bottom));
   Object.assign(b.style,{left:x0-wr.left-4+'px',top:y0-wr.top-4+'px',width:x1-x0+8+'px',height:y1-y0+8+'px'});const T=b.querySelector('.lyT'),rgt=(x0+x1)/2-wr.left>wr.width/2;T.style.left=rgt?'auto':'6px';T.style.right=rgt?'6px':'auto';T.style.top=y0-wr.top<40?'auto':'-30px';T.style.bottom=y0-wr.top<40?'-30px':'auto'})};
 const lyChips=()=>{$('lyChips').innerHTML=LY.map(g=>`<button type="button" data-k="${g.k}" class="${lay[g.k]?.hide?'off':''}">${esc(g.nm)}</button>`).join('')};
-const lySave=()=>{store.set('layout',lay);lyApply()};
-const lyOpen=()=>{$('setDlg').open&&$('setDlg').close();$('menuDlg').open&&$('menuDlg').close();const w=document.querySelector('.mapw');
+const lySave=()=>{layPut();lyApply()};
+const lyOpen=()=>{laySlots();$('setDlg').open&&$('setDlg').close();$('menuDlg').open&&$('menuDlg').close();const w=document.querySelector('.mapw');
  if(!$('man').textContent.trim()&&getComputedStyle($('man')).display==='none'){$('manA').innerHTML='<path d="M32 56V20M18 32l14-14 14 14" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';$('manD').textContent='12 km';$('manT').textContent='Exemplo: siga pela A1';$('man').dataset.demo=1}
  if(getComputedStyle($('man')).display==='none')$('man').classList.add('lyDemo');if(getComputedStyle($('jv')).display==='none'){$('jv').classList.add('lyDemo');if(!$('jv').innerHTML)$('jv').innerHTML='<div style="height:150px;display:grid;place-items:center;color:#fff;font-weight:700">Imagem das saídas</div>',$('jv').dataset.demo=1}
  try{layout()}catch{}
@@ -2074,7 +2082,7 @@ const lyClamp=(g,prev)=>{const wr=document.querySelector('.mapw').getBoundingCli
    if(!opts.length)break;[mx,my]=opts[0]}
   c.dx=Math.round((c.dx||0)+mx);c.dy=Math.round((c.dy||0)+my);lyApply()}
  if(prev){Object.assign(c,prev);lyApply();toast('Aí não cabe: ficaria por cima de outra coisa ou fora do ecrã')}return false};
-const lyClose=()=>{document.querySelector('.mapw').classList.remove('lyEdit');['man','jv'].forEach(i=>{$(i).classList.remove('lyDemo');if($(i).dataset.demo){delete $(i).dataset.demo;if(i==='jv')$(i).innerHTML='';else{$('manD').textContent='';$('manT').textContent=''}}});store.set('layout',lay);toast('Ecrã guardado')};
+const lyClose=()=>{document.querySelector('.mapw').classList.remove('lyEdit');['man','jv'].forEach(i=>{$(i).classList.remove('lyDemo');if($(i).dataset.demo){delete $(i).dataset.demo;if(i==='jv')$(i).innerHTML='';else{$('manD').textContent='';$('manT').textContent=''}}});layPut();toast('Ecrã guardado')};
 const lyReset=()=>{lay={};lySave();lyChips();toast('Ecrã original reposto')};
 $('lyGrip').onpointerdown=e=>{const g=$('lyGrip'),b=$('lyBar');g.setPointerCapture(e.pointerId);const sx=e.clientX-(b._x||0),sy=e.clientY-(b._y||0);
  g.onpointermove=m=>{b._x=m.clientX-sx;b._y=m.clientY-sy;b.style.translate=`${b._x}px ${b._y}px`};g.onpointerup=g.onpointercancel=()=>{g.onpointermove=g.onpointerup=null}};
@@ -2086,7 +2094,7 @@ $('tAdj').onclick=()=>{$('tachoDlg').close();openDrv(false)};
 $('drvQuick').onclick=e=>{const r=+e.target.dataset.r;if(!r)return;$('drvRh').value=Math.floor(r/60);$('drvRm').value=r%60};
 $('drvDlg').addEventListener('close',()=>{if($('drvDlg').returnValue!=='ok')return;const rem=(+$('drvRh').value||0)*3600+(+$('drvRm').value||0)*60;
  setDriven(Math.max(0,Math.min(4.5*3600,4.5*3600-rem)),null);$('drvDlg').returnValue='';toast(`Condução restante: ${hm(driveLeft())}`)});
-$('lyEdit').onclick=lyOpen;$('lyReset').onclick=lyReset;$('lyBarReset').onclick=lyReset;$('lyDone').onclick=lyClose;
+$('lyEdit').onclick=lyOpen;laySlots();$('lyReset').onclick=lyReset;$('lyBarReset').onclick=lyReset;$('lyDone').onclick=lyClose;
 $('lyChips').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const c=lay[b.dataset.k]=lay[b.dataset.k]||{};c.hide=!c.hide;lyChips();lySave()};
 addEventListener('resize',()=>{LY.forEach(lyClamp);lyApply()});setTimeout(lyApply,0);
 const markAct=()=>{const a=tlog[tlog.length-1]?.a;document.querySelectorAll('.actRow button').forEach(b=>b.classList.toggle('sel',b.dataset.a===a))};
@@ -2540,7 +2548,7 @@ const uiFit=()=>{const w=innerWidth,h=innerHeight,k=Math.max(.62,Math.min(1,w/11
  if(sm!==uiFit.sm){const first=uiFit.sm===undefined;uiFit.sm=sm;if(sm){uiFit.prev=sideMin;sideSet(true,1)}else if(!first)sideSet(uiFit.prev??sideMin,1)}
  try{map?.getViewPort().resize()}catch{}try{omap?.resize()}catch{}
  /* ecrã mudou de tamanho: o que foi mudado de sítio volta para dentro do ecrã */
- clearTimeout(uiFit.k);uiFit.k=setTimeout(()=>{try{let ch=0;LY.forEach(g=>{const c=lay[g.k];if(!g.fixed&&c&&(c.dx||c.dy||(c.s&&c.s!==1))){const b=JSON.stringify(c);lyClamp(g);if(JSON.stringify(c)!==b)ch=1}});if(ch)store.set('layout',lay)}catch{}},400)};
+ clearTimeout(uiFit.k);uiFit.k=setTimeout(()=>{try{let ch=0;LY.forEach(g=>{const c=lay[g.k];if(!g.fixed&&c&&(c.dx||c.dy||(c.s&&c.s!==1))){const b=JSON.stringify(c);lyClamp(g);if(JSON.stringify(c)!==b)ch=1}});if(ch)layPut()}catch{}},400)};
  sideSet(sideMin);uiFit();
 /* partilhado de outra app (botão Partilhar do Android → EuroRoute) */
 {const sp=new URLSearchParams(location.search);if(sp.has('text')||sp.has('url')||sp.has('title')){const raw=[sp.get('title'),sp.get('text'),sp.get('url')].filter(Boolean).join('\n');history.replaceState(null,'',location.pathname);
@@ -3083,7 +3091,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12a5',VER='v7.2';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12a6',VER='v7.3';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
