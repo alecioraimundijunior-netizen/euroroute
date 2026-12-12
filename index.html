@@ -91,7 +91,7 @@ body.night .H_ctl .H_btn,body.night .H_ctl .H_grp,body.night .H_zoom,body.night 
 .man .ar{flex:none;width:44px;height:44px}.man .ar svg{width:100%;height:100%}
 .man .d{font-size:36px;line-height:1;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.man .d .mt{display:block;font-size:20px;font-weight:700;opacity:.85;margin-top:4px;letter-spacing:0}.man.hasX{width:max-content;max-width:360px}.man.hasX .d{font-size:32px}.man.hasX .r{gap:12px;justify-content:flex-start}.man.hasX .d{font-size:34px}.man.hasX.two .d{font-size:42px}.man.hasX.two .d .mt{font-size:23px}.manX{margin-left:auto;flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;background:#ffd60a;color:#111;border:3px solid #fff;border-radius:12px;font:900 34px Figtree,sans-serif;padding:3px 11px 5px;white-space:nowrap;line-height:1}.manRt{margin-left:4px;flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;gap:6px}.manRt .manX{margin-left:0}.rdPl{font:900 25px Figtree,sans-serif;line-height:1;padding:5px 12px 6px;border-radius:8px;border:3px solid #fff;white-space:nowrap;background:#fff;color:#111;box-shadow:0 0 0 2px #111 inset}.rdPl.a{background:#1d4ed8;color:#fff;box-shadow:none}.rdPl.e{background:#15803d;color:#fff;box-shadow:none}.rdPl.ip{background:#c81e1e;color:#fff;box-shadow:none}.rdPl[hidden],.manX[hidden]{display:none!important}.manX small{font-size:14.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
 .man .t{font-size:15px;font-weight:700;margin-top:5px;line-height:1.2}
-.jv{position:absolute;right:16px;top:calc(16px + var(--sgH,0px));width:min(588px,calc(100% - 300px));z-index:5;border-radius:18px;overflow:hidden;display:none;box-shadow:0 14px 34px -14px #000a;background:#000}.jv svg{display:block;width:100%;height:auto}
+.jv{position:absolute;right:16px;top:calc(16px + var(--sgH,0px));width:min(588px,calc(100% - 300px));z-index:5;border-radius:18px;overflow:hidden;display:none;box-shadow:0 14px 34px -14px #000a;background:#000}.jv svg{display:block;width:100%;height:auto}.jv.jvS{right:4px;z-index:8}
 .then{position:absolute;left:12px;padding:7px 12px;font-size:14px;z-index:4;display:none;max-width:270px}
 .then span{color:var(--mute)}.then.soon{background:#ff6a1a;color:#fff;font-size:17px;font-weight:700;padding:9px 14px}.then{box-sizing:border-box;width:270px}.then .tL1,.then .tL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.then .tL1{font-size:.85em}.then .tL2{font-size:1.15em;font-weight:800;margin-top:2px}.then i{font-style:normal}.then .tAr{width:24px;height:24px;vertical-align:-5px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.then.soon span{color:#fff;opacity:.9}
 .alerts{position:absolute;left:12px;top:var(--at,12px);width:270px;display:grid;gap:7px;z-index:4;overflow:hidden;align-content:start}.alerts .rin{animation:alUp .45s ease-out}@keyframes alUp{from{transform:translateY(60%);opacity:.3}to{transform:none;opacity:1}}
@@ -1606,7 +1606,7 @@ const spanAt=i=>{if(!rt)return null;let s=null;for(const x of rt.spans){if(x.idx
    Contas em pixels reais do ecrã e divididas pelo zoom da interface (--uiz), que também escala o "top" das caixas */
 const uiZ=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uiz'))||1;
 const boxB=(e,wr)=>{if(!e||getComputedStyle(e).display==='none'||!e.offsetWidth)return null;const r=e.getBoundingClientRect();return{t:r.top-wr.top,b:r.bottom-wr.top,l:r.left-wr.left,r:r.right-wr.left}};
-const jvBot=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),j=boxB($('jv'),wr);return j?j.b+12:(parseFloat(W.style.getPropertyValue('--sgH'))||0)+16};
+const jvBot=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),j=$('jv').classList.contains('jvS')?null:boxB($('jv'),wr);return j?j.b+12:(parseFloat(W.style.getPropertyValue('--sgH'))||0)+16};
 /* avisos da esquerda: no máximo 5 (ou os que couberem acima da velocidade). Se houver mais, rodam como uma roleta:
    a cada 4 s o de cima sai e entra um novo por baixo, a subir */
 const alRot=step=>{const al=$('alerts');if(!al)return;const cs=[...al.children];cs.forEach(c=>{c.style.display='';c.style.order='';c.classList.remove('rin')});if(!cs.length)return;
@@ -1615,10 +1615,17 @@ const alRot=step=>{const al=$('alerts');if(!al)return;const cs=[...al.children];
  if(step)alRot.i=((alRot.i||0)+1)%cs.length;const i0=(alRot.i||0)%cs.length;
  cs.forEach((c,k)=>{const pos=(k-i0+cs.length)%cs.length;if(pos<V){c.style.order=pos;if(step)c.classList.add('rin')}else c.style.display='none'});
  if(!alRot.t)alRot.t=setInterval(()=>alRot(true),4000)};
+/* imagem das saídas por cima do painel da direita (hora de chegada, paragens), encostada ao canto: assim não tapa o mapa.
+   Com o painel escondido, no telemóvel ou em ecrã dividido (painel por baixo do mapa) fica no mapa como antes */
+const jvSideOn=()=>{try{const sd=document.querySelector('.side'),W=$('map').parentElement;if(!sd||document.body.classList.contains('sideOff')||document.body.classList.contains('sideMin'))return false;const r=sd.getBoundingClientRect(),w=W.getBoundingClientRect();return r.width>=200&&r.height>=200&&r.left>=w.right-2}catch{return false}};
+const jvPlace=()=>{const jv=$('jv');if(!jv)return false;const on=jvSideOn(),app=document.querySelector('.app');
+ if(on){if(jv.parentElement!==app)app.appendChild(jv);jv.classList.add('jvS');const sd=document.querySelector('.side').getBoundingClientRect(),z=uiZ();jv.style.width=Math.round(sd.width-8)/z+'px';jv.style.top=6/z+'px'}
+ else if(jv.classList.contains('jvS')){jv.classList.remove('jvS');jv.style.width='';$('map').parentElement.insertBefore(jv,$('alerts'))}
+ return on};
 const layout=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),z=uiZ(),sgE=$('sgBar'),sg=sgE.classList.contains('on')?sgE.getBoundingClientRect().bottom-wr.top+8:0;
  const man=$('man'),th=$('then'),jv=$('jv');man.style.top=(sg+12)/z+'px';const m=boxB(man,wr);let y=m?m.b+8:sg+12;
  th.style.top=y/z+'px';const t=boxB(th,wr);if(t)y=t.b+8;$('alerts').style.setProperty('--at',y/z+'px');$('alTab').style.setProperty('--at',y/z+'px');try{const sp=document.querySelector('.speed').getBoundingClientRect(),al=$('alerts'),ar=al.getBoundingClientRect();alRot.lim=((ar.left<sp.right&&ar.right>sp.left)?sp.top:wr.bottom)-8;alRot(false)}catch{}
- jv.style.top=(sg+16)/z+'px';const j=boxB(jv,wr);if(j){const hit=[m,t].some(b=>b&&b.r>j.l-6);if(hit)jv.style.top=(y+4)/z+'px'}try{tunPos()}catch{}}
+ if(!jvPlace()){jv.style.top=(sg+16)/z+'px';const j=boxB(jv,wr);if(j){const hit=[m,t].some(b=>b&&b.r>j.l-6);if(hit)jv.style.top=(y+4)/z+'px'}}try{tunPos()}catch{}}
 
 /* calcular, recalcular, ou comparar com o trânsito */
 const adopt=nr=>{
@@ -1768,8 +1775,8 @@ let jvOff=null;
  const close=()=>{if(!rt||!shown())return false;const cur=showJV.k||rt.acts.find(x=>x.off===+String(showSG.k||'').split('|')[0]);if(!cur)return false;jvOff=cur;
   const j=$('jv');j.style.display='none';showJV.k=null;const g=$('sgBar');if(g.classList.contains('on')){g.classList.remove('on');showSG.k=null;W.style.setProperty('--sgH','0px')}
   try{const L=rt.cum&&nav.along!=null?jvOff.off-nav.along:0;showMan(jvOff,Math.max(0,L))}catch{}try{layout()}catch{}return true};
- W.addEventListener('pointerdown',e=>{const tg=e.target;t0=(tg.closest('#map,#omap,#jv,#sgBar')&&!tg.closest('button,.maplibregl-ctrl'))?{x:e.clientX,y:e.clientY,t:Date.now()}:null},true);
- W.addEventListener('pointerup',e=>{if(!t0)return;const ok=Math.hypot(e.clientX-t0.x,e.clientY-t0.y)<12&&Date.now()-t0.t<500;t0=null;if(ok)close()},true);
+ document.querySelector('.app').addEventListener('pointerdown',e=>{const tg=e.target;t0=(tg.closest('#map,#omap,#jv,#sgBar')&&!tg.closest('button,.maplibregl-ctrl'))?{x:e.clientX,y:e.clientY,t:Date.now()}:null},true);
+ document.querySelector('.app').addEventListener('pointerup',e=>{if(!t0)return;const ok=Math.hypot(e.clientX-t0.x,e.clientY-t0.y)<12&&Date.now()-t0.t<500;t0=null;if(ok)close()},true);
  window.jvClose=close}
 const showSG=(a,dist,cur)=>{const el=$('sgBar');const on=nav.on&&jvWant(a)&&isSplit(a)&&dist<2000&&dist>5&&jvOff!==a;
  if(!on){if(el.classList.contains('on')){el.classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px');layout()}return}
@@ -1779,7 +1786,7 @@ const showSG=(a,dist,cur)=>{const el=$('sgBar');const on=nav.on&&jvWant(a)&&isSp
   el.innerHTML=P.map(p=>`<div class="sgp${p.on?' on':''}"><div class="sgr">${p.refs.slice(0,3).map(refBadge).join('')}</div><div class="sgn">${esc(p.names.slice(0,2).join('  ·  ')||'')}</div>${p.on?'<div class="sgd" id="sgD"></div>':''}<div class="sga">${p.ar.slice(0,5).map(t=>`<svg viewBox="-12 -14 24 28"><path d="${String(t).split(',').map(x=>sgArrow[x]||sgArrow.s).join(' ')}"/></svg>`).join('')}</div></div>`).join('');
   el.classList.add('on')}if(showSG.no)return;{const d=$('sgD');if(d)d.textContent=km(dist)}$('man').style.display='none';requestAnimationFrame(()=>{$('map').parentElement.style.setProperty('--sgH',(el.offsetHeight+8)+'px');layout()})};
 const showJV=(a,dist)=>{if(jvWant(a)&&dist<3500&&navigator.onLine)jvFetch(a);const el=$('jv');if(!nav.on||!jvWant(a)||isSplit(a)||dist>1500||dist<8||jvOff===a){if(el.style.display!=='none'){el.style.display='none';showJV.k=null;layout()}return}
- if(showJV.k!==a||showJV.n!==night){el.innerHTML=jvSvg(a,dist);showJV.k=a;showJV.n=night}else{const d=$('jvD');if(d)d.textContent=km(dist)}if(el.style.display!=='block'){el.style.display='block'}$('man').style.display='none';layout()};
+ if(showJV.k!==a||showJV.n!==night){el.innerHTML=jvSvg(a,dist);showJV.k=a;showJV.n=night}else{const d=$('jvD');if(d)d.textContent=km(dist)}if(el.style.display!=='block'){el.style.display='block'}if(!jvSideOn())$('man').style.display='none';layout()};
 
 /* navegação ao vivo */
 /* modo túnel: 300 m antes mostra o túnel e o comprimento; lá dentro o ecrã fica escuro (sem precisar de rede) e o camião continua a andar
@@ -2518,7 +2525,7 @@ const alHideSet=v=>{document.body.classList.toggle('alHide',v);store.set('alHide
 /* aba do painel escondido: nunca por cima dos botões + / − do zoom */
 const sideTabPos=()=>{try{const t=$('sideTab'),a=$('alTab'),z=$('zoomCtl');if(!t)return;const H=innerHeight,th=t.getBoundingClientRect().height||66;let top=Math.round(H*.42);const b=z?.getBoundingClientRect();if(b&&b.height&&!(top+th<b.top-8||top>b.bottom+8)){const up=b.top-th-14;top=up>=70?up:b.bottom+14}t.style.top=top+'px';if(b&&b.width){t.style.boxSizing='border-box';t.style.width=Math.round(innerWidth-b.left)+'px';t.style.alignItems='center'}if(a){const ah=a.getBoundingClientRect().height||42;a.style.top=Math.round(top+(th-ah)/2)+'px'}}catch{}};
 addEventListener('resize',()=>setTimeout(sideTabPos,200));
-const sideOffSet=v=>{document.body.classList.toggle('sideOff',v);store.set('sideOff',v);mapRs();setTimeout(sideTabPos,60);setTimeout(()=>{try{omFollow.a&&omFollow(...omFollow.a)}catch{}},120)};
+const sideOffSet=v=>{document.body.classList.toggle('sideOff',v);store.set('sideOff',v);mapRs();setTimeout(()=>{try{layout()}catch{}},80);setTimeout(sideTabPos,60);setTimeout(()=>{try{omFollow.a&&omFollow(...omFollow.a)}catch{}},120)};
 swipeOn($('alerts'),-1,()=>{alHideSet(true);toast('Avisos escondidos. Toque na aba à esquerda para voltar a ver.')});
 swipeOn(document.querySelector('.side'),1,()=>{sideOffSet(true);toast('Painel escondido. Toque na aba à direita para voltar a ver.')});
 $('alTab').onclick=()=>alHideSet(false);swipeOn($('alTab'),1,()=>alHideSet(false));
@@ -3075,7 +3082,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12z',VER='v7.1';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12a2',VER='v7.2';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
