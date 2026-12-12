@@ -146,7 +146,7 @@ body.sideOff .side{display:none!important}body.sideOff .sgBar{right:12px}body.si
 .fzBox{zoom:var(--uiz,1);width:min(520px,88%);background:#fff;color:#111;border-radius:26px;border:6px solid #d71920;padding:24px 26px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;box-shadow:0 30px 70px -20px #000c}
 .fzTri{width:150px;height:132px;animation:fzB .6s ease-in-out infinite alternate}@keyframes fzB{to{transform:scale(1.07)}}
 .fzT{font:900 30px/1.1 Figtree,sans-serif;color:#d71920;letter-spacing:.01em}.fzW{font:800 19px Figtree,sans-serif;background:#fee2e2;color:#7f1d1d;border-radius:12px;padding:6px 12px}
-.fzBox p{margin:6px 0 4px;font:700 18px/1.35 Figtree,sans-serif;color:#222}.fzH{font:600 14px Figtree,sans-serif;color:#666}.alert.fzC{background:#d71920;color:#fff;border-color:#d71920}.alert.fzC .ic{background:#ffd60a;color:#111}.alert.fzC em{color:#ffe4e4}
+.fzBox p{margin:6px 0 4px;font:700 18px/1.35 Figtree,sans-serif;color:#222}.fzH{font:600 14px Figtree,sans-serif;color:#666}.alert.tollC .ic{background:#ffd60a;color:#111;font-weight:900}.alert.fzC{background:#d71920;color:#fff;border-color:#d71920}.alert.fzC .ic{background:#ffd60a;color:#111}.alert.fzC em{color:#ffe4e4}
 .arrQ{width:min(460px,92vw);text-align:center}.arrQi{font-size:54px;line-height:1}.arrQ h2{margin:8px 0 6px;font-size:28px}.arrQb{justify-content:center;gap:12px;margin-top:14px}.arrQb .btn{font-size:20px;padding:16px 22px;min-width:160px}
 .lhide{visibility:hidden!important}.side.lhide{display:none!important}.side .lhide{display:none!important}.mapw.lyEdit #man.lyDemo,.mapw.lyEdit #jv.lyDemo{display:block!important}
 .noOvt{position:absolute;right:16px;top:16px;width:84px;height:84px;z-index:5;display:none;filter:drop-shadow(0 6px 12px #0006)}.noOvt.on,.mapw.lyEdit .noOvt{display:block}
@@ -659,15 +659,25 @@ const pickVoice=()=>{const v=window.speechSynthesis?.getVoices?.()||[];ptVoices=
  ptVoice=ptVoices.find(x=>x.name===vName)||ptVoices.find(x=>x.lang==='pt-PT'&&vg(x)===vGender)||ptVoices.find(x=>vg(x)===vGender)||ptVoices.find(x=>x.lang==='pt-PT')||ptVoices[0]||null;if($('vList'))renderVoices()};
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch{}
 const vTone=()=>{const g=ptVoice?vg(ptVoice):'?';if(vGender==='f')return g==='m'?{p:1.35,r:.95}:{p:1.08,r:.93};return g==='f'||g==='?'&&ptVoices.length<2?{p:.72,r:.98}:{p:.95,r:1}};
-const sayNav=t=>{if(sndMode==='all')say(t)};
+const sayNav=t=>{if(sndMode==='all')sayQ(t,true)};
 /* voz natural: Google Cloud Text-to-Speech, vozes Chirp 3 HD pt-BR (chave só neste tablet); se falhar, demorar mais de 3 s ou não houver rede, usa a voz do tablet */
 let elKey=store.get('gKey',''),elVoice=store.get('gVoice',''),elAud=null,elAb=null;const elDef=()=>vGender==='m'?'pt-BR-Chirp3-HD-Charon':'pt-BR-Chirp3-HD-Aoede';
 const elStop=()=>{try{elAb?.abort()}catch{}try{elAud?.pause()}catch{}elAud=null;elAb=null};
 const elSay=async(t,key=elKey)=>{elStop();try{speechSynthesis.cancel()}catch{}const ab=new AbortController();elAb=ab;const tm=setTimeout(()=>ab.abort(),3000);
  try{const vn=elVoice||elDef(),r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize',{method:'POST',signal:ab.signal,headers:{'x-goog-api-key':key,'content-type':'application/json'},body:JSON.stringify({input:{text:t},voice:{languageCode:vn.slice(0,5),name:vn},audioConfig:Object.assign({audioEncoding:'MP3'},vRat!=1?{speakingRate:Math.max(.75,Math.min(1.4,vRat))}:{})})});
-  clearTimeout(tm);const j=await r.json().catch(()=>({}));if(!r.ok||!j.audioContent)throw new Error(j.error?.message||('HTTP '+r.status));const bin=atob(j.audioContent),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);const u=URL.createObjectURL(new Blob([buf],{type:'audio/mpeg'}));if(elAb!==ab)return true;const a=new Audio(u);elAud=a;a.onended=()=>URL.revokeObjectURL(u);await a.play();return true}
+  clearTimeout(tm);const j=await r.json().catch(()=>({}));if(!r.ok||!j.audioContent)throw new Error(j.error?.message||('HTTP '+r.status));const bin=atob(j.audioContent),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);const u=URL.createObjectURL(new Blob([buf],{type:'audio/mpeg'}));if(elAb!==ab)return true;const a=new Audio(u);elAud=a;const done=new Promise(res=>{const f=()=>{URL.revokeObjectURL(u);res()};a.onended=f;a.onerror=f;a.onpause=f;setTimeout(f,Math.max(6000,t.length*120))});await a.play();await done;return true}
  catch(e){clearTimeout(tm);if(e.name==='AbortError'&&elAb!==ab)return true;elSay.err=e.message;return false}};
-const say=t=>{if(!voiceOn||sndMode==='mute')return;if(elKey&&navigator.onLine){elSay(t).then(ok=>{if(!ok)sysSay(t)});return}sysSay(t)};
+/* fila de voz: cada frase acaba antes de a seguinte começar. As manobras passam à frente na fila (sem cortar a frase que está a ser dita);
+   frases repetidas não entram e frases com mais de 25 s de espera já não interessam e saltam-se */
+let sq=[],sBusy=false,sNow='';
+const sysP=t=>new Promise(res=>{let ok=0;const f=()=>{if(!ok){ok=1;res()}};try{const u=new SpeechSynthesisUtterance(t);u.lang=ptVoice?.lang||'pt-PT';if(ptVoice)u.voice=ptVoice;const k=vTone();u.pitch=Math.max(.1,Math.min(2,k.p*vPit));u.rate=Math.max(.5,Math.min(1.6,k.r*vRat));u.onend=f;u.onerror=f;speechSynthesis.speak(u)}catch{f()}setTimeout(f,Math.max(4000,t.length*110))});
+const sRun=async()=>{if(sBusy)return;let it;while((it=sq.shift())&&Date.now()-it.at>25000);if(!it)return;sBusy=true;sNow=it.t;
+ try{if(elKey&&navigator.onLine){const ok=await elSay(it.t);if(!ok)await sysP(it.t)}else await sysP(it.t)}catch{}sBusy=false;sNow='';setTimeout(sRun,120)};
+const sayQ=(t,pri)=>{if(!t||!voiceOn||sndMode==='mute')return;t=String(t);if(t===sNow||sq.some(x=>x.t===t))return;const it={t,at:Date.now(),pri:!!pri};
+ if(pri){const i=sq.findIndex(x=>!x.pri);if(i<0)sq.push(it);else sq.splice(i,0,it)}else sq.push(it);
+ while(sq.length>5){const j=sq.findIndex(x=>!x.pri);sq.splice(j<0?0:j,1)}sRun()};
+const sayStop=()=>{sq=[];try{elStop()}catch{}try{speechSynthesis.cancel()}catch{}};
+const say=t=>sayQ(t,false);
 const sysSay=t=>{elStop();try{const u=new SpeechSynthesisUtterance(t);u.lang=ptVoice?.lang||'pt-PT';if(ptVoice)u.voice=ptVoice;const k=vTone();u.pitch=Math.max(.1,Math.min(2,k.p*vPit));u.rate=Math.max(.5,Math.min(1.6,k.r*vRat));speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}};
 const renderVoices=()=>{if(!$('vList'))return;[...$('vSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.g===vGender));
  $('vList').innerHTML=ptVoices.length?ptVoices.map((v,i)=>`<div class="mrow"><div><b>${esc(v.name.replace(/^(Google|Microsoft|Samsung)\s*/,''))}</b><br><span>${esc(v.lang)}${vg(v)==='f'?' · feminina':vg(v)==='m'?' · masculina':''}${v===ptVoice?' · em uso':''}</span></div><div class="row"><button class="btn ghost sm" type="button" data-vt="${i}">Ouvir</button><button class="btn sm" type="button" data-vu="${i}" ${v===ptVoice?'disabled':''}>Usar</button></div></div>`).join(''):'<div class="empty">O tablet não tem vozes portuguesas instaladas. Instale-as em Definições → Idioma → Conversão de texto em voz.</div>'};
@@ -909,18 +919,21 @@ const buildTT=route=>{const ttTun=[];
 const geocodeTT=async q=>{const c=herePos(),d=await ttApi(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?language=pt-PT&limit=1&lat=${c.lat}&lon=${c.lng}`);const x=d.results?.[0];if(!x)throw new Error('Não encontrei: '+q);
  return{position:{lat:x.position.lat,lng:x.position.lon},address:{label:x.poi?.name?x.poi.name+', '+(x.address?.freeformAddress||''):(x.address?.freeformAddress||q)},title:x.poi?.name||x.address?.freeformAddress}};
 const build=route=>{
- const pts=[],acts=[],spans=[],notices=[],ends=[],tun=[];let dur=0,base=0,toll=0,tollN=0;
+ const pts=[],acts=[],spans=[],notices=[],ends=[],tun=[];let dur=0,base=0,toll=0,tollN=0;const tollLoc=[];
  route.sections.forEach(s=>{
   const b=pts.length,f=H.geo.LineString.fromFlexiblePolyline(s.polyline).getLatLngAltArray();
   for(let i=0;i<f.length;i+=3)pts.push({lat:f[i],lng:f[i+1]});
   const tb=new Map((s.turnByTurnActions||[]).map(x=>[x.offset,x]));(s.actions||[]).forEach(x=>{const t=tb.get(x.offset);acts.push({...x,idx:b+(x.offset||0),sign:t?.signpost?.labels||null,exitNo:t?.exitSign?.number?.[0]?.value||((x.instruction||'').match(/sa[ií]da\s+(?:n\.?º\s*)?(\d{1,3}[A-Za-z]?)\b/i)||[])[1]||'',next:t?.nextRoad?.number?.[0]?.value||'',road:(r=>r?[r.number?.[0]?.value,r.name?.[0]?.value].filter(Boolean).join(' · '):'')(t?.nextRoad||t?.currentRoad)})});
   const nb=notices.length;(s.spans||[]).forEach(x=>{(x.notices||[]).forEach(j=>{const n=(s.notices||[])[j];if(n&&n.i==null)n.i=b+x.offset});const cc=x.countryCode||spans[spans.length-1]?.cc||'';tun.push({i:b+x.offset,t:(x.streetAttributes||[]).includes('tunnel')});spans.push({idx:b+x.offset,lim:x.maxSpeed||x.speedLimit,road:x.routeNumbers?.[0]?.value||'',cc,ts:x.dynamicSpeedInfo?.trafficSpeed,bs:x.dynamicSpeedInfo?.baseSpeed})});
   dur+=s.summary.duration;base+=s.summary.baseDuration??s.summary.duration;(s.notices||[]).forEach(n=>notices.push(n));ends.push(pts.length-1);
-  (s.tolls||[]).forEach(t=>{const v=(t.fares||[]).map(f=>(f.convertedPrice||f.price)?.value).filter(x=>x!=null);if(v.length){toll+=Math.min(...v);tollN++}});
+  (s.tolls||[]).forEach(t=>{const v=(t.fares||[]).map(f=>(f.convertedPrice||f.price)?.value).filter(x=>x!=null);if(v.length){toll+=Math.min(...v);tollN++}
+   const cu=(t.fares||[]).map(f=>(f.convertedPrice||f.price)?.currency).find(Boolean)||'EUR';(t.tollCollectionLocations||[]).forEach(L=>{if(L?.location)tollLoc.push({lat:L.location.lat,lng:L.location.lng,nm:L.name||'',v:v.length?Math.min(...v):null,cu})})});
  });
  const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
  acts.forEach(a=>a.off=cum[Math.min(a.idx,pts.length-1)]);
- return{pts,cum,acts,spans,notices,ends,toll,tollN,dur,base,dist:cum[cum.length-1],fuel:[],inc:[],cams:[],tunnels:tunIv(tun,cum)};
+ /* portagens: onde se paga (HERE tollCollectionLocations), posição ao longo da rota */
+ const tollP=[];tollLoc.forEach(t=>{let bi=-1,bd=1e9;for(let i=0;i<pts.length-1;i++){const r=proj(t,pts[i],pts[i+1]);if(r.d<bd){bd=r.d;bi=i}}if(bi<0||bd>150)return;const al=cum[bi];if(tollP.some(x=>Math.abs(x.along-al)<300))return;tollP.push({along:al,nm:t.nm,v:t.v,cu:t.cu})});tollP.sort((a,b)=>a.along-b.along);
+ return{pts,cum,acts,spans,notices,ends,toll,tollN,tollP,dur,base,dist:cum[cum.length-1],fuel:[],inc:[],cams:[],tunnels:tunIv(tun,cum)};
 };
 /* postos ao longo da rota (HERE Browse) */
 const INC={accident:['Acidente','d-jam','!'],disabledVehicle:['Veículo parado na berma','d-jam','!'],roadHazard:['Perigo na estrada','d-jam','!'],construction:['Obras','d-work','O'],laneRestriction:['Via condicionada','d-work','O'],roadClosure:['Estrada cortada','d-jam','X'],congestion:['Trânsito parado','d-jam','!'],weather:['Mau tempo','d-jam','!'],massTransit:['Aviso','d-work','!'],plannedEvent:['Evento','d-work','!'],other:['Aviso','d-work','!']};
@@ -1552,7 +1565,7 @@ const alerts=(delay)=>{
  if(!nx){const jz=(()=>{try{return jamZones(rt).find(z=>z.end>nav.along&&z.along-nav.along<15000)}catch{return null}})();if(jz){const d=jz.along-nav.along,ln=jz.end-Math.max(jz.along,nav.along);al=`<div class="card alert no big" data-goa="${jz.along}"><span class="ic">!</span><div><strong>Trânsito parado</strong><em>${esc(d>100?'a '+km(d)+' · ':'agora · ')}${esc(km(ln))} de fila</em></div></div>`+(delay>60?al:'')}}
  if(nx)al=`<div class="card alert no big" data-goa="${nx.along}"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+(delay>60?al:'');
  rt.notices.filter(x=>noticeTxt(x)).slice(0,1).forEach(n=>al+=`<div class="card alert no big" data-go="nt"${n.i!=null?` data-goi="${n.i}"`:''}><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(noticeTxt(n))}</em></div></div>`);
- try{al=fzCard()+wxCards()+al}catch{}if(regionTick.n)al+=regCard();
+ try{al=fzCard()+wxCards()+al}catch{}try{al=tollCard()+al}catch{}if(regionTick.n)al+=regCard();
  $('alerts').innerHTML=al;alerts.delay=delay;alerts.t=Date.now();try{cardSay(delay,nx)}catch{}try{alRot(false)}catch{}
 };
 /* tocar num aviso (esquerda) ou num item da lista (direita) leva o mapa até lá; "Recentrar" volta ao camião */
@@ -1789,6 +1802,7 @@ const onPos=p=>{
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=autoZoom(a?a.off-nav.along:1e9,p.speed,(()=>{const b=rt.acts[k-1];return b&&b.action!=='depart'?nav.along-b.off:1e9})());
  try{ovtShow()}catch(e){erLog(e)}try{restrShow()}catch(e){erLog(e)}try{repNear()}catch(e){erLog(e)}try{tunTick()}catch{}roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}try{wxTickW(p)}catch{}
+ try{tollTick()}catch(e){erLog(e)}
  if(a){const dist=a.off-nav.along;showMan(a,dist);try{drawManArr(a,dist)}catch{}try{showJV(a,dist)}catch(e){erLog(e)}try{showSG(a,dist,k>0?rt.acts[k-1].road:'')}catch(e){erLog(e)}try{focusTick(p,k)}catch{}try{wxTick()}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
   /* caixa laranja só a 1 km da manobra atual, quando a seguinte vem logo depois */
@@ -2447,6 +2461,13 @@ const wxTickW=async p=>{if(!p||!navigator.onLine||!store.get('wxWarn',true))retu
   if(rt)alerts(alerts.delay||0)}catch{}finally{wxTickW.busy=0}};
 const wxCards=()=>wxNow.map(w=>{const d=w.d?w.along-(nav.along||0):0;return`<div class="card alert big ${w.lv>1?'no':'wx'}"><span class="ic">${w.ic}</span><div><strong>${esc(w.nm)}</strong><em>${esc([d>1000?'a '+km(d):'aqui',w.sub].filter(Boolean).join(' · '))}</em></div></div>`}).join('');
 /* nome da região principal (estado/província/distrito) onde está agora: pergunta à HERE no máximo a cada 90 s e só se andou 2 km */
+/* aviso de portagem: a 1 km diz por voz (com o valor, se a HERE o der) e mostra um cartão nos avisos até passar */
+const tollMoney=(v,cu)=>v==null?'':(cu==='EUR'||!cu?(+v).toFixed(2).replace('.',',')+' €':Math.round(v*100)/100+' '+cu);
+const tollNext=()=>{if(!rt?.tollP?.length||!nav.on)return null;const A=nav.along||0;return rt.tollP.find(x=>x.along>A-60)||null};
+const tollCard=()=>{const t=tollNext();if(!t)return'';const d=t.along-(nav.along||0);if(d>1200)return'';const pr=tollMoney(t.v,t.cu);
+ return`<div class="card alert no big tollC" data-goa="${t.along}"><span class="ic">€</span><div><strong>Portagem ${d>60?'a '+esc(km(d)):'agora'}</strong><em>${esc([t.nm,pr&&'cerca de '+pr].filter(Boolean).join(' · ')||'Prepare o pagamento')}</em></div></div>`};
+const tollTick=()=>{const t=tollNext();const dd=t?t.along-(nav.along||0):0,key=t?Math.round(t.along)+':'+(dd<=1200?Math.ceil(dd/200):'x'):null;if(key!==tollTick.k){tollTick.k=key;try{if(alerts.t)alerts(alerts.delay||0)}catch{}}
+ if(!t)return;const d=t.along-nav.along;if(d<=1050&&d>150&&!nav.warned['toll'+Math.round(t.along)]){nav.warned['toll'+Math.round(t.along)]=1;const pr=tollMoney(t.v,t.cu);say(`Portagem daqui a ${d>700?'1 quilómetro':Math.round(d/100)*100+' metros'}.${pr?' Cerca de '+pr.replace(' €',' euros')+'.':''}`);try{if(alerts.t)alerts(alerts.delay||0)}catch{}}};
 const regCard=()=>{const x=regionTick.nx,d=x&&rt?x.along-(nav.along||0):0;return`<div class="card alert reg" id="regNm"><div><em>Cidade</em><strong>${esc(regionTick.n)}</strong>${x&&d>0?`<em class="nxC">A seguir: <b>${esc(x.nm)}</b> · ${esc(km(d))}</em>`:''}</div></div>`};
 /* cidade onde está (HERE, no máximo a cada 45 s e 1 km) e a próxima cidade da rota (procura à frente a 3, 6, 10, 15 e 25 km) */
 const cityOf=async q=>{const d=await api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${q.lat.toFixed(5)},${q.lng.toFixed(5)}&lang=pt-PT&limit=1`);const ad=d.items?.[0]?.address||{};return ad.city||ad.county||ad.state||''};
@@ -2902,7 +2923,7 @@ const listenOnce=(cont)=>{if(cont!==true)convT=Date.now();
  if(!SR)return answer('Este navegador não reconhece voz. Use o Chrome.');
  if(wakeOn){awaiting=true;showListen('A ouvir…','Diga o que precisa');$('voice').classList.add('on');return}
  if(listening){convT=0;rec?.stop();return}
- try{speechSynthesis.cancel();elStop()}catch{}
+ try{sayStop()}catch{}
  rec=makeRec(false);listening=true;$('voice').classList.add('on');showListen(cont===true?'A ouvir… (conversa)':'A ouvir…',cont===true?'Pode continuar, ou diga “obrigado”':'Diga o que precisa');
  let final='';
  rec.onresult=e=>{let txt='';for(const r of e.results){txt+=r[0].transcript;if(r.isFinal)final=txt}$('listenT').textContent=txt};
@@ -2963,7 +2984,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,tunPos,forbZone,fzCells,openDrv,arrQ,fastAsk,get jvOff(){return jvOff}};
+window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,tunPos,say,sayNav,forbZone,fzCells,openDrv,arrQ,fastAsk,get jvOff(){return jvOff}};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
@@ -3032,7 +3053,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12q',VER='v6.9';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12r',VER='v7.0';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
