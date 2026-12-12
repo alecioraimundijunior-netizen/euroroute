@@ -1152,9 +1152,10 @@ let limChime=store.get('limChime',true),overWarn=store.get('overWarn',true);
 const chime=up=>{if(sndMode==='mute')return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t0=actx.currentTime+.02,f=up?[660,880]:[880,660];
  f.forEach((hz,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=hz;const t=t0+i*.16;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.34)})}catch{}};
 /* som de clique nos botões (nenhum som no modo Mudo) */
-const clickSnd=()=>{if(sndMode==='mute')return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t=actx.currentTime+.005,o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.setValueAtTime(1800,t);o.frequency.exponentialRampToValueAtTime(900,t+.03);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.0005,t+.045);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.05)}catch{}};
+/* clique: um só toque curto (antes as teclas do teclado tocavam duas vezes: ao carregar e ao largar) */
+const clickSnd=()=>{if(sndMode==='mute')return;const n=performance.now();if(n-(clickSnd.t||0)<90)return;clickSnd.t=n;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t=actx.currentTime+.003,o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.setValueAtTime(1300,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.09,t+.002);g.gain.exponentialRampToValueAtTime(.0005,t+.025);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.03)}catch{}};
 /* só num toque completo num botão que faz alguma coisa (não ao encostar, arrastar ou mexer no mapa) */
-document.addEventListener('click',e=>{if(!e.isTrusted)return;const b=e.target.closest?.('button,.btn,summary,select,input[type=checkbox],input[type=radio]');if(!b||b.disabled||b.closest('#map,#omap'))return;clickSnd()},{capture:true,passive:true});
+document.addEventListener('click',e=>{if(!e.isTrusted)return;const b=e.target.closest?.('button,.btn,summary,select,input[type=checkbox],input[type=radio]');if(!b||b.disabled||b.closest('#map,#omap,.kb'))return;clickSnd()},{capture:true,passive:true});
 /* teclado da app: as teclas usam pointerdown */
 document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('.kb button[data-k]');if(b)clickSnd()},{capture:true,passive:true});
 const camItems=()=>{
@@ -1375,8 +1376,10 @@ const omUpdate=async()=>{const fs=await omFiles();if(fs.length&&!omArch.length&&
  else if(!want&&omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove();try{applyBase()}catch{}}};
 addEventListener('online',()=>setTimeout(omUpdate,500));addEventListener('offline',()=>setTimeout(omUpdate,500));
 /* a navegar, o camião e a rota ficam um pouco à direita do meio, para compensar os cartões de manobra e avisos à esquerda (no ecrã dividido não) */
+/* camião mais abaixo no ecrã: mostra mais da rota que falta e menos da que já passou */
+const omPadT=()=>{try{const h=$('map').parentElement.clientHeight;return Math.round(h*.4)}catch{return 0}};
 const omPadL=()=>{try{const w=$('map').parentElement.clientWidth;return w>900?Math.min(300,Math.round(w*.2)):0}catch{return 0}};
-const omFollow=(at,head,A,brg)=>{if(omForce&&omArch.length&&!!omOn!==omCovers(at)&&Date.now()-(omFollow.t||0)>20000){omFollow.t=Date.now();omUpdate()}if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(head||0).addTo(omap);if(follow&&!omTouch)omap.jumpTo({center:[at.lng,at.lat],zoom:(cam.z||17)-1,bearing:brg??head,pitch:45,padding:{left:omPadL(),right:0,top:0,bottom:0}})};
+const omFollow=(at,head,A,brg)=>{if(omForce&&omArch.length&&!!omOn!==omCovers(at)&&Date.now()-(omFollow.t||0)>20000){omFollow.t=Date.now();omUpdate()}if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(head||0).addTo(omap);if(follow&&!omTouch)omap.jumpTo({center:[at.lng,at.lat],zoom:(cam.z||17)-1,bearing:brg??head,pitch:45,padding:{left:omPadL(),right:0,top:omPadT(),bottom:0}})};
 const omRender=async()=>{const fs=await omFiles();let est='';try{const e=await navigator.storage.estimate();est=` Espaço livre no tablet: ${(Math.max(0,e.quota-e.usage)/1e9).toFixed(1)} GB.`}catch{}
  $('omSum').textContent=(fs.length?`${fs.length} mapa${fs.length>1?'s':''} guardado${fs.length>1?'s':''}.`:'Ainda não há mapas sem rede.')+est;
  $('omList').innerHTML=fs.map((f,i)=>`<div class="mrow"><div><b>${esc(f.n.replace(/\.pmtiles$/,''))}</b><br><span>${(f.size/1e6).toFixed(0)} MB</span></div><button class="btn ghost sm" type="button" data-omdel="${esc(f.n)}">Apagar</button></div>`).join('');
@@ -1588,7 +1591,7 @@ const alRot=step=>{const al=$('alerts');if(!al)return;const cs=[...al.children];
 const layout=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),z=uiZ(),sgE=$('sgBar'),sg=sgE.classList.contains('on')?sgE.getBoundingClientRect().bottom-wr.top+8:0;
  const man=$('man'),th=$('then'),jv=$('jv');man.style.top=(sg+12)/z+'px';const m=boxB(man,wr);let y=m?m.b+8:sg+12;
  th.style.top=y/z+'px';const t=boxB(th,wr);if(t)y=t.b+8;$('alerts').style.setProperty('--at',y/z+'px');$('alTab').style.setProperty('--at',y/z+'px');try{const sp=document.querySelector('.speed').getBoundingClientRect(),al=$('alerts'),ar=al.getBoundingClientRect();alRot.lim=((ar.left<sp.right&&ar.right>sp.left)?sp.top:wr.bottom)-8;alRot(false)}catch{}
- jv.style.top=(sg+16)/z+'px';const j=boxB(jv,wr);if(j){const hit=[m,t].some(b=>b&&b.r>j.l-6);if(hit)jv.style.top=(y+4)/z+'px'}}
+ jv.style.top=(sg+16)/z+'px';const j=boxB(jv,wr);if(j){const hit=[m,t].some(b=>b&&b.r>j.l-6);if(hit)jv.style.top=(y+4)/z+'px'}try{tunPos()}catch{}}
 
 /* calcular, recalcular, ou comparar com o trânsito */
 const adopt=nr=>{
@@ -1759,7 +1762,14 @@ const tunTick=()=>{const t=tunNow(),el=$('tunTag');if(!el)return;const A=nav.alo
  if(!t){el.classList.remove('on');if(tunTick.dark){tunTick.dark=0;document.body.classList.remove('tunDark');if(!night)document.body.classList.remove('night')}return}
  const len=t.b-t.a,inside=A>=t.a-20;el.classList.add('on');$('tunT').innerHTML=inside?`Túnel <small>faltam ${esc(km(Math.max(0,t.b-A)))}${nav.est?' · posição estimada':''}</small>`:`Túnel · ${esc(km(len))} <small>daqui a ${esc(km(Math.max(0,t.a-A)))}</small>`;
  const key='tun'+Math.round(t.a);if(!inside&&len>=300&&!nav.warned[key]){nav.warned[key]=1;say(`Túnel de ${len>=1000?(len/1000).toFixed(1).replace('.0','').replace('.',',')+' quilómetros':Math.round(len/50)*50+' metros'}.`)}
- if(inside&&!tunTick.dark&&!night&&len>=150){tunTick.dark=1;document.body.classList.add('tunDark','night')}};
+ if(inside&&!tunTick.dark&&!night&&len>=150){tunTick.dark=1;document.body.classList.add('tunDark','night')}try{tunPos()}catch{}};
+/* aviso do túnel: ao centro em cima, mas nunca por cima do cartão da manobra (fica à direita dele) nem do desenho da saída / placas (fica por baixo) */
+const tunPos=()=>{const el=$('tunTag');if(!el||!el.classList.contains('on'))return;const W=el.parentElement.getBoundingClientRect(),vis=x=>x&&x.offsetParent!==null&&getComputedStyle(x).display!=='none';
+ el.style.transform='none';const w=el.offsetWidth;let left=W.width/2-w/2,top=12;const R=id=>{const x=$(id);if(!vis(x))return null;const r=x.getBoundingClientRect();return{l:r.left-W.left,r:r.right-W.left,t:r.top-W.top,b:r.bottom-W.top}};
+ const m=R('man'),th=R('then'),j=R('jv'),g=$('sgBar').classList.contains('on')?R('sgBar'):null;if(g)top=g.b+8;
+ const lb=Math.max(m&&m.t<top+50?m.r+12:0,th&&th.t<top+50?th.r+12:0);if(left<lb)left=lb;
+ if(lb&&lb+w>W.width-12){left=W.width/2-w/2;top=Math.max(top,(th&&th.t<top+50?th.b:m?m.b:0)+8)}else if(j&&left+w>j.l-8&&j.t<top+50)top=Math.max(top,j.b+8);
+ el.style.left=left+'px';el.style.top=top+'px'};
 setInterval(()=>{try{if(!nav.on||nav.sim||!rt)return;const t=tunNow();if(!t){nav.est=0;nav.estAl=null;return}
  const now=Date.now(),v=nav.lastSpd||0;if(now-(nav.fixT||0)<2500||v<3){nav.estAl=null;nav.est=0;return}
  const dt=Math.min(2,(now-(nav.estT||now))/1000||1);nav.estT=now;nav.estAl=Math.min(t.b+300,(nav.estAl??nav.along)+v*dt);nav.est=1;
@@ -2343,7 +2353,7 @@ const startNav=async sim=>{
  if(!sim){const l=tlog[tlog.length-1],gap=!l||Date.now()-l.t>20*60000;if(gap&&!(drvSet&&Date.now()-drvSet.at<20*60000))setTimeout(()=>openDrv(true),1200)}
  if(!sim)tripStart();nav.st0=Date.now();nav.sa0=nav.along||0;nav.mvT=0;nav.vmax=0;nav.fixT0=0;nav.on=true;nav.sim=sim;nav.cc=undefined;nav.lim=null;nav.limC=null;nav.over=0;nav.overT=0;nav.last=0;nav.off=0;follow=true;nav.said={};spoken=new Map();nav.warned={};nav.mult=4;nav.endDone=0;nav.vista=0;nav.endAsk=0;
  $('start').hidden=$('sim').hidden=true;$('stop').hidden=false;$('center').hidden=true;$('search').style.display='none';
- map.getViewPort().setPadding(260,40,40,40);
+ map.getViewPort().setPadding(Math.max(260,omPadT()),40,40,40);
  try{nav.lock=await navigator.wakeLock?.request('screen')}catch{}
  say(sim?'Simulação iniciada. Siga as instruções.':'Navegação iniciada.');
  if(sim){nav.simAlong=nav.along||0;
@@ -2951,7 +2961,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,forbZone,fzCells,openDrv,arrQ,fastAsk,get jvOff(){return jvOff}};
+window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,tunPos,forbZone,fzCells,openDrv,arrQ,fastAsk,get jvOff(){return jvOff}};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
@@ -3020,7 +3030,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12m',VER='v6.8';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12p',VER='v6.8';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
