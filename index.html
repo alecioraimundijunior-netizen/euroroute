@@ -1681,14 +1681,24 @@ const sgPanels=(a,cur)=>{const L=a.direction==='left',g=a.sgn||{},ln=jvLanes(a),
  return L?[take,oth]:[oth,take]};
 const sgArrow={s:'M0,12 V-12 M-7,-5 0,-12 7,-5',sr:'M-5,12 L-5,6 L5,-10 M-3,-10 5,-10 5,-2',sl:'M5,12 L5,6 L-5,-10 M3,-10 -5,-10 -5,-2',r:'M-6,12 V-2 Q-6,-8 0,-8 H8 M3,-13 8,-8 3,-3',l:'M6,12 V-2 Q6,-8 0,-8 H-8 M-3,-13 -8,-8 -3,-3'};
 const refBadge=t=>{const c=/^E\d/.test(t)?'e':/^(A|M|AP|AG|IP|IC|R)\d/i.test(t)?'a':'n';return`<i class="rb-${c}">${esc(t)}</i>`};
-const showSG=(a,dist,cur)=>{const el=$('sgBar');const on=nav.on&&jvWant(a)&&isSplit(a)&&dist<2000&&dist>5;
+/* tocar no ecrã (mapa) ou na própria caixa fecha a imagem da saída / as placas de cima desta manobra; a da manobra seguinte volta a aparecer */
+let jvOff=null;
+{const W=document.querySelector('.mapw');let t0=null;
+ const shown=()=>$('jv').style.display==='block'||$('sgBar').classList.contains('on');
+ const close=()=>{if(!rt||!shown())return false;const cur=showJV.k||rt.acts.find(x=>x.off===+String(showSG.k||'').split('|')[0]);if(!cur)return false;jvOff=cur;
+  const j=$('jv');j.style.display='none';showJV.k=null;const g=$('sgBar');if(g.classList.contains('on')){g.classList.remove('on');showSG.k=null;W.style.setProperty('--sgH','0px')}
+  try{const L=rt.cum&&nav.along!=null?jvOff.off-nav.along:0;showMan(jvOff,Math.max(0,L))}catch{}try{layout()}catch{}return true};
+ W.addEventListener('pointerdown',e=>{const tg=e.target;t0=(tg.closest('#map,#omap,#jv,#sgBar')&&!tg.closest('button,.maplibregl-ctrl'))?{x:e.clientX,y:e.clientY,t:Date.now()}:null},true);
+ W.addEventListener('pointerup',e=>{if(!t0)return;const ok=Math.hypot(e.clientX-t0.x,e.clientY-t0.y)<12&&Date.now()-t0.t<500;t0=null;if(ok)close()},true);
+ window.jvClose=close}
+const showSG=(a,dist,cur)=>{const el=$('sgBar');const on=nav.on&&jvWant(a)&&isSplit(a)&&dist<2000&&dist>5&&jvOff!==a;
  if(!on){if(el.classList.contains('on')){el.classList.remove('on');showSG.k=null;$('map').parentElement.style.setProperty('--sgH','0px');layout()}return}
  const key=a.off+'|'+!!a.sgn+'|'+!!a.osm;if(showSG.k!==key){showSG.k=key;showSG.no=0;const P=sgPanels(a,cur);
   /* só mostra as placas se houver exatamente um lado a seguir e se esse lado tiver número ou destino: com dúvida, não abre nada */
   if(!P||P.filter(p=>p.on).length!==1||!P.some(p=>p.on&&(p.refs.length||p.names.length))){showSG.no=1;if(el.classList.contains('on')){el.classList.remove('on');$('map').parentElement.style.setProperty('--sgH','0px');layout()}return}
   el.innerHTML=P.map(p=>`<div class="sgp${p.on?' on':''}"><div class="sgr">${p.refs.slice(0,3).map(refBadge).join('')}</div><div class="sgn">${esc(p.names.slice(0,2).join('  ·  ')||'')}</div>${p.on?'<div class="sgd" id="sgD"></div>':''}<div class="sga">${p.ar.slice(0,5).map(t=>`<svg viewBox="-12 -14 24 28"><path d="${String(t).split(',').map(x=>sgArrow[x]||sgArrow.s).join(' ')}"/></svg>`).join('')}</div></div>`).join('');
   el.classList.add('on')}if(showSG.no)return;{const d=$('sgD');if(d)d.textContent=km(dist)}$('man').style.display='none';requestAnimationFrame(()=>{$('map').parentElement.style.setProperty('--sgH',(el.offsetHeight+8)+'px');layout()})};
-const showJV=(a,dist)=>{if(jvWant(a)&&dist<3500&&navigator.onLine)jvFetch(a);const el=$('jv');if(!nav.on||!jvWant(a)||isSplit(a)||dist>1500||dist<8){if(el.style.display!=='none'){el.style.display='none';showJV.k=null;layout()}return}
+const showJV=(a,dist)=>{if(jvWant(a)&&dist<3500&&navigator.onLine)jvFetch(a);const el=$('jv');if(!nav.on||!jvWant(a)||isSplit(a)||dist>1500||dist<8||jvOff===a){if(el.style.display!=='none'){el.style.display='none';showJV.k=null;layout()}return}
  if(showJV.k!==a||showJV.n!==night){el.innerHTML=jvSvg(a,dist);showJV.k=a;showJV.n=night}else{const d=$('jvD');if(d)d.textContent=km(dist)}if(el.style.display!=='block'){el.style.display='block'}$('man').style.display='none';layout()};
 
 /* navegação ao vivo */
@@ -2843,7 +2853,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps};
+window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,get jvOff(){return jvOff}};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
@@ -2912,7 +2922,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12d',VER='v6.1';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12e',VER='v6.2';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
