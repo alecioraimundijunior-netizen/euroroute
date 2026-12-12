@@ -2699,6 +2699,8 @@ const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ')
   if(!sItems.length){const c=herePos();const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&categories=${cats}&limit=40&lang=pt-PT`);sItems=(d.items||[]).map(x=>({nm:ptNm(x.title),sub:x.address?.label||'',pos:x.position,k:km(x.distance||0)}));
    /* sem rota: com o camião a andar, só os que ficam à frente (no sentido em que vai) */
    const hd=nav.pos?.head??lastGps?.head;if(hd!=null&&!isNaN(hd)&&(nav.lastSpd||0)>2){const fr=sItems.filter(x=>Math.abs(((bearing(c,x.pos)-hd)+540)%360-180)<80);if(fr.length)sItems=fr}}
+  /* tira o destino final e os pontos de passagem já escolhidos */
+  const tk=[rt?.pts?.[rt.pts.length-1],pinDest?.position,...wps.map(w=>w.pos)].filter(p=>p&&p.lat!=null);if(tk.length)sItems=sItems.filter(x=>!x.pos||!tk.some(p=>hav(p,x.pos)<300));
   sItems=sItems.filter(f)}
  else if(sKind==='saved'){sItems=[...favs.map(x=>({nm:x.nm,sub:'Parque guardado'+(x.city?' · '+x.city:''),pos:x.pos})),...myPois.map(m=>({nm:m.nm,sub:'★ '+(PCAT[m.cat]||PCAT.other)[2],pos:{lat:m.lat,lng:m.lng}}))].filter(f);sItems.forEach(x=>x.k=distTxt(x.pos));sRender.empty=myPois.length||favs.length?'Nada encontrado.':'Ainda não tem pontos guardados. Importe-os em Configurações.'}
  else if(sKind==='hist'){sItems=recent.map(r=>({nm:r.label,sub:r.q&&r.q!==r.label?r.q:'',pos:r.pos,q:r.q})).filter(f);sRender.empty='Ainda não há destinos no histórico.'}
@@ -3070,7 +3072,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12u',VER='v7.1';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12v',VER='v7.1';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
