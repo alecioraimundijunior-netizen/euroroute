@@ -643,7 +643,14 @@ const tzAt=al=>{try{if(!rt)return null;const A=al==null?rt.dist:Math.min(al,rt.d
 const tzOff=(d,tz)=>{try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23',day:'2-digit'}).formatToParts(d),g=t=>+p.find(x=>x.type===t).value;let m=(g('hour')*60+g('minute'))-(d.getHours()*60+d.getMinutes());const dd=g('day')-d.getDate();if(dd)m+=dd===1||dd<-20?1440:-1440;return m}catch{return 0}};
 const clockL=(d,al,tag=true)=>{const tz=tzAt(al);if(!tz)return clock(d);let t;try{t=d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit',timeZone:tz})}catch{return clock(d)}const o=tzOff(d,tz);return t+(tag&&o?` (hora local, ${o>0?'+':'−'}${Math.abs(o)/60} h)`:'')};
 
-const short=t=>(t||'').replace(/\s*Desloque-se.*$/,'').replace(/\.$/,'');
+/* estradas europeias (E-xx): só se mostram/dizem quando a estrada não tem outro número (A63, A10, N2…) */
+const ERX=/\bE[- ]?\d{1,3}\b/,isE=v=>/^\s*E[- ]?\d{1,3}\s*$/.test(String(v||''));
+const noE=t=>{let s=String(t||'');if(!ERX.test(s))return s;const other=s.replace(/\bE[- ]?\d{1,3}\b/g,'');if(!/\b[A-Z]{1,4}[- ]?\d{1,4}\b/.test(other))return s;
+ return s.replace(/\s*\(\s*E[- ]?\d{1,3}\s*\)/g,'').replace(/\s*[\/,;·|]\s*E[- ]?\d{1,3}\b/g,'').replace(/\bE[- ]?\d{1,3}\s*[\/,;·|]\s*/g,'').replace(/\s{2,}/g,' ').trim()};
+const noESign=L=>{if(!Array.isArray(L))return L;const rn=L.filter(x=>x?.routeNumber?.value);if(rn.some(x=>!isE(x.routeNumber.value))&&rn.some(x=>isE(x.routeNumber.value)))return L.filter(x=>!(x?.routeNumber&&isE(x.routeNumber.value)));return L};
+const noERoute=r=>{try{(r.acts||[]).forEach(a=>{a.instruction=noE(a.instruction);a.road=noE(a.road);if(a.sign)a.sign=noESign(a.sign);if(isE(a.next)){const o=(String(a.road||'').match(/\b(?!E[- ]?\d)[A-Z]{1,4}[- ]?\d{1,4}\b/)||[])[0];if(o)a.next=o}});
+ const sp=r.spans||[];for(let i=0;i<sp.length;i++){const x=sp[i];if(isE(x.road)){const a=(r.acts||[]).filter(q=>q.idx<=x.idx).pop();const o=(String(a?.road||'').match(/\b(?!E[- ]?\d)[A-Z]{1,4}[- ]?\d{1,4}\b/)||[])[0];if(o)x.road=o}}}catch{}return r};
+const short=t=>noE(t||'').replace(/\s*Desloque-se.*$/,'').replace(/\.$/,'');
 const toast=t=>{$('toast').onclick=null;$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').style.display='none',5000)};
 const tick=()=>$('clock').textContent=clock(new Date());setInterval(tick,10000);tick();
 
@@ -673,7 +680,7 @@ let sq=[],sBusy=false,sNow='';
 const sysP=t=>new Promise(res=>{let ok=0;const f=()=>{if(!ok){ok=1;res()}};try{const u=new SpeechSynthesisUtterance(t);u.lang=ptVoice?.lang||'pt-PT';if(ptVoice)u.voice=ptVoice;const k=vTone();u.pitch=Math.max(.1,Math.min(2,k.p*vPit));u.rate=Math.max(.5,Math.min(1.6,k.r*vRat));u.onend=f;u.onerror=f;speechSynthesis.speak(u)}catch{f()}setTimeout(f,Math.max(4000,t.length*110))});
 const sRun=async()=>{if(sBusy)return;let it;while((it=sq.shift())&&Date.now()-it.at>25000);if(!it)return;sBusy=true;sNow=it.t;
  try{if(elKey&&navigator.onLine){const ok=await elSay(it.t);if(!ok)await sysP(it.t)}else await sysP(it.t)}catch{}sBusy=false;sNow='';setTimeout(sRun,120)};
-const sayQ=(t,pri)=>{if(!t||!voiceOn||sndMode==='mute')return;t=String(t);if(t===sNow||sq.some(x=>x.t===t))return;const it={t,at:Date.now(),pri:!!pri};
+const sayQ=(t,pri)=>{if(!t||!voiceOn||sndMode==='mute')return;t=noE(String(t));if(t===sNow||sq.some(x=>x.t===t))return;const it={t,at:Date.now(),pri:!!pri};
  if(pri){const i=sq.findIndex(x=>!x.pri);if(i<0)sq.push(it);else sq.splice(i,0,it)}else sq.push(it);
  while(sq.length>5){const j=sq.findIndex(x=>!x.pri);sq.splice(j<0?0:j,1)}sRun()};
 const sayStop=()=>{sq=[];try{elStop()}catch{}try{speechSynthesis.cancel()}catch{}};
@@ -996,7 +1003,7 @@ const ttSignFill=async r=>{if(!r||r.tt||r.ttSg||!ttKey||!navigator.onLine||!dest
    if(!best.sign?.length&&(sp.length||rn.length)){best.sign=[...rn.map(v=>({routeNumber:{value:v}})),...sp.map(v=>({name:{value:v}}))];ch=1}
    if(!best.next&&rn[0]){best.next=rn[0];ch=1}
    if(ch){best.tts=1;n++}});
-  if(n){showJV.k=null;showSG.k=null;if(nav.on&&r===rt)try{panel(nav.along,true)}catch{}}
+  if(n){noERoute(r);showJV.k=null;showSG.k=null;if(nav.on&&r===rt)try{panel(nav.along,true)}catch{}}
  }catch{}};
 const incSaid=new Set();let incMute=store.get('incMute',{});
 const loadInc=async r=>{
@@ -1321,6 +1328,13 @@ const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const 
   cl.forEach(g=>{omPoiData.push({t:'cluster',o:g.items});f.push({type:'Feature',properties:{i:String(g.items.length),c:'#11151c',k:omPoiData.length-1,s:1.15},geometry:{type:'Point',coordinates:[g.pos.lng,g.pos.lat]}})})}}catch{}
  omap.getSource('erpois').setData({type:'FeatureCollection',features:f})};
 const ttStyCache={};
+/* mapa: esconde os escudos/números das estradas europeias (E 5, E-80…). Lê que campo cada camada de nomes usa e junta um filtro; se uma camada recusar o filtro fica como estava */
+const omNoE=()=>{try{if(!omap)return;if(Date.now()-(omNoE.t||0)<1500){clearTimeout(omNoE.h);omNoE.h=setTimeout(omNoE,1600);return}omNoE.t=Date.now();const st=omap.getStyle();if(!st?.layers)return;let n=0;
+ const props=(v,o=new Set())=>{if(typeof v==='string'){(v.match(/\{([^}]+)\}/g)||[]).forEach(m=>o.add(m.slice(1,-1)))}else if(Array.isArray(v)){if(v[0]==='get'&&typeof v[1]==='string')o.add(v[1]);v.forEach(x=>props(x,o))}return o};
+ const D=['literal',['0','1','2','3','4','5','6','7','8','9',' ','-']],eX=p=>{const v=['to-string',['coalesce',['get',p],'']];return['all',['>=',['length',v],2],['==',['slice',v,0,1],'E'],['in',['slice',v,1,2],D]]};
+ st.layers.forEach(l=>{if(l.type!=='symbol'||/^er-/.test(l.id)||l.metadata?.erNoE)return;const tf=l.layout?.['text-field'];if(!tf)return;const ps=[...props(tf)];
+  const shieldy=/shield|route|ref|number|road[-_]?num/i.test(l.id);const use=ps.filter(p=>shieldy||/ref|shield|route|num/i.test(p));if(!use.length)return;
+  const nf=['!',['any',...use.map(eX)]];try{const f=omap.getFilter(l.id);if(JSON.stringify(f||'').includes('["literal",["0","1"'))return;omap.setFilter(l.id,f?['all',f,nf]:nf,{validate:true});n++}catch{}});omNoE.n=n}catch{}};
 const omStyleTT=async()=>{const k=night?'dark':'light',u=`https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1&key=${encodeURIComponent(ttKey)}&map=basic_street-${k}-driving&trafficFlow=flow_relative-${k}`;
  const st=JSON.parse(JSON.stringify(ttStyCache[k]||(ttStyCache[k]=await fetch(u).then(r=>{if(!r.ok)throw new Error('TomTom '+r.status);return r.json()}))));
  /* ordem: tudo o que é desenho do mapa em baixo, depois a linha azul da rota, e por cima TODOS os nomes, números e escudos das estradas (nunca tapados pela rota) */
@@ -1349,7 +1363,7 @@ const omInit=()=>omReady||(omReady=(async()=>{
   for(const a of order){const t=await a.p.getZxy(z,x,y).catch(()=>null);if(t&&t.data)return{data:new Uint8Array(t.data)}}return{data:new Uint8Array()}});
  const c=map?map.getCenter():{lat:39.6,lng:-8.4};
  const st0=await omStyleNow();omap=new maplibregl.Map({container:'omap',style:st0,transformRequest:omTx,maxPitch:60,center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
- omap.on('styleimagemissing',e=>{if(/^rs:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,forbImg(e.id),{pixelRatio:2})}catch{}});omap.on('moveend',()=>{clearTimeout(omForbT);omForbT=setTimeout(()=>{try{loadForb()}catch{}},600)});omap.on('styledata',()=>{if(forbFeat.size)setTimeout(forbOm,0)});
+ omap.on('styleimagemissing',e=>{if(/^rs:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,forbImg(e.id),{pixelRatio:2})}catch{}});omap.on('moveend',()=>{clearTimeout(omForbT);omForbT=setTimeout(()=>{try{loadForb()}catch{}},600)});omap.on('styledata',()=>{if(forbFeat.size)setTimeout(forbOm,0);setTimeout(omNoE,0)});
  omap.on('click','er-pois',e=>{const k=e.features?.[0]?.properties?.k;const d=omPoiData[k];if(d)d.t==='wp'?wpTap(d.o):d.t==='via'?viaTap():d.t==='cluster'?openCluster(d.o):openPoi(d)});
  /* qualquer gesto do motorista (arrastar, beliscar para zoom, rodar, inclinar, roda do rato) solta o mapa do camião logo no início;
     enquanto o dedo está no ecrã a câmara automática não mexe no mapa (antes lutava com o gesto e o mapa parecia travado) */
@@ -1608,7 +1622,7 @@ const layout=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),z=
 
 /* calcular, recalcular, ou comparar com o trânsito */
 const adopt=nr=>{
- rt=nr;nav.i=0;nav.along=0;nav.said={};(rt.stops||[]).forEach((x,k)=>{const a=rt.cum[rt.ends[k]];if(x.kind==='park')rt.viaAlong=a;else if(x.ref)x.ref.along=a});
+ noERoute(nr);rt=nr;nav.i=0;nav.along=0;nav.said={};(rt.stops||[]).forEach((x,k)=>{const a=rt.cum[rt.ends[k]];if(x.kind==='park')rt.viaAlong=a;else if(x.ref)x.ref.along=a});
  drawRoute();if(poiGrp){map.removeObject(poiGrp);poiGrp=null}alerts(rt.dur-rt.base);
  loadFuel(rt);loadInc(rt);loadCams(rt);
  $('nrBtn').hidden=true;
@@ -3053,7 +3067,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12r',VER='v7.0';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12t',VER='v7.0';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
