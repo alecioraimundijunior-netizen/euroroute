@@ -141,6 +141,12 @@ body.sideOff .side{display:none!important}body.sideOff .sgBar{right:12px}body.si
 .setD .chk input::before{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 5px #0004;transition:transform .2s}
 .setD .chk input:checked{background:var(--route)}.setD .chk input:checked::before{transform:translateX(20px)}
 .setD .hint{font-size:13px}.setD .seg button{font-family:Figtree,sans-serif}.setH .xa{position:absolute;right:16px;top:16px;margin:0;float:none}.setD .chips{flex-wrap:wrap}.setF{position:sticky;bottom:0;background:var(--panel);padding:10px 16px;border-top:1px solid var(--line);margin:0}
+.fzDlg{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:radial-gradient(circle,#d7192033,#7f1d1d99);animation:fzP 1.2s ease-in-out infinite alternate}.fzDlg.on{display:flex}
+@keyframes fzP{from{background-color:#0000}to{background-color:#d7192040}}
+.fzBox{zoom:var(--uiz,1);width:min(520px,88%);background:#fff;color:#111;border-radius:26px;border:6px solid #d71920;padding:24px 26px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;box-shadow:0 30px 70px -20px #000c}
+.fzTri{width:150px;height:132px;animation:fzB .6s ease-in-out infinite alternate}@keyframes fzB{to{transform:scale(1.07)}}
+.fzT{font:900 30px/1.1 Figtree,sans-serif;color:#d71920;letter-spacing:.01em}.fzW{font:800 19px Figtree,sans-serif;background:#fee2e2;color:#7f1d1d;border-radius:12px;padding:6px 12px}
+.fzBox p{margin:6px 0 4px;font:700 18px/1.35 Figtree,sans-serif;color:#222}.fzBox .btn{min-width:200px;font-size:19px;padding:14px 22px;background:#d71920}
 .lhide{visibility:hidden!important}.side.lhide{display:none!important}.side .lhide{display:none!important}.mapw.lyEdit #man.lyDemo,.mapw.lyEdit #jv.lyDemo{display:block!important}
 .noOvt{position:absolute;right:16px;top:16px;width:84px;height:84px;z-index:5;display:none;filter:drop-shadow(0 6px 12px #0006)}.noOvt.on,.mapw.lyEdit .noOvt{display:block}
 .workBox{position:absolute;left:12px;bottom:118px;z-index:5;background:var(--route);color:#fff;border-radius:12px;padding:6px 9px;display:none;flex-direction:column;align-items:center;min-width:70px;box-shadow:0 8px 20px -10px #000a;line-height:1.15}.workBox.on,.mapw.lyEdit .workBox{display:flex}.workBox b{font-size:20px;font-weight:800}.workBox small{font-size:12px;font-weight:700;opacity:.9}
@@ -327,6 +333,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
   <div class="workBox" id="workBox" title="Martelos parado"><small>Martelos</small><b id="wbNow">0:00</b><small id="wbDay"></small></div>
   <div class="lyBar card" id="lyBar"><b id="lyGrip" style="cursor:move;touch-action:none">✥ Personalizar ecrã <small style="font-weight:600;color:var(--mute)">(arraste aqui para mover este quadro)</small></b><span class="hint">Arraste as caixas. Use − e + para o tamanho. Para esconder uma informação, toque no nome dela (fica riscado). Toque outra vez para voltar a mostrar.</span><div class="lyChips" id="lyChips"></div><div class="lySide">Largura do painel da direita <button type="button" id="lySideM" aria-label="Mais estreito">−</button><b id="lySideW"></b><button type="button" id="lySideP" aria-label="Mais largo">+</button></div><div class="row"><button class="btn ghost sm" type="button" id="lyBarReset">Repor original</button><button class="btn sm" type="button" id="lyDone">Concluído</button></div></div>
   <div class="card stopAsk" id="stopAsk"><b>Camião parado. O que está a fazer?</b><div class="actRow"><button type="button" data-a="rest" class="a-rest">Pausa</button><button type="button" data-a="work" class="a-work">Trabalho<small>martelos</small></button><button type="button" data-a="avail" class="a-avail">Disponibilidade</button></div><span class="sa-hint">Se não tocar, conta como pausa.</span></div>
+  <div class="fzDlg" id="fzDlg" role="alertdialog" aria-live="assertive"><div class="fzBox"><svg viewBox="0 0 120 106" class="fzTri"><path d="M60 6 114 100H6z" fill="#ffd60a" stroke="#111" stroke-width="7" stroke-linejoin="round"/><rect x="54" y="34" width="12" height="38" rx="5" fill="#111"/><circle cx="60" cy="85" r="7" fill="#111"/></svg><b class="fzT">ZONA PROIBIDA PARA O SEU CAMIÃO</b><span class="fzW" id="fzWhy"></span><p>Saia daqui assim que for seguro.<br>A responsabilidade é do condutor.</p><button type="button" class="btn" id="fzOk">Entendi</button></div></div>
   <div class="card toast" id="toast"></div>
   <div class="card busy" id="busy" hidden><span class="spin"></span><b id="busyT">A calcular a rota…</b></div>
   <div class="card listen" id="listen" aria-live="polite"><b id="listenH">A ouvir…</b><span id="listenT"></span></div>
@@ -1836,7 +1843,7 @@ const gpsStart=()=>{if(!navigator.geolocation)return;try{if(nav.watch!=null)navi
  nav.watch=navigator.geolocation.watchPosition(gpsFix,
   e=>{if(e.code===1){toast('O GPS está bloqueado para o EuroRoute. Autorize a localização nas definições do tablet.');return}},{enableHighAccuracy:true,maximumAge:1000,timeout:20000})};
 /* parado ou devagar, o tablet pode não mandar posições novas (o GPS só avisa quando muda): antes de dizer "sem sinal" pergunta a posição diretamente */
-const gpsFix=g=>{nav.fixT=Date.now();gpsChk.fail=0;if(nav.gpsLost){nav.gpsLost=0;toast('Sinal GPS de volta')}onPos({lat:g.coords.latitude,lng:g.coords.longitude,speed:g.coords.speed,head:g.coords.heading})};
+const gpsFix=g=>{try{forbZone({lat:g.coords.latitude,lng:g.coords.longitude,speed:g.coords.speed})}catch{}nav.fixT=Date.now();gpsChk.fail=0;if(nav.gpsLost){nav.gpsLost=0;toast('Sinal GPS de volta')}onPos({lat:g.coords.latitude,lng:g.coords.longitude,speed:g.coords.speed,head:g.coords.heading})};
 const gpsChk=()=>{if(gpsChk.busy)return;gpsChk.busy=1;navigator.geolocation.getCurrentPosition(g=>{gpsChk.busy=0;if(nav.on)gpsFix(g)},e=>{gpsChk.busy=0;if(!nav.on)return;gpsChk.fail=(gpsChk.fail||0)+1;gpsStart();
  if(gpsChk.fail>=2&&!nav.gpsLost&&!tunNow()){nav.gpsLost=1;toast('A procurar sinal GPS…');say('Sem sinal de GPS. A tentar de novo.')}},{enableHighAccuracy:true,maximumAge:5000,timeout:15000})};
 setInterval(()=>{if(!nav.on||nav.sim||!navigator.geolocation)return;if(Date.now()-(nav.fixT||Date.now())>20000)gpsChk()},5000);
@@ -1889,6 +1896,33 @@ const loadForb=async()=>{if(!map||!forbGrp)return;const om=omOn&&omap,z=om?omap.
    ff.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:e.geometry.map(g=>[g.lon,g.lat])}});const G=e.geometry,i0=(G.length-1)>>1,g0=G[i0],g1=G[Math.min(G.length-1,i0+1)],m=G.length%2?G[i0]:{lat:(g0.lat+g1.lat)/2,lon:(g0.lon+g1.lon)/2};forbSigns(e.tags||{}).forEach((ic,j)=>ff.push({type:'Feature',properties:{ic},geometry:{type:'Point',coordinates:[m.lon+j*.00012,m.lat]}}))});forbFeat.set(k,ff);forbOm();
   const g=new H.map.Group();if(mls.getLineStringCount())g.addObject(new H.map.Polyline(mls,{style:{lineWidth:6,strokeColor:'rgba(127,29,29,.85)',lineCap:'round'}}));forbGrp.addObject(g);forbCells.set(k,g);
   if(forbCells.size>60){const [k0,g0]=forbCells.entries().next().value;forbCells.delete(k0);forbFeat.delete(k0);forbOm();try{forbGrp.removeObject(g0)}catch{}}}}catch{}finally{forbBusy=false}};
+/* aviso grande de zona proibida: com o camião a andar em cima de uma estrada proibida para este camião (dados OpenStreetMap), aparece um triângulo grande e a voz avisa.
+   Carrega as estradas proibidas à volta do camião (células de ~5 km), mesmo com o mapa afastado. Precisa de 2 posições seguidas em cima da estrada e no mesmo sentido */
+const fzCells=new Map();let fzBusy=false,fzLast=null,fzHit=0,fzMiss=0,fzWay=null,fzMute=new Set();
+const forbWhy=t=>{const p=P(),no=v=>/^(no|private)$/.test(v||''),f=v=>String(v).replace('.',','),h=numOf(t.maxheight),w=numOf(t['maxweight:hgv']||t.maxweight),wi=numOf(t.maxwidth),l=numOf(t.maxlength),ax=numOf(t['maxaxleload:hgv']||t.maxaxleload);
+ if(h&&h<p.h)return`Altura máxima ${f(h)} m · o seu camião tem ${f(p.h)} m`;if(w&&w<p.w)return`Peso máximo ${f(w)} t · o seu camião tem ${f(p.w)} t`;if(wi&&wi<(p.wi||2.55))return`Largura máxima ${f(wi)} m`;if(l&&l<p.l)return`Comprimento máximo ${f(l)} m · o seu camião tem ${f(p.l)} m`;if(ax&&ax<axLoad())return`Peso por eixo máximo ${f(ax)} t`;
+ if(no(t.hgv)||no(t.goods))return'Proibido a camiões';if(no(t.motor_vehicle))return'Proibido a veículos a motor';return'Estrada proibida para este camião'};
+const fzLoad=async q=>{if(fzBusy||!navigator.onLine||!forbOn)return;const S=.05,cx=Math.floor(q.lng/S),cy=Math.floor(q.lat/S),pk=[P().w,P().h,P().l,P().wi,P().a].join('|');
+ if(fzLoad.pk!==pk){fzLoad.pk=pk;fzCells.clear()}const todo=[];for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const k=(cx+dx)+':'+(cy+dy);if(!fzCells.has(k))todo.push([k,cx+dx,cy+dy,Math.abs(dx)+Math.abs(dy)])}
+ todo.sort((a,b)=>a[3]-b[3]);if(!todo.length)return;fzBusy=true;
+ try{for(const [k,x,y] of todo.slice(0,2)){const bb=`${(y*S).toFixed(3)},${(x*S).toFixed(3)},${((y+1)*S).toFixed(3)},${((x+1)*S).toFixed(3)}`;
+  const d=await ovp(`[out:json][timeout:25];(way[highway][hgv~"^(no|private)$"](${bb});way[highway][goods="no"](${bb});way[highway][motor_vehicle~"^(no|private)$"](${bb});way[highway][maxheight](${bb});way[highway][maxweight](${bb});way[highway]["maxweight:hgv"](${bb});way[highway][maxwidth](${bb});way[highway][maxlength](${bb});way[highway][maxaxleload](${bb});way[highway]["maxaxleload:hgv"](${bb}););out tags geom;`);
+  if(!d){fzCells.set(k,{t:Date.now(),w:[],fail:1});continue}
+  fzCells.set(k,{t:Date.now(),w:(d.elements||[]).filter(e=>e.geometry?.length>1&&forbBad(e.tags||{})).map(e=>({id:e.id,t:e.tags||{},g:e.geometry.map(g=>({lat:g.lat,lng:g.lon}))}))});
+  if(fzCells.size>40)fzCells.delete(fzCells.keys().next().value)}}catch{}finally{fzBusy=false}
+ for(const [k,v] of fzCells)if(v.fail&&Date.now()-v.t>60000)fzCells.delete(k)};
+const fzShow=(w)=>{const el=$('fzDlg');if(!w){if(el.classList.contains('on')){el.classList.remove('on')}return}
+ if(el.classList.contains('on')&&fzShow.id===w.id)return;fzShow.id=w.id;$('fzWhy').textContent=forbWhy(w.t);el.classList.add('on');try{navigator.vibrate?.([400,150,400,150,600])}catch{}
+ say('Atenção! Está numa estrada proibida para o seu camião. Saia daqui assim que for seguro.')};
+const forbZone=p=>{try{if(!p||p.est||!forbOn)return;const S=.05;fzLoad(p);
+ const prev=fzLast;let hd=null;if(prev&&hav(prev,p)>=8){hd=bearing(prev,p);fzLast=p}else if(!prev)fzLast=p;
+ const spd=p.speed!=null?p.speed:null;if(hd==null)return;if(spd!=null&&spd<2){return}
+ const cx=Math.floor(p.lng/S),cy=Math.floor(p.lat/S);let hit=null;
+ for(let dx=-1;dx<=1&&!hit;dx++)for(let dy=-1;dy<=1&&!hit;dy++){const c=fzCells.get((cx+dx)+':'+(cy+dy));if(!c)continue;
+  for(const w of c.w){if(fzMute.has(w.id))continue;for(let i=0;i<w.g.length-1;i++){const r=proj(p,w.g[i],w.g[i+1]);if(r.d>9)continue;const df=Math.abs(((bearing(w.g[i],w.g[i+1])-hd)+540)%360-180);
+    if(df<35||(df>145&&w.t.oneway!=='yes')){hit=w;break}}if(hit)break}}
+ if(hit){fzMiss=0;fzHit=fzWay===hit.id?fzHit+1:1;fzWay=hit.id;if(fzHit>=2)fzShow(hit)}
+ else{fzHit=0;if(++fzMiss>=3){fzWay=null;fzShow(null)}}}catch{}};
 let blueGrp=null,blueT=null,blueOn=store.get('blue',true);const blueTiles=new Map();
 const loadBlue=async()=>{
  if(!map||!blueGrp)return;const z=map.getZoom(),zMin=liteOn?10:8;blueGrp.setVisibility(blueOn&&z>=zMin&&!(nav.on&&z>=13));if(!blueOn||z<zMin||(nav.on&&z>=13))return;
@@ -2337,7 +2371,7 @@ const locate2=async(quiet)=>{
  idleWatch();
  }catch(e){if(quiet!==true)toast(e.message)}finally{setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
 /* sem navegação, o ponto azul continua a seguir o GPS (e a posição fica pronta para a próxima rota) */
-const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}if(locMk)locMk.setGeometry(g);try{wxTickW(g)}catch{}},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
+const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;try{forbZone({lat:p.coords.latitude,lng:p.coords.longitude,speed:p.coords.speed})}catch{}const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}if(locMk)locMk.setGeometry(g);try{wxTickW(g)}catch{}},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
 $('locBtn').onclick=()=>locate2();
 /* a navegar e em movimento: mexeu no mapa e largou → ao fim de 10 s sem tocar volta a centrar no camião. Parado, só com o botão da seta */
 {let last=0,dn=0;const touch=()=>{last=Date.now()};
@@ -2859,6 +2893,7 @@ $('menuBtn').onclick=()=>{$('mStop').hidden=$('stop').hidden;$('menuDlg').showMo
 $('mPark').onclick=()=>{$('menuDlg').close();$('parkBtn').click()};$('mStop').onclick=()=>{$('menuDlg').close();$('stop').click()};
 const openSet=()=>{pickVoice();renderVoices();$('s3d').checked=b3d;$('sAz').checked=azOn;omRender();showProf();showPois();$('poiMsg').textContent='';showToll();$('sFerry').checked=avoidX.ferry;$('sTunnel').checked=avoidX.tunnel;if(!$('setDlg').open)$('setDlg').showModal()};
 $('setBtn').onclick=openSet;
+$('fzOk').onclick=()=>{if(fzWay!=null)fzMute.add(fzWay);$('fzDlg').classList.remove('on')};
 /* atalhos no topo das Configurações: um toque salta para a secção */
 {const nv=$('setNav');document.querySelectorAll('#setDlg .sbox').forEach(bx=>{const h=bx.querySelector('.sh');if(!h)return;const b=document.createElement('button');b.type='button';const ic=h.querySelector('.sic')?.textContent||'';b.textContent=ic+'  '+h.textContent.slice(ic.length).replace(/\s*\(.*\)$/,'');b.onclick=()=>bx.scrollIntoView({behavior:'smooth',block:'start'});nv.appendChild(b)});setTimeout(()=>{const x=document.querySelector('#setDlg .xa');if(x)document.querySelector('#setDlg .setH').appendChild(x)},0)}
 $('sTollShow').onchange=e=>{tollShow=e.target.checked;store.set('tollShow',tollShow);showToll()};
@@ -2877,7 +2912,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,get jvOff(){return jvOff}};
+window.__er={get map(){return map},cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,forbZone,fzCells,get jvOff(){return jvOff}};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
@@ -2946,7 +2981,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12f',VER='v6.3';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12g',VER='v6.4';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
