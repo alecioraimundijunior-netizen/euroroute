@@ -368,7 +368,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="setG">
  <div class="sbox" id="sg-rota"><h3 class="sh"><i class="sic">🛣️</i>Rota</h3>
  <label class="chk"><input type="checkbox" id="sToll"><span><b>Evitar portagens</b><br>A rota foge das autoestradas pagas sempre que houver alternativa.</span></label>
- <label class="chk"><input type="checkbox" id="sTollShow"><span><b>Mostrar valor das portagens</b><br>No painel da direita, debaixo da hora de chegada.</span></label>
+ <label class="chk"><input type="checkbox" id="sTollShow"><span><b>Mostrar valor das portagens</b><br>No painel da direita e no aviso de portagem (escrito e falado). Desligado, só avisa que há portagem.</span></label>
  <label class="chk"><input type="checkbox" id="sFerry"><span><b>Evitar ferries</b></span></label>
  <label class="chk"><input type="checkbox" id="sTunnel"><span><b>Evitar túneis</b><br>Útil com carga perigosa (ADR).</span></label>
  </div>
@@ -2485,10 +2485,10 @@ const wxCards=()=>wxNow.map(w=>{const d=w.d?w.along-(nav.along||0):0;return`<div
 /* aviso de portagem: a 1 km diz por voz (com o valor, se a HERE o der) e mostra um cartão nos avisos até passar */
 const tollMoney=(v,cu)=>v==null?'':(cu==='EUR'||!cu?(+v).toFixed(2).replace('.',',')+' €':Math.round(v*100)/100+' '+cu);
 const tollNext=()=>{if(!rt?.tollP?.length||!nav.on)return null;const A=nav.along||0;return rt.tollP.find(x=>x.along>A-60)||null};
-const tollCard=()=>{const t=tollNext();if(!t)return'';const d=t.along-(nav.along||0);if(d>1200)return'';const pr=tollMoney(t.v,t.cu);
+const tollCard=()=>{const t=tollNext();if(!t)return'';const d=t.along-(nav.along||0);if(d>1200)return'';const pr=tollShow?tollMoney(t.v,t.cu):'';
  return`<div class="card alert no big tollC" data-goa="${t.along}"><span class="ic">€</span><div><strong>Portagem ${d>60?'a '+esc(km(d)):'agora'}</strong><em>${esc([t.nm,pr&&'cerca de '+pr].filter(Boolean).join(' · ')||'Prepare o pagamento')}</em></div></div>`};
 const tollTick=()=>{const t=tollNext();const dd=t?t.along-(nav.along||0):0,key=t?Math.round(t.along)+':'+(dd<=1200?Math.ceil(dd/200):'x'):null;if(key!==tollTick.k){tollTick.k=key;try{if(alerts.t)alerts(alerts.delay||0)}catch{}}
- if(!t)return;const d=t.along-nav.along;if(d<=1050&&d>150&&!nav.warned['toll'+Math.round(t.along)]){nav.warned['toll'+Math.round(t.along)]=1;const pr=tollMoney(t.v,t.cu);say(`Portagem daqui a ${d>700?'1 quilómetro':Math.round(d/100)*100+' metros'}.${pr?' Cerca de '+pr.replace(' €',' euros')+'.':''}`);try{if(alerts.t)alerts(alerts.delay||0)}catch{}}};
+ if(!t)return;const d=t.along-nav.along;if(d<=1050&&d>150&&!nav.warned['toll'+Math.round(t.along)]){nav.warned['toll'+Math.round(t.along)]=1;const pr=tollShow?tollMoney(t.v,t.cu):'';say(`Portagem daqui a ${d>700?'1 quilómetro':Math.round(d/100)*100+' metros'}.${pr?' Cerca de '+pr.replace(' €',' euros')+'.':''}`);try{if(alerts.t)alerts(alerts.delay||0)}catch{}}};
 const regCard=()=>{const x=regionTick.nx,d=x&&rt?x.along-(nav.along||0):0;return`<div class="card alert reg" id="regNm"><div><em>Cidade</em><strong>${esc(regionTick.n)}</strong>${x&&d>0?`<em class="nxC">A seguir: <b>${esc(x.nm)}</b> · ${esc(km(d))}</em>`:''}</div></div>`};
 /* cidade onde está (HERE, no máximo a cada 45 s e 1 km) e a próxima cidade da rota (procura à frente a 3, 6, 10, 15 e 25 km) */
 const cityOf=async q=>{const d=await api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${q.lat.toFixed(5)},${q.lng.toFixed(5)}&lang=pt-PT&limit=1`);const ad=d.items?.[0]?.address||{};return ad.city||ad.county||ad.state||''};
@@ -3082,7 +3082,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12a3',VER='v7.2';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-12a4',VER='v7.2';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
