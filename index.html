@@ -487,6 +487,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="sbox" id="sg-ecra"><h3 class="sh"><i class="sic">📱</i>Ecrã e teclado</h3>
  <p class="hint" style="margin:0 0 8px">Escolha o que aparece no mapa, mude o tamanho e arraste cada caixa para onde quiser.</p>
  <div class="lySlots" data-slots><span>Ecrã guardado:</span><button type="button" data-s="0">Ecrã 1</button><button type="button" data-s="1">Ecrã 2</button><button type="button" data-s="2">Ecrã 3</button></div><div class="row" style="margin-bottom:6px"><button class="btn sm" type="button" id="lyEdit">Personalizar ecrã</button><button class="btn ghost sm" type="button" id="lyReset">Repor ecrã original</button></div>
+ <p class="hint" style="margin:10px 0 6px"><b style="color:var(--ink)">Resumo da rota</b> (toque na velocidade):</p><div class="chips" id="sumSel" style="padding:0 0 8px"><button type="button" data-l="b">Duas colunas</button><button type="button" data-l="a">Secções empilhadas</button></div>
  <label class="chk"><input type="checkbox" id="sKbApp"><span><b>Teclado pequeno da app</b><br>Ao escrever (rotas, locais, pesquisa) aparece um teclado pequeno em baixo que não tapa os resultados. Desligado, volta o teclado do tablet.</span></label>
  </div>
  <div class="sbox" id="sg-gps"><h3 class="sh"><i class="sic">🛰️</i>GPS com o tablet na bateria</h3>
@@ -3159,7 +3160,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  const sw=$('sKbApp');if(sw){sw.checked=kbOn;sw.onchange=()=>{kbOn=sw.checked;store.set('kbApp',kbOn);document.body.classList.toggle('kbApp',kbOn);document.querySelectorAll('[inputmode="none"]').forEach(x=>x.removeAttribute('inputmode'));hide()}}}
 
 /* resumo da rota: tocar no círculo da velocidade abre um painel grande com chegada, tempos, médias e o próximo ponto de passagem */
-{window.sumLay=store.get('sumLay','a');const T=(k,v,sub,c='')=>`<div class="smt ${c}"><small>${k}</small><b>${v}</b>${sub?`<i>${sub}</i>`:''}</div>`;
+{window.sumLay=store.get('sumLay','b');const T=(k,v,sub,c='')=>`<div class="smt ${c}"><small>${k}</small><b>${v}</b>${sub?`<i>${sub}</i>`:''}</div>`;
  const dur=sec=>{const m=Math.max(0,Math.round(sec/60));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
  const fill=()=>{const now=Date.now(),sp=nav.pos?.speed!=null?Math.round(nav.pos.speed*3.6):null,along=nav.along||0;let h='';
   const dt=nav.on&&nav.st0?(now-nav.st0)/1000:0,dd=nav.on?Math.max(0,along-(nav.sa0||0)):0,avg=dt>60?dd/dt*3.6:null,mv=(nav.mvT||0)/1000,avgM=mv>60?dd/mv*3.6:null;
@@ -3181,9 +3182,9 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
     h+=`<h3 class="sGrp">🚛 A viagem</h3>`+stats.map(([k,v,sub,c])=>T(k,v,sub,(c||'')+(k==='Condução restante'?' wide':''))).join('')}}
   $('sumBody').classList.toggle('lb',sumLay==='b'&&!!(rt&&dest));$('sumBody').innerHTML=h};
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
- $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
+ $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13o',VER='v8.0';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13p',VER='v8.0';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
