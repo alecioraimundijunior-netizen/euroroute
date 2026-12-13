@@ -1849,11 +1849,11 @@ function jvSvgR(a,dist){const W=470,nt=night,L=a.direction==='left',{nums,names,
  g+=PL(line(z=>nO*LW,z0,zs),dash);if(fork)g+=PL(line(z=>nO*LW-sh(z),zs),solid);
  g+=PL(line(z=>-1.2-(fork?sh(z):0)),`stroke="#b9c2cc" stroke-width="3"`);
  /* setas brancas largas no asfalto, uma por faixa a seguir */
- const [ti0,tn,td]=br[1];for(let i=0;i<tn;i++){const xc=z=>(ti0+i+.5)*LW+td(z),za=z0+1.2,zb=zs+(tn>1?(fork?9:8):(fork?18:21)),aw=.75,zz=Z.filter(z=>z>=za&&z<=zb),
+ const [ti0,tn,td]=br[1];for(let i=0;i<tn;i++){const xc=z=>(ti0+i+.5)*LW+td(z),za=z0+1.2,zb=zs+(tn>1?(fork?9:8):(fork?22:24)),aw=.75,zz=Z.filter(z=>z>=za&&z<=zb),
   e=zz[zz.length-1],e2=e+.01,dx=(xc(e2)-xc(e))/.01,ul=Math.hypot(dx,1),ux=dx/ul,uz=1/ul,hl=4.4,hw=2.1;
   /* corpo da seta no chão; a ponta é desenhada já no ecrã, para não ficar esticada pela perspetiva */
-  const Ls=zz.map(z=>pj(xc(z)-aw,z)),Rs=zz.map(z=>pj(xc(z)+aw,z)),n=Ls.length,E=pj(xc(e),e),E1=pj(xc(e+4),e+4),vx=E1[0]-E[0],vy=E1[1]-E[1],vl=Math.hypot(vx,vy)||1,ux2=tn>1?0:vx/vl,uy2=tn>1?-1:vy/vl;
-  const sw=Math.hypot(Ls[n-1][0]-Rs[n-1][0],Ls[n-1][1]-Rs[n-1][1]),hw2=tn>1?sw*1.1:Math.max(11,sw*1.5),hl2=tn>1?sw*1.9:Math.max(17,sw*2);
+  const Ls=zz.map(z=>pj(xc(z)-aw,z)),Rs=zz.map(z=>pj(xc(z)+aw,z)),n=Ls.length,E=pj(xc(e),e),E1=pj(xc(e+3),e+3),vx=E1[0]-E[0],vy=E1[1]-E[1],vl=Math.hypot(vx,vy)||1,ux2=tn>1?0:vx/vl,uy2=tn>1?-1:vy/vl;
+  const sw=Math.hypot(Ls[n-1][0]-Rs[n-1][0],Ls[n-1][1]-Rs[n-1][1]),hw2=tn>1?sw*1.1:Math.max(15,sw*1.7),hl2=tn>1?sw*1.9:Math.max(24,sw*2.3);
   const tip=[E[0]+ux2*hl2,E[1]+uy2*hl2],b1=[E[0]-uy2*hw2,E[1]+ux2*hw2],b2=[E[0]+uy2*hw2,E[1]-ux2*hw2];
   const near=(q,c)=>Math.hypot(q[0]-c[0],q[1]-c[1]);const [bl,br2]=near(b1,Ls[n-1])<near(b2,Ls[n-1])?[b1,b2]:[b2,b1];
   const P=[...Ls,bl,tip,br2,...Rs.reverse()].map(f).join(' ');
