@@ -134,7 +134,7 @@ body.sideOff .side{display:none!important}body.sideOff .sgBar{right:12px}body.si
 .setH{position:sticky;top:0;z-index:3;background:var(--panel);padding:18px 64px 10px 22px;border-bottom:1px solid var(--line);box-shadow:0 6px 16px -12px #0005}.setH h2{margin:0 0 10px}
 .setNav{outline:none;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.setNav::-webkit-scrollbar{display:none}
 .setNav button{flex:none;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:7px 12px;font:700 13px Figtree,sans-serif;cursor:pointer;white-space:nowrap}.setNav button:active{background:var(--route);color:#fff}
-.setG{columns:2 380px;column-gap:14px;padding:14px 16px 4px}
+.setG{columns:2 380px;column-gap:14px;padding:14px 16px 4px}.setD.tabbed .setG{columns:1;min-height:52dvh}.setD.tabbed .setNav{flex-wrap:wrap;overflow:visible}.setD.tabbed .sbox:not(.cur){display:none}.setNav button.on{background:var(--route);color:#fff;border-color:var(--route)}
 .setD .sbox{break-inside:avoid;display:inline-block;width:100%;box-sizing:border-box;margin:0 0 14px;padding:4px 16px 12px;border-radius:18px;background:var(--panel);box-shadow:0 6px 18px -10px #0004;scroll-margin-top:120px}
 .setD .sh{display:flex;align-items:center;gap:10px;margin:12px 0 6px;font-size:17px;color:var(--ink);text-transform:none;letter-spacing:0}
 .sic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-style:normal;font-size:18px;background:color-mix(in srgb,var(--route) 14%,transparent);color:var(--route);flex:none}
@@ -1959,7 +1959,7 @@ setInterval(()=>{if(!nav.on||nav.sim||!navigator.geolocation)return;const age=Da
 /* GPS perdido com o tablet só na bateria: explica uma vez por dia o que mudar no tablet (o Android corta a potência do GPS para poupar bateria) */
 let batt=null;try{navigator.getBattery?.().then(b=>batt=b).catch(()=>{})}catch{}
 const gpsBattTip=()=>{try{if(!batt||batt.charging)return;const d=new Date().toDateString();if(store.get('gpsTipD','')===d)return;store.set('gpsTipD',d);
- const t=$('toast');toast('GPS parou com o tablet na bateria. Toque aqui para ver como resolver.');clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',15000);t.onclick=()=>{t.style.display='none';openSet();setTimeout(()=>$('sg-gps')?.scrollIntoView({block:'start'}),300)}}catch{}};
+ const t=$('toast');toast('GPS parou com o tablet na bateria. Toque aqui para ver como resolver.');clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',15000);t.onclick=()=>{t.style.display='none';openSet();setTimeout(()=>setTab('sg-gps'),100)}}catch{}};
 document.addEventListener('visibilitychange',async()=>{if(document.hidden||!nav.on||nav.sim)return;gpsStart();try{if(!nav.lock||nav.lock.released)nav.lock=await navigator.wakeLock?.request('screen')}catch{}});
 const lerpH=(a,b,k)=>{const d=((b-a+540)%360)-180;return(a+d*k+360)%360};
 const camTo=(at,h)=>{const now=performance.now();const c=cam.cur;
@@ -3049,8 +3049,9 @@ $('errSend').onclick=async()=>{const L=JSON.parse(localStorage.getItem('er.errs'
  try{if(navigator.share){await navigator.share({title:'Erros EuroRoute',text:t});return}}catch(e){if(e?.name==='AbortError')return}
  try{await navigator.clipboard.writeText(t);toast('Texto dos erros copiado. Cole no WhatsApp ou num email.')}catch{$('errList').textContent=t;toast('Copie o texto que aparece em “Últimos erros da app”.')}};
 $('fzDlg').addEventListener('pointerup',()=>fzSmall());$('alerts').addEventListener('click',e=>{if(e.target.closest('[data-fz]'))fzBig()});
-/* atalhos no topo das Configurações: um toque salta para a secção */
-{const nv=$('setNav');document.querySelectorAll('#setDlg .sbox').forEach(bx=>{const h=bx.querySelector('.sh');if(!h)return;const b=document.createElement('button');b.type='button';const ic=h.querySelector('.sic')?.textContent||'';b.textContent=ic+'  '+h.textContent.slice(ic.length).replace(/\s*\(.*\)$/,'');b.onclick=()=>bx.scrollIntoView({behavior:'smooth',block:'start'});nv.appendChild(b)});setTimeout(()=>{const x=document.querySelector('#setDlg .xa');if(x)document.querySelector('#setDlg .setH').appendChild(x)},0)}
+/* separadores das Configurações: um toque mostra só essa secção (menos coisas no ecrã) */
+const setTab=id=>{const d=$('setDlg');if(!$(id))id='sg-rota';d.classList.add('tabbed');d.querySelectorAll('.sbox').forEach(b=>b.classList.toggle('cur',b.id===id));d.querySelectorAll('#setNav button').forEach(b=>{const on=b.dataset.sg===id;b.classList.toggle('on',on);if(on)try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch{}});try{d.querySelector('.setG').scrollTop=0;$('setForm').scrollTop=0}catch{}store.set('setTab',id)};
+{const nv=$('setNav');document.querySelectorAll('#setDlg .sbox').forEach(bx=>{const h=bx.querySelector('.sh');if(!h)return;const b=document.createElement('button');b.type='button';const ic=h.querySelector('.sic')?.textContent||'';b.textContent=ic+'  '+h.textContent.slice(ic.length).replace(/\s*\(.*\)$/,'');b.dataset.sg=bx.id;b.onclick=()=>setTab(bx.id);nv.appendChild(b)});setTab(store.get('setTab','sg-rota'));setTimeout(()=>{const x=document.querySelector('#setDlg .xa');if(x)document.querySelector('#setDlg .setH').appendChild(x)},0)}
 $('sTollShow').onchange=e=>{tollShow=e.target.checked;store.set('tollShow',tollShow);showToll()};
 $('sToll').onchange=e=>setToll(e.target.checked);
 const setAv=(k,v)=>{avoidX[k]=v;store.set('avoidX',avoidX);toast((v?'A evitar ':'A permitir ')+(k==='ferry'?'ferries':'túneis'));replan()};
@@ -3144,7 +3145,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13l',VER='v7.8';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13m',VER='v7.9';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
