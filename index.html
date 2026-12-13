@@ -173,7 +173,7 @@ body.sideOff .side{display:none!important}body.sideOff .sgBar{right:12px}body.si
 #setNav [data-sg="sg-rota"],#sg-rota{--nc:#2563ff}#setNav [data-sg="sg-cam"],#sg-cam{--nc:#ff7a1a}#setNav [data-sg="sg-mapa"],#sg-mapa{--nc:#16a34a}#setNav [data-sg="sg-veic"],#sg-veic{--nc:#0ea5e9}
 #setNav [data-sg="sg-nomapa"],#sg-nomapa{--nc:#e11d48}#setNav [data-sg="sg-av"],#sg-av{--nc:#f59e0b}#setNav [data-sg="sg-voz"],#sg-voz{--nc:#8b5cf6}#setNav [data-sg="sg-gvoz"],#sg-gvoz{--nc:#a855f7}
 #setNav [data-sg="sg-ia"],#sg-ia{--nc:#d97706}#setNav [data-sg="sg-pois"],#sg-pois{--nc:#eab308}#setNav [data-sg="sg-off"],#sg-off{--nc:#0d9488}#setNav [data-sg="sg-src"],#sg-src{--nc:#3b82f6}
-#setNav [data-sg="sg-ecra"],#sg-ecra{--nc:#64748b}#setNav [data-sg="sg-gps"],#sg-gps{--nc:#059669}#setNav [data-sg="sg-out"],#sg-out{--nc:#6b7280}
+#setNav [data-sg="sg-ecra"],#sg-ecra{--nc:#64748b}#setNav [data-sg="sg-gps"],#sg-gps{--nc:#059669}#setNav [data-sg="sg-out"],#sg-out{--nc:#6b7280}#setNav [data-sg="sg-man"],#sg-man{--nc:#1d4ed8}
 @media (max-width:760px){.setD.tabbed .setBody{grid-template-columns:1fr;grid-template-rows:auto 1fr}
  .setD.tabbed .setNav{flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--line);padding:8px;gap:6px}
  .setD.tabbed .setNav button{flex-direction:column;gap:5px;width:auto;min-width:78px;max-width:96px;padding:6px 4px;font-size:11px;text-align:center;line-height:1.15}
@@ -508,8 +508,12 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <li><b>Permissão do Chrome:</b> Definições → Aplicações → Chrome → Permissões → Localização → <i>Permitir sempre</i> (ou "durante a utilização") e <i>Usar localização exata</i> ligado.</li></ol>
  <p class="hint" style="margin:6px 0 0">A app já pede o GPS de alta precisão, mantém o ecrã ligado e reinicia o GPS sozinha quando para de receber posições.</p>
  </div>
+ <div class="sbox" id="sg-man"><h3 class="sh"><i class="sic">📘</i>Manual do motorista</h3>
+ <p class="hint" style="margin:0 0 10px">Guia completo da app em PDF: para ler no tablet, guardar ou imprimir.</p>
+ <div class="menu"><a class="btn" id="manPdf" href="manual-motorista-euroroute.pdf" target="_blank" rel="noopener" style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px">📖 Abrir o manual</a><a class="btn ghost" href="manual-motorista-euroroute.pdf" download style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px">⬇️ Descarregar PDF</a></div>
+ </div>
  <div class="sbox" id="sg-out"><h3 class="sh"><i class="sic">⚙️</i>Outros</h3>
- <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" data-v="ttkey">Mudar chave TomTom</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button><button class="btn ghost" type="button" id="wxExp">Enviar saídas erradas (0)</button><a class="btn ghost" id="manPdf" href="manual-motorista-euroroute.pdf" target="_blank" rel="noopener" download style="text-decoration:none;text-align:center;display:block">📘 Manual do motorista (PDF)</a></div>
+ <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" data-v="ttkey">Mudar chave TomTom</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button><button class="btn ghost" type="button" id="wxExp">Enviar saídas erradas (0)</button></div>
  <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Últimos erros da app</summary><pre id="errList" style="white-space:pre-wrap;font-size:12px;max-height:220px;overflow:auto;background:var(--soft);padding:8px;border-radius:10px"></pre><button class="btn sm" type="button" id="errSend">Enviar erros</button> <button class="btn ghost sm" type="button" id="errClr">Limpar</button></details>
  </div>
  </div>
