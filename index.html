@@ -1826,41 +1826,41 @@ const jvLaneBar=(a,dist,W,y,bg)=>{const ln=jvLanes(a),up='M0,12 V-12 M-8,-4 0,-1
  let s=`<rect x="0" y="${y}" width="${W}" height="${270-y}" fill="${bg}"/>`;
  ln.forEach(([t,on],i)=>{const g=String(t).includes('x')||/r|l/.test(String(t))&&on?diag:up;s+=`<g transform="translate(${28+i*sp},${y+(270-y)/2})"><rect x="-17" y="-19" width="34" height="38" rx="7" fill="${on?'#1e88ff':'#ffffff10'}"/><path d="${on&&g!==up?diag:up}" stroke="${on?'#fff':'#7b8592'}" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`});
  s+=`<text id="jvD" x="${W-16}" y="${y+(270-y)/2+11}" text-anchor="end" font-family="Arial" font-weight="800" font-size="31" fill="#fff">${esc(km(dist))}</text>`;return s};
-function jvSvgR(a,dist){const W=470,nt=night,L=a.direction==='left',{nums,names,oN,oR}=jvInfo(a),o=a.osm||{},N=Math.max(2,Math.min(5,o.n||3));
- const VX=215,VY=122,yB=226,lx=40,rx=330,hw=22;/* estrada principal em perspetiva */
- const P=(xb,t)=>[xb+(VX-hw+(xb-lx)/(rx-lx)*hw*2-xb)*t,yB+(VY-yB)*t];
- const sky=nt?['#0b1324','#23365a','#3b4d6e']:['#5aa9ff','#a9d6ff','#e8f4ff'],gr=nt?['#1c3a24','#244a2d']:['#4fae45','#78c95f'],as=nt?['#22262d','#3a3f48']:['#3a3e45','#5a5f68'];
- let g=`<path d="M0,${VY+4} L60,${VY-12} L120,${VY-2} L190,${VY-20} L260,${VY-6} L340,${VY-24} L410,${VY-8} L${W},${VY-16} V${VY+6} H0Z" fill="${nt?'#1d2a40':'#8fb5d6'}" opacity=".9"/>`;
- g+=`<rect y="${VY}" width="${W}" height="${yB-VY}" fill="url(#jrG)"/>`;
- const [a0]=[P(lx,1)];/* asfalto */
- g+=`<polygon points="${lx-14},${yB} ${rx+14},${yB} ${VX+hw+2},${VY} ${VX-hw-2},${VY}" fill="url(#jrA)"/>`;
- /* ramal da saída: faixa de saída encostada à direita que se afasta da autoestrada */
- const bz=(Q,t)=>{const u=1-t;return[0,1].map(k=>u*u*u*Q[0][k]+3*u*u*t*Q[1][k]+3*u*t*t*Q[2][k]+t*t*t*Q[3][k])};
- const band=(Q,t0,t1,w0,w1,m)=>{const pts=[];for(let k=0;k<=m;k++)pts.push(bz(Q,t0+(t1-t0)*k/m));const n=pts.length,Lp=[],Rp=[];pts.forEach((q,k)=>{const a=pts[Math.max(0,k-1)],b=pts[Math.min(n-1,k+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,w=(w0+(w1-w0)*Math.pow(k/(n-1),.75))/2;Lp.push([q[0]+nx*w,q[1]+ny*w]);Rp.push([q[0]-nx*w,q[1]-ny*w])});return{pts,Lp,Rp}};
- const f=q=>q[0].toFixed(1)+','+q[1].toFixed(1),r0=rx+14,RC=[[r0+38,yB],[r0+40,188],[380,VY+42],[W+20,VY+30]],rb=band(RC,0,1,76,18,30);
- g+=`<polygon points="${[...rb.Lp,...rb.Rp.slice().reverse()].map(f).join(' ')}" fill="url(#jrA)"/>`;
- {const ys=182,me=y=>[rx+6+(VX+hw-(rx+6))*(yB-y)/(yB-VY),y],lo=rb.Lp.filter(q=>q[1]>=ys),hi=rb.Lp.filter(q=>q[1]<ys);
-  g+=`<polygon points="${[f(me(yB)),f(me(ys)),...lo.slice().reverse().map(f)].join(' ')}" fill="url(#jrA)"/>`;
-  g+=`<polyline points="${rb.Rp.map(f).join(' ')}" stroke="#fff" stroke-width="3" fill="none"/><polyline points="${[lo[lo.length-1],...hi].filter(Boolean).map(f).join(' ')}" stroke="#fff" stroke-width="2.5" fill="none"/><path d="M${f(me(yB))} L${f(me(ys))}" stroke="#fff" stroke-width="2.5" stroke-dasharray="12 10"/>`;}
- /* linhas */
- g+=`<path d="M${lx-6},${yB} L${VX-hw},${VY} M${(rx+6+(VX+hw-(rx+6))*(yB-182)/(yB-VY)).toFixed(1)},182 L${VX+hw},${VY}" stroke="#fff" stroke-width="3" fill="none"/>`;
- let d='';for(let i=1;i<N;i++){const xb=lx+(rx-lx)*i/N,[x1,y1]=P(xb,1);d+=`M${xb},${yB} L${x1},${y1}`}g+=`<path d="${d}" stroke="#fff" stroke-width="2.5" stroke-dasharray="14 12" fill="none" opacity=".9"/>`;
- /* rails */
- g+=`<path d="M${lx-26},${yB} L${VX-hw-8},${VY}" stroke="#b9c2cc" stroke-width="3" fill="none"/>`;
- /* rumo a seguir: seta branca larga pintada no asfalto, ao longo do ramal, a estreitar com a distância */
- {const ab=band(RC,0,.78,30,9,30),pts=ab.pts,n=pts.length,e=pts[n-1],e0=pts[n-3],dx=e[0]-e0[0],dy=e[1]-e0[1],l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,hw2=13,hl=20;
-  const tip=[e[0]+ux*hl,e[1]+uy*hl],h1=[e[0]-uy*hw2,e[1]+ux*hw2],h2=[e[0]+uy*hw2,e[1]-ux*hw2];
-  const poly=[...ab.Lp.map(f),f(h1),f(tip),f(h2),...ab.Rp.slice().reverse().map(f)].join(' ');
-  g+=`<polygon points="${poly}" fill="#000" opacity=".28" transform="translate(2,3)"/><polygon points="${poly}" fill="#fff" stroke="#cfd5dc" stroke-width="1" stroke-linejoin="round"/>`}
- /* árvores */
+/* imagem da saída em perspetiva, gerada para cada caso a partir das faixas: saída com 1–3 faixas, ou bifurcação (2+2, 3+1, …);
+   as estradas são desenhadas no chão (metros) e projetadas como uma câmara, por isso estreitam e curvam como na vida real */
+function jvSvgR(a,dist){const W=470,nt=night,L=a.direction==='left',{nums,names,oN,oR}=jvInfo(a);
+ const ln=jvLanes(a),on=Math.max(1,Math.min(4,ln.filter(x=>x[1]).length||1)),tot=Math.max(on+1,Math.min(7,ln.length||on+2)),fork=a.action==='keep';
+ const VX=235,VY=122,yB=226,z0=8,LW=3.6,S=Math.min(118,440/tot)*z0/LW,K=(yB-VY)*z0,cx=fork?tot*LW/2:(tot-on)*LW/2+on*LW*.35;
+ const pj=(x,z)=>[VX+(x-cx)*S/z,VY+K/z],f=q=>q[0].toFixed(1)+','+q[1].toFixed(1);
+ const Z=[];for(let k=0;k<=60;k++)Z.push(z0*Math.pow(600/z0,k/60));
+ const zs=fork?13:15,kk=fork?.022:.04,sh=z=>z<=zs?0:kk*(z-zs)*(z-zs);/* afastamento lateral do ramal depois do ponto de separação */
+ const line=(xf,zmin=z0,zmax=600)=>Z.filter(z=>z>=zmin&&z<=zmax).map(z=>pj(xf(z),z));
+ const poly=(xa,xb,zmin=z0,zmax=600)=>[...line(xa,zmin,zmax),...line(xb,zmin,zmax).reverse()].map(f).join(' ');
+ const sky=nt?['#0b1324','#23365a','#3b4d6e']:['#5aa9ff','#a9d6ff','#e8f4ff'],gr=nt?['#1c3a24','#244a2d']:['#4fae45','#78c95f'],as=nt?['#22262d','#3a3f48']:['#3a3e45','#5a5f68'],wl=nt?'#d5dae0':'#fff';
+ let g=`<path d="M0,${VY+4} L60,${VY-12} L120,${VY-2} L190,${VY-20} L260,${VY-6} L340,${VY-24} L410,${VY-8} L${W},${VY-16} V${VY+6} H0Z" fill="${nt?'#1d2a40':'#8fb5d6'}" opacity=".9"/><rect y="${VY}" width="${W}" height="${yB-VY+50}" fill="url(#jrG)"/>`;
  for(let i=0;i<6;i++){const x=12+i*30-i*i*2,y=VY+8+i*3,s=7+i*1.5;g+=`<circle cx="${x}" cy="${y}" r="${s}" fill="${nt?'#16301d':'#2f8a3a'}"/>`}
- /* pórtico */
+ const PL=(pts,st)=>`<polyline points="${pts.map(f).join(' ')}" fill="none" ${st}/>`,solid=`stroke="${wl}" stroke-width="3"`,dash=`stroke="${wl}" stroke-width="2.5" stroke-dasharray="13 11" opacity=".9"`;
+ /* ramos: [primeira faixa, nº de faixas, deslocamento(z)] */
+ const nO=tot-on,br=fork?[[0,nO,z=>-sh(z)],[nO,on,sh]]:[[0,nO,()=>0],[nO,on,sh]];
+ br.forEach(([i0,n,d])=>{g+=`<polygon points="${poly(z=>i0*LW+d(z),z=>(i0+n)*LW+d(z))}" fill="url(#jrA)"/>`});
+ br.forEach(([i0,n,d],bi)=>{for(let i=1;i<n;i++)g+=PL(line(z=>(i0+i)*LW+d(z)),dash);
+  g+=PL(line(z=>i0*LW+d(z),bi?zs:z0),solid)+PL(line(z=>(i0+n)*LW+d(z),bi?z0:z0,bi?600:(fork?zs:600)),solid)});
+ /* antes da separação, entre os dois ramos, traço descontínuo */
+ g+=PL(line(z=>nO*LW,z0,zs),dash);if(fork)g+=PL(line(z=>nO*LW-sh(z),zs),solid);
+ g+=PL(line(z=>-1.2-(fork?sh(z):0)),`stroke="#b9c2cc" stroke-width="3"`);
+ /* setas brancas largas no asfalto, uma por faixa a seguir */
+ const [ti0,tn,td]=br[1];for(let i=0;i<tn;i++){const xc=z=>(ti0+i+.5)*LW+td(z),za=z0+1.2,zb=zs+(fork?16:15),aw=.7,zz=Z.filter(z=>z>=za&&z<=zb),
+  e=zz[zz.length-1],e2=e+.01,dx=(xc(e2)-xc(e))/.01,ul=Math.hypot(dx,1),ux=dx/ul,uz=1/ul,hl=4.4,hw=2.1;
+  const Lp=zz.map(z=>[xc(z)-aw,z]),Rp=zz.map(z=>[xc(z)+aw,z]),tip=[xc(e)+ux*hl,e+uz*hl],h1=[xc(e)-uz*hw,e+ux*hw*0],h2=[xc(e)+uz*hw,e];
+  const P=[...Lp,[xc(e)-hw,e],tip,[xc(e)+hw,e],...Rp.reverse()].map(([x,z])=>f(pj(x,z))).join(' ');
+  g+=`<polygon points="${P}" fill="#000" opacity=".25" transform="translate(2,3)"/><polygon points="${P}" fill="#fff" stroke="#cfd5dc" stroke-width="1" stroke-linejoin="round"/>`}
+ /* pórtico com as placas */
  const gy=18,gh=74;let pt=`<rect x="22" y="${gy-4}" width="${W-44}" height="7" fill="${nt?'#7d8794':'#9aa5b1'}"/><rect x="22" y="${gy-4}" width="7" height="${VY-gy+30}" fill="${nt?'#6b7480':'#8a95a1'}"/><rect x="${W-29}" y="${gy-4}" width="7" height="${VY-gy+40}" fill="${nt?'#6b7480':'#8a95a1'}"/>`;
- const ex=jvPanel(L?36:W-232,gy+6,196,gh,{no:a.exitNo,nums,names,L,exit:true,ar:'x'});
+ const ex=jvPanel(L?36:W-232,gy+6,196,gh,{no:fork?'':a.exitNo,nums,names,L,exit:!fork,ar:fork?'up':'x'});
  const st=(oN.length||oR.length)?jvPanel(L?W-200:36,gy+6,164,gh,{nums:oR,names:oN,ar:'up'}):'';
  const flip=s=>L?`<g transform="translate(${W},0) scale(-1,1)">${s}</g>`:s;
- return`<svg viewBox="0 0 ${W} 270" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="jrS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient><linearGradient id="jrG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${gr[0]}"/><stop offset="1" stop-color="${gr[1]}"/></linearGradient><linearGradient id="jrA" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${as[0]}"/><stop offset="1" stop-color="${as[1]}"/></linearGradient></defs>
- <rect width="${W}" height="${VY+2}" fill="url(#jrS)"/>${flip(g)}${pt}${ex}${st}${jvLaneBar(a,dist,W,226,'#0b0e13e6')}</svg>`}
+ return`<svg viewBox="0 0 ${W} 270" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="jrC"><rect width="${W}" height="226"/></clipPath><linearGradient id="jrS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient><linearGradient id="jrG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${gr[0]}"/><stop offset="1" stop-color="${gr[1]}"/></linearGradient><linearGradient id="jrA" x1="0" y1="1" x2="0" y2="0" gradientUnits="userSpaceOnUse" y1="226" y2="122"><stop offset="0" stop-color="${as[0]}"/><stop offset="1" stop-color="${as[1]}"/></linearGradient></defs>
+ <rect width="${W}" height="${VY+2}" fill="url(#jrS)"/><g clip-path="url(#jrC)">${flip(g)}</g>${pt}${ex}${st}${jvLaneBar(a,dist,W,226,'#0b0e13e6')}</svg>`}
 /* desenho de cada saída: faixas reais do OpenStreetMap (lanes, turn:lanes) antes da saída e no ramal */
 const jvFetch=async a=>{if(a.osmT)return;a.osmT=1;const r=rt;
  const at=al=>{const i=Math.min(rt.pts.length-2,idxAt(Math.max(0,al)));return{p:rt.pts[i],b:bearing(rt.pts[Math.max(0,i-1)],rt.pts[i+1])}};
