@@ -437,7 +437,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <div class="sbox" id="sg-off"><h3 class="sh"><i class="sic">📴</i>Mapas sem rede</h3>
  <p id="omSum">Mapas de países guardados no tablet. Quando não há rede, o GPS mostra estes mapas.</p>
  <div id="omList"></div>
- <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="omImpBtn">Importar mapa (.pmtiles)</button><input class="file" type="file" id="omFile" accept=".pmtiles,application/octet-stream"></div>
+ <p class="hint" style="margin:8px 0 4px">Baixar mapa de um país (OpenStreetMap). Use Wi-Fi e deixe a app aberta até acabar:</p><div class="chips" id="omDl" style="padding:0 0 6px"></div><div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="omImpBtn">Importar mapa (.pmtiles)</button><input class="file" type="file" id="omFile" accept=".pmtiles,application/octet-stream"></div>
  <div class="bar2" id="omBar" hidden><i id="omBarI"></i></div><div class="msg" id="omMsg"></div>
  <label class="chk"><input type="checkbox" id="sOmForce"><span><b>Usar o mapa do tablet sempre que houver mapa da zona</b><br>Com ou sem rede. A rota, o trânsito, os acidentes e as estradas cortadas continuam a vir da internet por cima. Onde não houver mapa guardado usa o mapa HERE.</span></label>
  </div>
@@ -1410,10 +1410,29 @@ addEventListener('online',()=>setTimeout(omUpdate,500));addEventListener('offlin
 const omPadT=()=>{try{const h=$('map').parentElement.clientHeight;return Math.round(h*.4)}catch{return 0}};
 const omPadL=()=>{try{if(document.body.classList.contains('alHide'))return 0;const w=$('map').parentElement.clientWidth;return w>900?Math.min(300,Math.round(w*.2)):0}catch{return 0}};
 const omFollow=(at,head,A,brg)=>{omFollow.a=[at,head,A,brg];if(omForce&&omArch.length&&!!omOn!==omCovers(at)&&Date.now()-(omFollow.t||0)>20000){omFollow.t=Date.now();omUpdate()}if(!omOn||!omap)return;omTruck.setLngLat([at.lng,at.lat]).setRotation(head||0).addTo(omap);if(follow&&!omTouch)omap.jumpTo({center:[at.lng,at.lat],zoom:(cam.z||17)-1,bearing:brg??head,pitch:45,padding:{left:omPadL(),right:0,top:omPadT(),bottom:0}})};
+const OM_CC={pt:'Portugal',es:'Espanha',fr:'França',gb:'Reino Unido',nl:'Holanda',be:'Bélgica'};
 const omRender=async()=>{const fs=await omFiles();let est='';try{const e=await navigator.storage.estimate();est=` Espaço livre no tablet: ${(Math.max(0,e.quota-e.usage)/1e9).toFixed(1)} GB.`}catch{}
  $('omSum').textContent=(fs.length?`${fs.length} mapa${fs.length>1?'s':''} guardado${fs.length>1?'s':''}.`:'Ainda não há mapas sem rede.')+est;
- $('omList').innerHTML=fs.map((f,i)=>`<div class="mrow"><div><b>${esc(f.n.replace(/\.pmtiles$/,''))}</b><br><span>${(f.size/1e6).toFixed(0)} MB</span></div><button class="btn ghost sm" type="button" data-omdel="${esc(f.n)}">Apagar</button></div>`).join('');
- $('sOmForce').checked=omForce};
+ $('omList').innerHTML=fs.map((f,i)=>`<div class="mrow"><div><b>${esc(OM_CC[f.n.replace(/\.pmtiles$/,'')]||f.n.replace(/\.pmtiles$/,''))}</b><br><span>${(f.size/1e6).toFixed(0)} MB</span></div><button class="btn ghost sm" type="button" data-omdel="${esc(f.n)}">Apagar</button></div>`).join('');
+ $('sOmForce').checked=omForce;try{omDlRender()}catch{}};
+/* mapas por país, recortados do OpenStreetMap (Protomaps) pela ação "Mapas sem rede" do GitHub e guardados na release "mapas".
+   Tenta baixar direto para o tablet; se o navegador não deixar, abre o link para baixar e depois usa-se "Importar mapa" */
+const OM_URL=c=>`https://github.com/alecioraimundijunior-netizen/euroroute/releases/download/mapas/${c}.pmtiles`;
+const omDlRender=async()=>{const have=new Set((await omFiles()).map(f=>f.n));$('omDl').innerHTML=Object.entries(OM_CC).map(([c,n])=>`<button type="button" data-omdl="${c}" class="${have.has(c+'.pmtiles')?'on':''}">${have.has(c+'.pmtiles')?'✓ ':'⬇ '}${esc(n)}</button>`).join('')};
+const omDownload=async c=>{const nm=OM_CC[c];if(!navigator.onLine){$('omMsg').textContent='Sem rede. Ligue-se ao Wi-Fi para baixar o mapa.';return}
+ $('omBar').hidden=false;$('omBarI').style.width='0%';$('omMsg').textContent=`A baixar o mapa de ${nm}…`;let r;
+ try{r=await fetch(OM_URL(c));if(!r.ok)throw new Error(r.status===404?'ainda não está pronto':'erro '+r.status)}
+ catch(e){$('omBar').hidden=true;if(e.message==='ainda não está pronto'){$('omMsg').textContent=`O mapa de ${nm} ainda não está pronto. Tente mais tarde.`;return}
+  $('omMsg').innerHTML=`O navegador não deixou baixar direto. <a href="${OM_URL(c)}" target="_blank" rel="noopener">Toque aqui para baixar ${esc(nm)}</a> e, quando acabar, toque em “Importar mapa” e escolha o ficheiro ${c}.pmtiles.`;return}
+ const tot=+r.headers.get('content-length')||0;try{const e=await navigator.storage.estimate();if(tot&&e.quota-e.usage<tot*1.05){$('omBar').hidden=true;$('omMsg').textContent=`Falta espaço: o mapa de ${nm} tem ${(tot/1e9).toFixed(1)} GB e o tablet só tem ${((e.quota-e.usage)/1e9).toFixed(1)} GB livres para a app.`;return}}catch{}
+ let fh,w;try{await navigator.storage.persist?.();const dir=await omDir();fh=await dir.getFileHandle(c+'.pmtiles.part',{create:true});w=await fh.createWritable();const rd=r.body.getReader();let done=0;try{nav.lock=nav.lock||await navigator.wakeLock?.request('screen')}catch{}
+  for(;;){const {value,done:end}=await rd.read();if(end)break;await w.write(value);done+=value.length;$('omBarI').style.width=(tot?done/tot*100:0).toFixed(1)+'%';$('omMsg').textContent=`A baixar ${nm}: ${(done/1e6).toFixed(0)}${tot?' de '+(tot/1e6).toFixed(0):''} MB…`}
+  await w.close();w=null;const f=await fh.getFile();const head=new Uint8Array(await f.slice(0,7).arrayBuffer());if(String.fromCharCode(...head)!=='PMTiles')throw new Error('o ficheiro veio estragado');
+  if(fh.move)await fh.move(c+'.pmtiles');else{const out=await (await dir.getFileHandle(c+'.pmtiles',{create:true})).createWritable();await out.write(f);await out.close();await dir.removeEntry(c+'.pmtiles.part')}
+  $('omMsg').textContent=`Mapa de ${nm} guardado (${(f.size/1e6).toFixed(0)} MB). Já funciona sem rede.`;omWarm();omReady=null;if(omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}omRender();omUpdate()}
+ catch(e){try{await w?.abort()}catch{}try{await (await omDir()).removeEntry(c+'.pmtiles.part')}catch{}$('omMsg').textContent=`Não consegui baixar o mapa de ${nm}: ${e.message}. Tente outra vez com Wi-Fi.`}
+ finally{setTimeout(()=>$('omBar').hidden=true,1500)}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-omdl]');if(b)omDownload(b.dataset.omdl)});
 const omImport=async file=>{if(!navigator.storage?.getDirectory){$('omMsg').textContent='Este navegador não deixa guardar mapas. Use o Chrome.';return}
  $('omBar').hidden=false;$('omMsg').textContent='A guardar '+file.name+'…';
  try{await navigator.storage.persist?.();const name=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/(\.pmtiles)?$/,'.pmtiles');
@@ -3094,7 +3113,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-12a8',VER='v7.4';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13a',VER='v7.5';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
