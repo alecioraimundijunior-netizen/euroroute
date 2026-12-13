@@ -973,7 +973,8 @@ const loadFuel=async r=>{
   favs.forEach(f=>{if(out.some(o=>o.id===f.id))return;const L=locate(f.pos);if(L.d<2000)out.push({along:L.along,away:L.d,nm:f.nm,id:f.id,city:f.city||'',pos:f.pos,parkPos:f.pos,park:true})});
   /* do outro lado da autoestrada não se entra: fica de fora da lista e do mapa. Os meus pontos também (iGO costuma dizer o sentido no nome: "sul", "norte"…) */
   const dirOpp=o=>{try{const nm=norm(o.mine||o.nm||'');const w=/\b(sul|south|sud)\b/.test(nm)?180:/\b(norte|north|nord)\b/.test(nm)?0:/\b(este|east|est)\b/.test(nm)?90:/\b(oeste|west|ouest)\b/.test(nm)?270:null;if(w==null)return false;const L=locate(o.pos),a=rt.pts[Math.max(0,L.i-3)],b=rt.pts[Math.min(rt.pts.length-1,L.i+4)];const hd=bearing(a,b),dd=Math.abs(((w-hd)+540)%360-180);return dd>120}catch{return false}};
-  out.forEach(o=>{const sd=roadSide(o.pos,o.acc);o.side=sd;o.noAcc=!!(sd&&sd.other&&sd.mw)||dirOpp(o);o.c=o.park?'d-park':'d-fuel';o.i=o.park?'P':'G';o.sub=[o.mine&&o.mine!==o.nm&&'★ '+o.mine,o.mine===o.nm&&'★ Os meus pontos',o.park&&'Parque camiões',o.fuel&&'gasóleo',sd&&sd.other&&!sd.mw&&'↔ do outro lado da estrada',o.city].filter(Boolean).join(' · ')});
+  const both=o=>/\b(ambos|dois lados|2 lados|both|deux sens|ambos sentidos)\b/.test(norm(o.mine||o.nm||''));
+  out.forEach(o=>{const sd=roadSide(o.pos,o.acc);o.side=sd;o.noAcc=!both(o)&&(!!(sd&&sd.other&&sd.mw)||dirOpp(o));o.c=o.park?'d-park':'d-fuel';o.i=o.park?'P':'G';o.sub=[o.mine&&o.mine!==o.nm&&'★ '+o.mine,o.mine===o.nm&&'★ Os meus pontos',o.park&&'Parque camiões',o.fuel&&'gasóleo',sd&&sd.other&&!sd.mw&&'↔ do outro lado da estrada',o.city].filter(Boolean).join(' · ')});
   out.sort((a,b)=>a.along-b.along);
   /* só os bons ou grandes: guardados, áreas de serviço, paragens de camiões com serviços, parques com gasóleo,
      marcas para pesados, ou postos de marca abertos 24 h; destes últimos, no máximo um a cada 20 km */
@@ -3143,7 +3144,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13k',VER='v7.8';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13l',VER='v7.8';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
