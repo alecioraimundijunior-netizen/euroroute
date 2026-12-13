@@ -1817,7 +1817,7 @@ const jvInfo=a=>{const lab=a.sign||[],nums=[...new Set(lab.filter(x=>x.routeNumb
  if(!names.length&&sg.takeDest)names.push(...sg.takeDest.split(/\s*;\s*/).filter(Boolean).slice(0,2));return{nums,names,oN,oR}};
 const jvCut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 /* painel azul de autoestrada (exit=true: o da saída, com número amarelo e seta oblíqua) */
-const jvPanel=(x,y,w,h,{no,nums,names,L,exit,ar})=>{let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#0b57d0" stroke="#fff" stroke-width="2.5"/>`;let bx=x+9;
+const jvPanel=(x,y,w,h,{no,nums,names,L,exit,ar,bg})=>{let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${bg||'#0b57d0'}" stroke="#fff" stroke-width="2.5"/>`;let bx=x+9;
  if(no&&exit){const ew=26+no.length*9;s+=`<rect x="${bx}" y="${y+8}" width="${ew}" height="22" rx="4" fill="#ffd60a"/><text x="${bx+ew/2}" y="${y+24}" text-anchor="middle" font-family="Arial" font-weight="800" font-size="14" fill="#111">${esc(no)}</text>`;bx+=ew+5}
  (nums||[]).forEach(n=>{const [hh,ww]=badge(n,bx,y+7);if(bx+ww<x+w-30){s+=hh;bx+=ww+5}});
  (names||[]).forEach((n,i)=>s+=`<text x="${x+10}" y="${y+50+i*19}" font-family="Arial" font-weight="700" font-size="${n.length>15?13.5:16}" fill="#fff">${esc(jvCut(n,20))}</text>`);
@@ -1868,11 +1868,12 @@ function jvSvgR(a,dist){const W=470,nt=night,L=a.direction==='left',{nums,names,
  /* pórtico com as placas */
  const gy=18,gh=74;let pt=`<rect x="22" y="${gy-4}" width="${W-44}" height="7" fill="${nt?'#7d8794':'#9aa5b1'}"/><rect x="22" y="${gy-4}" width="7" height="${VY-gy+30}" fill="${nt?'#6b7480':'#8a95a1'}"/><rect x="${W-29}" y="${gy-4}" width="7" height="${VY-gy+40}" fill="${nt?'#6b7480':'#8a95a1'}"/>`;
  const ex=jvPanel(L?36:W-232,gy+6,196,gh,{no:fork?'':a.exitNo,nums,names,L,exit:!fork,ar:fork?'up':'x'});
- const st=(oN.length||oR.length)?jvPanel(L?W-200:36,gy+6,164,gh,{nums:oR,names:oN,ar:'up'}):'';
+ /* placa que não é para seguir: a preto e branco */
+ const st=(oN.length||oR.length)?`<g filter="url(#jrBW)">${jvPanel(L?W-200:36,gy+6,164,gh,{nums:oR,names:oN,ar:'up',bg:'#15181c'})}</g>`:'';
  /* X vermelho de marcador por cima da placa que NÃO é para seguir */
  const sx0=L?W-200:36,X=st?`<g opacity=".6" stroke="#ff1f2e" stroke-linecap="round" fill="none"><path d="M${sx0+10},${gy+12} Q${sx0+70},${gy+44} ${sx0+154},${gy+74}" stroke-width="8"/><path d="M${sx0+150},${gy+10} Q${sx0+96},${gy+36} ${sx0+14},${gy+76}" stroke-width="7.5"/><path d="M${sx0+14},${gy+16} Q${sx0+72},${gy+46} ${sx0+150},${gy+72}" stroke-width="3" opacity=".5"/></g>`:'';
  const flip=s=>L?`<g transform="translate(${W},0) scale(-1,1)">${s}</g>`:s;
- return`<svg viewBox="0 0 ${W} 270" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="jrC"><rect width="${W}" height="226"/></clipPath><linearGradient id="jrS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient><linearGradient id="jrG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${gr[0]}"/><stop offset="1" stop-color="${gr[1]}"/></linearGradient><linearGradient id="jrA" x1="0" y1="1" x2="0" y2="0" gradientUnits="userSpaceOnUse" y1="226" y2="122"><stop offset="0" stop-color="${as[0]}"/><stop offset="1" stop-color="${as[1]}"/></linearGradient></defs>
+ return`<svg viewBox="0 0 ${W} 270" xmlns="http://www.w3.org/2000/svg"><defs><filter id="jrBW"><feColorMatrix type="saturate" values="0"/></filter><clipPath id="jrC"><rect width="${W}" height="226"/></clipPath><linearGradient id="jrS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient><linearGradient id="jrG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${gr[0]}"/><stop offset="1" stop-color="${gr[1]}"/></linearGradient><linearGradient id="jrA" x1="0" y1="1" x2="0" y2="0" gradientUnits="userSpaceOnUse" y1="226" y2="122"><stop offset="0" stop-color="${as[0]}"/><stop offset="1" stop-color="${as[1]}"/></linearGradient></defs>
  <rect width="${W}" height="${VY+2}" fill="url(#jrS)"/><g clip-path="url(#jrC)">${flip(g)}</g>${pt}${ex}${st}${X}${jvLaneBar(a,dist,W,226,'#0b0e13e6')}</svg>`}
 /* desenho de cada saída: faixas reais do OpenStreetMap (lanes, turn:lanes) antes da saída e no ramal */
 const jvFetch=async a=>{if(a.osmT)return;a.osmT=1;const r=rt;
