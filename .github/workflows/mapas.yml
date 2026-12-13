@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       paises:
-        description: 'Países (códigos separados por espaço: pt es fr de it be nl lu ch at)'
+        description: 'Países (códigos separados por espaço: pt es fr gb de it be nl lu ch at)'
         default: 'pt es'
       maxzoom:
         description: 'Zoom máximo (15 = ruas; 14 = metade do tamanho)'
@@ -35,7 +35,7 @@ jobs:
           declare -A BB=(
             [pt]="-9.6,36.9,-6.1,42.2" [es]="-9.4,35.9,3.4,43.9" [fr]="-5.2,41.3,9.6,51.2" [de]="5.8,47.2,15.1,55.1"
             [it]="6.6,36.6,18.6,47.1" [be]="2.5,49.4,6.5,51.6" [nl]="3.3,50.7,7.3,53.6" [lu]="5.7,49.4,6.6,50.2"
-            [ch]="5.9,45.8,10.5,47.9" [at]="9.5,46.3,17.2,49.1" )
+            [ch]="5.9,45.8,10.5,47.9" [at]="9.5,46.3,17.2,49.1" [gb]="-8.7,49.8,1.8,60.9" )
           gh release view mapas -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create mapas -R "$GITHUB_REPOSITORY" -t "Mapas sem rede" -n "Mapas OpenStreetMap (© OpenStreetMap, ODbL; tiles Protomaps) para importar na app."
           for p in ${{ inputs.paises }}; do b=${BB[$p]}; [ -z "$b" ] && { echo "País desconhecido: $p"; continue; }
             z=${{ inputs.maxzoom }}
