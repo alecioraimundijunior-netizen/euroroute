@@ -1849,12 +1849,21 @@ function jvSvgR(a,dist){const W=470,nt=night,L=a.direction==='left',{nums,names,
  g+=PL(line(z=>nO*LW,z0,zs),dash);if(fork)g+=PL(line(z=>nO*LW-sh(z),zs),solid);
  g+=PL(line(z=>-1.2-(fork?sh(z):0)),`stroke="#b9c2cc" stroke-width="3"`);
  /* setas brancas largas no asfalto, uma por faixa a seguir */
- const [ti0,tn,td]=br[1];for(let i=0;i<tn;i++){const xc=z=>(ti0+i+.5)*LW+td(z),za=z0+1.2,zb=zs+(fork?3:2),aw=.75,zz=Z.filter(z=>z>=za&&z<=zb),
+ const [ti0,tn,td]=br[1];for(let i=0;i<tn;i++){const za=z0+.6,lc=z=>{if(fork||tn>1)return 0;const t=Math.max(0,Math.min(1,(z-za)/(zs+1-za)));return -LW*.8*(1-t*t*(3-2*t))},xc=z=>(ti0+i+.5)*LW+td(z)+lc(z),zb=zs+(fork?3:2.5),aw=.75,zz=Array.from({length:41},(_,k)=>za+(zb-za)*k/40),
   e=zz[zz.length-1],e2=e+.01,dx=(xc(e2)-xc(e))/.01,ul=Math.hypot(dx,1),ux=dx/ul,uz=1/ul,hl=4.4,hw=2.1;
   /* seta toda pintada no chão (corpo e triângulo em metros, depois projetados), como uma marca no asfalto */
   const dxz=(xc(e+.5)-xc(e))/.5,dl=Math.hypot(dxz,1),wx=dxz/dl,wz=1/dl,hw3=aw*(tn>1?2.2:2.5),hl3=4.4;
-  const G=[...zz.map(z=>[xc(z)-aw*wz,z+aw*wx*0]),[xc(e)-hw3*wz,e+hw3*wx],[xc(e)+wx*hl3,e+wz*hl3],[xc(e)+hw3*wz,e-hw3*wx],...zz.slice().reverse().map(z=>[xc(z)+aw*wz,z])];
-  const P=G.map(([x,z])=>f(pj(x,z))).join(' ');
+  const nrm=z=>{const d=(xc(z+.3)-xc(z-.3))/.6,l=Math.hypot(d,1);return[1/l,-d/l]},G=[...zz.map(z=>{const [a1,b1]=nrm(z);return[xc(z)-aw*a1,z-aw*b1]}),[xc(e)-hw3*wz,e+hw3*wx],[xc(e)+wx*hl3,e+wz*hl3],[xc(e)+hw3*wz,e-hw3*wx],...zz.slice().reverse().map(z=>{const [a1,b1]=nrm(z);return[xc(z)+aw*a1,z+aw*b1]})];
+  let P=G.map(([x,z])=>f(pj(x,z))).join(' ');
+  if(tn===1){/* saída: a seta nasce na faixa da esquerda, curva para a faixa de saída e segue o ramal; o triângulo fica deitado no chão */
+   const xe=z=>(ti0+i+.5)*LW+td(z),ee=zs+(tn>1?6:9),T=pj(xe(za)-LW*(tn>1?.85:1.05),za),Hb=pj(xe(ee),ee),h1=pj(xe(ee+.8),ee+.8),dl2=Math.hypot(h1[0]-Hb[0],h1[1]-Hb[1])||1,D=[(h1[0]-Hb[0])/dl2,(h1[1]-Hb[1])/dl2],hh=Math.abs(T[1]-Hb[1]);
+   const Q=[T,[T[0]+2,T[1]-hh*.6],[Hb[0]-D[0]*hh*.55,Hb[1]-D[1]*hh*.55],Hb],B=t=>{const u=1-t;return[0,1].map(k=>u*u*u*Q[0][k]+3*u*u*t*Q[1][k]+3*u*t*t*Q[2][k]+t*t*t*Q[3][k])};
+   const w0=Math.min(15,aw*S/za),w1=Math.max(3.5,w0*.3),pts=Array.from({length:31},(_,k)=>B(k/30)),Lq=[],Rq=[];
+   pts.forEach((q,k)=>{const A=pts[Math.max(0,k-1)],C=pts[Math.min(30,k+1)],dx=C[0]-A[0],dy=C[1]-A[1],l=Math.hypot(dx,dy)||1,w=w0+(w1-w0)*Math.pow(k/30,.6);Lq.push([q[0]+dy/l*w,q[1]-dx/l*w]);Rq.push([q[0]-dy/l*w,q[1]+dx/l*w])});
+   const hw4=Math.max(tn>1?10:13,w1*2.8),hl4=hw4*1.7,N=[-D[1],D[0]],sq=q=>[q[0],Hb[1]+(q[1]-Hb[1])*.62];
+   const hA=sq([Hb[0]-N[0]*hw4,Hb[1]-N[1]*hw4]),hB=sq([Hb[0]+N[0]*hw4,Hb[1]+N[1]*hw4]),tip=sq([Hb[0]+D[0]*hl4,Hb[1]+D[1]*hl4]);
+   const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),[hX,hY]=near(hA,Lq[30])<near(hB,Lq[30])?[hA,hB]:[hB,hA];
+   P=[...Lq,hX,tip,hY,...Rq.reverse()].map(f).join(' ')}
   g+=`<polygon points="${P}" fill="#000" opacity=".25" transform="translate(2,3)"/><polygon points="${P}" fill="#fff" stroke="#cfd5dc" stroke-width="1" stroke-linejoin="round"/>`}
  /* pórtico com as placas */
  const gy=18,gh=74;let pt=`<rect x="22" y="${gy-4}" width="${W-44}" height="7" fill="${nt?'#7d8794':'#9aa5b1'}"/><rect x="22" y="${gy-4}" width="7" height="${VY-gy+30}" fill="${nt?'#6b7480':'#8a95a1'}"/><rect x="${W-29}" y="${gy-4}" width="7" height="${VY-gy+40}" fill="${nt?'#6b7480':'#8a95a1'}"/>`;
