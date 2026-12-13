@@ -696,6 +696,7 @@ let cur=store.get('cur',0);if(!profiles[cur])cur=0;
 const P=()=>profiles[cur];
 /* registo dos últimos erros (fica só no tablet; aparece em Configurações → Outros) para se perceber o que falhou na estrada */
 const kbL=[];const kbLog=m=>{kbL.push(new Date().toTimeString().slice(0,8)+' '+m);if(kbL.length>25)kbL.shift()};
+document.addEventListener('pointerdown',e=>{try{const t=e.target,d=t.closest?.('dialog');if(!d)return;const el=document.elementFromPoint(e.clientX,e.clientY);kbLog('toque '+(t.id||t.tagName)+(t.closest('.kb')?' [teclado]':'')+(el&&el!==t?' (por cima: '+(el.id||el.className||el.tagName)+')':''))}catch{}},true);
 const erLog=e=>{try{const L=JSON.parse(localStorage.getItem('er.errs')||'[]');L.push({t:new Date().toISOString(),v:typeof VER!=='undefined'?VER:'',m:String(e?.message||e).slice(0,200),s:String(e?.stack||'').split('\n').slice(0,3).join(' | ').slice(0,300)});localStorage.setItem('er.errs',JSON.stringify(L.slice(-8)))}catch{}};
 addEventListener('error',e=>erLog(e.error||e.message));addEventListener('unhandledrejection',e=>erLog(e.reason));
 const truckCap=()=>P().w>3.5?90:120;
@@ -1216,7 +1217,7 @@ const loadLayAmb=async()=>{if(!map||!ambOn||layBusy||!navigator.onLine||map.getZ
 /* um só símbolo por posto/parque: pontos do mesmo tipo a menos de ~200 m juntam-se (posto de carros e de camiões, dados repetidos) */
 const kindOf=x=>x.lay?'L':x.park?'P':'F',closeTo=(a,b,m)=>Math.abs(a.lat-b.lat)<m/111000&&Math.abs(a.lng-b.lng)<m/(111000*Math.cos(a.lat*Math.PI/180));
 const dedupe=(list,prev=[])=>{const out=[];list.forEach(x=>{if(!x.pos)return;if([...prev,...out].some(o=>o.pos&&kindOf(o)===kindOf(x)&&closeTo(o.pos,x.pos,200)))return;out.push(x)});return out};
-const nearRt=p=>{if(!rt||!rt.pts?.length||!p)return true;if(!rt._cells){const C=.045,S=new Set();rt.pts.forEach(q=>{const a=Math.floor(q.lat/C),b=Math.floor(q.lng/(C*1.5));for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)S.add((a+i)+':'+(b+j))});rt._cells=S}
+const nearRt=p=>{if(!rt||!rt.pts?.length||!p)return true;if(!(rt._cells instanceof Set)){const C=.045,S=new Set();rt.pts.forEach(q=>{const a=Math.floor(q.lat/C),b=Math.floor(q.lng/(C*1.5));for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)S.add((a+i)+':'+(b+j))});rt._cells=S}
  return rt._cells.has(Math.floor(p.lat/.045)+':'+Math.floor(p.lng/(.045*1.5)))};
 const drawAmb=()=>{if(!map)return;if(ambGrp){map.removeObject(ambGrp);ambGrp=null}amb=[];if(!ambOn)return omPois();const seen=new Set((rt?.fuel||[]).map(x=>x.id));
  ambCells.forEach(c=>c.items.forEach(x=>{if(!seen.has(x.id)&&nearRt(x.pos)){seen.add(x.id);amb.push(x)}}));amb=dedupe(amb,(rt?.fuel||[]).filter(x=>x.good));const near=(x,m)=>amb.some(o=>!o.lay&&o.park&&Math.abs(o.pos.lat-x.pos.lat)<m&&Math.abs(o.pos.lng-x.pos.lng)<m*1.6);layCells.forEach(c=>c.items.forEach(x=>{if(x.fee!==undefined)amb.forEach(o=>{if(!o.lay&&o.park&&o.fee===undefined&&closeTo(o.pos,x.pos,400))o.fee=x.fee});if(!seen.has(x.id)&&nearRt(x.pos)&&!near(x,.0015)){seen.add(x.id);amb.push(x)}}));if(amb.length>600)amb=amb.slice(-600);
@@ -2698,7 +2699,7 @@ const distTxt=p=>{const h=nav.pos||locMk?.getGeometry?.();return h&&p?km(hav(h,p
 const routeName=()=>dest?(dest.address.label.split(',')[0]+(wps.length?` (+${wps.length} paragens)`:'')).slice(0,60):'';
 let trips=store.get('trips',[]);
 const STI={addr:'Morada',places:'Locais',saved:'Localização guardada',online:'Pesquisar online',hist:'Histórico',routes:'Rotas guardadas',coord:'Coordenadas',trips:'Viagens feitas'};
-const openS=(k,forWhat)=>{sKind=k;sFor=forWhat||'to';$('sT').textContent=sFor==='from'?'Partida: '+STI[k]:sFor==='wp'?'Ponto de passagem: '+STI[k]:STI[k];$('sIn').value='';$('sHint').textContent='';sItems=[];
+const openS=(k,forWhat)=>{try{kbLog('abrir '+k)}catch{}sKind=k;sFor=forWhat||'to';$('sT').textContent=sFor==='from'?'Partida: '+STI[k]:sFor==='wp'?'Ponto de passagem: '+STI[k]:STI[k];$('sIn').value='';$('sHint').textContent='';sItems=[];
  const ph={addr:'Rua, cidade, código postal…',places:'Filtrar por nome (opcional)',saved:'Procurar nos seus pontos',online:'Nome da empresa, armazém, cliente…',hist:'Filtrar',routes:'Filtrar',trips:'Filtrar',coord:'Ex.: 39.36386, -9.09560'};$('sIn').placeholder=ph[k];
  $('sTop').innerHTML=k==='places'?`<div class="chips" id="chips">${[['park','Parques de camiões'],['fuel','Postos'],['sa','Áreas de serviço'],['svc','Serviços camionistas']].map(([c,l])=>`<button type="button" data-c="${c}" class="${c===sCat?'on':''}">${l}</button>`).join('')}</div>`
   :k==='routes'&&rt&&dest?`<div class="inrow" style="margin-bottom:8px"><input id="rName" placeholder="Nome da rota (ex.: Casa → Armazém Maia)" value="${esc(routeName())}"><button type="button" id="saveRoute" class="btn sm">Guardar a rota atual</button></div>`:k==='addr'&&sFor==='from'?'<div class="chips"><button type="button" id="useGps" class="on">Usar a minha localização (GPS)</button></div>'
@@ -3136,7 +3137,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13g',VER='v7.7';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13h',VER='v7.8';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
