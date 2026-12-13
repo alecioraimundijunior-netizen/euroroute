@@ -463,7 +463,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  </div>
  <div class="sbox" id="sg-out"><h3 class="sh"><i class="sic">⚙️</i>Outros</h3>
  <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" data-v="ttkey">Mudar chave TomTom</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button><button class="btn ghost" type="button" id="wxExp">Enviar saídas erradas (0)</button></div>
- <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Últimos erros da app</summary><pre id="errList" style="white-space:pre-wrap;font-size:12px;max-height:220px;overflow:auto;background:var(--soft);padding:8px;border-radius:10px"></pre><button class="btn ghost sm" type="button" id="errClr">Limpar</button></details>
+ <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Últimos erros da app</summary><pre id="errList" style="white-space:pre-wrap;font-size:12px;max-height:220px;overflow:auto;background:var(--soft);padding:8px;border-radius:10px"></pre><button class="btn sm" type="button" id="errSend">Enviar erros</button> <button class="btn ghost sm" type="button" id="errClr">Limpar</button></details>
  </div>
  </div>
  <div class="row setF"><button class="btn" value="">Fechar</button></div>
@@ -695,6 +695,7 @@ let profiles=store.get('profiles',[{name:'Meu camião 40 t',w:40,h:4,wi:2.55,l:1
 let cur=store.get('cur',0);if(!profiles[cur])cur=0;
 const P=()=>profiles[cur];
 /* registo dos últimos erros (fica só no tablet; aparece em Configurações → Outros) para se perceber o que falhou na estrada */
+const kbL=[];const kbLog=m=>{kbL.push(new Date().toTimeString().slice(0,8)+' '+m);if(kbL.length>25)kbL.shift()};
 const erLog=e=>{try{const L=JSON.parse(localStorage.getItem('er.errs')||'[]');L.push({t:new Date().toISOString(),v:typeof VER!=='undefined'?VER:'',m:String(e?.message||e).slice(0,200),s:String(e?.stack||'').split('\n').slice(0,3).join(' | ').slice(0,300)});localStorage.setItem('er.errs',JSON.stringify(L.slice(-8)))}catch{}};
 addEventListener('error',e=>erLog(e.error||e.message));addEventListener('unhandledrejection',e=>erLog(e.reason));
 const truckCap=()=>P().w>3.5?90:120;
@@ -3031,6 +3032,14 @@ const openSet=()=>{pickVoice();renderVoices();$('s3d').checked=b3d;$('sAz').chec
 $('setBtn').onclick=openSet;
 $('arrQ').addEventListener('close',()=>{const v=$('arrQ').returnValue;$('arrQ').returnValue='';if(v==='yes'&&nav.on&&!nav.endDone){nav.endDone=1;arrived()}else if(nav.on&&v!=='away')toast('A navegação continua.')});
 {const sh=()=>{const L=JSON.parse(localStorage.getItem('er.errs')||'[]');$('errList').textContent=L.length?L.slice().reverse().map(x=>`${x.t.slice(5,16).replace('T',' ')} ${x.v} · ${x.m}\n${x.s}`).join('\n\n'):'Sem erros.'};$('setDlg').addEventListener('toggle',sh);$('errList').closest('details').addEventListener('toggle',sh);$('errClr').onclick=()=>{localStorage.removeItem('er.errs');sh()}}
+/* enviar erros: um texto com a versão, o aparelho, as opções principais (nunca as chaves) e os últimos erros, para mandar por WhatsApp/email */
+$('errSend').onclick=async()=>{const L=JSON.parse(localStorage.getItem('er.errs')||'[]');const g=k=>localStorage.getItem('er.'+k);
+ const t=['EuroRoute '+VER+' ('+BUILD+')','Aparelho: '+navigator.userAgent,'Ecrã: '+innerWidth+'×'+innerHeight+' · zoom da interface '+(getComputedStyle(document.documentElement).getPropertyValue('--uiz')||'1').trim()+' · toque '+(navigator.maxTouchPoints||0),
+  'Rede: '+(navigator.onLine?'sim':'não')+' · Teclado da app: '+(g('kbApp')==='false'?'desligado':'ligado')+' · Mapa: '+(g('mapSty')||'-')+' · Fonte: '+(g('prov')||'here'),
+  'Chaves: HERE '+(g('key')&&g('key')!=='""'?'sim':'não')+' · TomTom '+(g('ttKey')&&g('ttKey')!=='""'?'sim':'não'),
+  '','Teclado (últimos eventos):',...(kbL.length?kbL:['(nenhum)']),'','Erros:',...(L.length?L.slice().reverse().map(x=>`${x.t.slice(5,16).replace('T',' ')} ${x.v} · ${x.m}${x.s?'\n  '+String(x.s).split('\n').slice(0,3).join('\n  '):''}`):['Sem erros.'])].join('\n');
+ try{if(navigator.share){await navigator.share({title:'Erros EuroRoute',text:t});return}}catch(e){if(e?.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(t);toast('Texto dos erros copiado. Cole no WhatsApp ou num email.')}catch{$('errList').textContent=t;toast('Copie o texto que aparece em “Últimos erros da app”.')}};
 $('fzDlg').addEventListener('pointerup',()=>fzSmall());$('alerts').addEventListener('click',e=>{if(e.target.closest('[data-fz]'))fzBig()});
 /* atalhos no topo das Configurações: um toque salta para a secção */
 {const nv=$('setNav');document.querySelectorAll('#setDlg .sbox').forEach(bx=>{const h=bx.querySelector('.sh');if(!h)return;const b=document.createElement('button');b.type='button';const ic=h.querySelector('.sic')?.textContent||'';b.textContent=ic+'  '+h.textContent.slice(ic.length).replace(/\s*\(.*\)$/,'');b.onclick=()=>bx.scrollIntoView({behavior:'smooth',block:'start'});nv.appendChild(b)});setTimeout(()=>{const x=document.querySelector('#setDlg .xa');if(x)document.querySelector('#setDlg .setH').appendChild(x)},0)}
@@ -3076,8 +3085,8 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  const draw=()=>{if(lay==='coord'){kb.classList.add('kc');return drawC()}kb.classList.remove('kc');kb.innerHTML=L[lay].map(r=>{const t=r.includes(' ')?r.split(' ').flatMap(x=>lbl[x]?[x]:[...x]):[...r];return'<div class="r">'+t.filter(Boolean).map(k=>{const sp=lbl[k]!==undefined&&k.length>0&&(k.length>1||'⇧⌫␣⏎▾'.includes(k));const c=k==='␣'?'w':k==='⏎'?'go':sp?'f'+(k==='⇧'&&caps?' on':''):'';const v=!sp&&caps?k.toUpperCase():k;return`<button type="button" tabindex="-1" class="${c}" data-k="${esc(k)}">${esc(sp?lbl[k]:v)}</button>`}).join('')+'</div>'}).join('')};
  const fits=el=>el&&el.matches&&el.matches('input:not([type]),input[type=text],input[type=search],input[type=number],input[type=tel],input[type=email],input[type=url],textarea')&&!el.readOnly&&!el.disabled&&!/key|chave|senha|pass/i.test(el.id+' '+(el.placeholder||''));
  const up=on=>{const d=tgt?.closest('dialog');document.querySelectorAll('dialog.kbUp').forEach(x=>{if(x!==d||!on)x.classList.remove('kbUp')});if(on&&d)d.classList.add('kbUp');document.documentElement.style.setProperty('--kbh',on?kb.offsetHeight+'px':'0px')};
- const show=el=>{tgt=el;const host=el.closest('dialog')||document.body;if(kb.parentNode!==host)host.appendChild(kb);lay=el.dataset.kb==='coord'?'coord':el.type==='number'||el.type==='tel'?'num':'abc';caps=false;draw();kb.classList.add('on');if(pop){try{if(kb.matches(':popover-open'))kb.hidePopover();kb.showPopover()}catch{}}up(true);setTimeout(()=>{try{el.scrollIntoView({block:'nearest'})}catch{}},60)};
- const hide=()=>{kb.classList.remove('on');if(pop)try{kb.hidePopover()}catch{}up(false);tgt=null};
+ const show=el=>{try{kbLog('mostrar '+(el.id||el.tagName))}catch{}tgt=el;const host=el.closest('dialog')||document.body;if(kb.parentNode!==host)host.appendChild(kb);lay=el.dataset.kb==='coord'?'coord':el.type==='number'||el.type==='tel'?'num':'abc';caps=false;draw();kb.classList.add('on');if(pop){try{if(kb.matches(':popover-open'))kb.hidePopover();kb.showPopover()}catch{}}up(true);setTimeout(()=>{try{el.scrollIntoView({block:'nearest'})}catch{}},60)};
+ const hide=()=>{try{if(kb.classList.contains('on'))kbLog('esconder '+(tgt?.id||''))}catch{}kb.classList.remove('on');if(pop)try{kb.hidePopover()}catch{}up(false);tgt=null};
  const put=t=>{const el=tgt;if(!el)return;let v=el.value,a,b;try{a=el.selectionStart;b=el.selectionEnd}catch{}if(a==null){a=b=v.length}
   if(t==='\b'){if(a===b){if(!a)return;a--}v=v.slice(0,a)+v.slice(b);b=a}else{v=v.slice(0,a)+t+v.slice(b);a=b=a+t.length}
   if(el.maxLength>0&&v.length>el.maxLength)return;el.value=v;try{el.setSelectionRange(a,a)}catch{}el.dispatchEvent(new Event('input',{bubbles:true}))};
@@ -3089,7 +3098,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  kb.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
  /* segurar o apagar: apaga tudo de uma vez */
  ['pointerup','pointercancel','pointerleave'].forEach(ev=>kb.addEventListener(ev,()=>clearTimeout(kb.holdT)));
- document.addEventListener('focusin',e=>{const el=e.target;if(kbOn&&fits(el)){el.setAttribute('inputmode','none');show(el)}else if(kb.classList.contains('on')&&!kb.contains(el))hide()});
+ document.addEventListener('focusin',e=>{const el=e.target;try{kbLog('foco '+(el.id||el.tagName)+(fits(el)?'':' (não serve)'))}catch{}if(kbOn&&fits(el)){el.setAttribute('inputmode','none');show(el)}else if(kb.classList.contains('on')&&!kb.contains(el))hide()});
  document.addEventListener('focusout',e=>{setTimeout(()=>{const a=document.activeElement;if(!fits(a)||!kbOn)hide()},120)});
  document.addEventListener('close',e=>{if(tgt&&e.target.contains(tgt))hide()},true);
  /* tocar outra vez no campo volta a abrir o teclado se foi escondido */
@@ -3127,7 +3136,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13f',VER='v7.7';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13g',VER='v7.7';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
