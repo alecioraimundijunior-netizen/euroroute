@@ -3087,7 +3087,12 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  document.addEventListener('close',e=>{if(tgt&&e.target.contains(tgt))hide()},true);
  /* tocar outra vez no campo volta a abrir o teclado se foi escondido */
  document.addEventListener('pointerdown',e=>{if(!kbOn||!fits(e.target))return;e.target.setAttribute('inputmode','none');if(document.activeElement===e.target&&!kb.classList.contains('on'))show(e.target)},true);
- if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.setAttribute('inputmode','none')});
+ /* iPad/iPhone: um foco dado pela app (sem toque) não abre o teclado; ao tocar no campo abre sempre:
+    com o teclado da app mostra-o; com o teclado do iPad tira e volta a dar o foco dentro do toque, que é o que o Safari pede */
+ const tapKb=e=>{const el=e.target;if(!fits(el)&&!(el?.dataset?.kb==='coord'))return;if(kbOn){el.setAttribute('inputmode','none');if(!kb.classList.contains('on')||tgt!==el){if(document.activeElement!==el)el.focus();show(el)}}
+  else{if(el.getAttribute('inputmode')==='none')el.removeAttribute('inputmode');if(document.activeElement===el&&e.type==='touchend'){el.blur();el.focus()}}};
+ document.addEventListener('click',tapKb,true);document.addEventListener('touchend',e=>{if(!kbOn)tapKb(e)},true);
+if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.setAttribute('inputmode','none')});
  document.body.classList.toggle('kbApp',kbOn);
  const sw=$('sKbApp');if(sw){sw.checked=kbOn;sw.onchange=()=>{kbOn=sw.checked;store.set('kbApp',kbOn);document.body.classList.toggle('kbApp',kbOn);document.querySelectorAll('[inputmode="none"]').forEach(x=>x.removeAttribute('inputmode'));hide()}}}
 
@@ -3113,7 +3118,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13b',VER='v7.5';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13c',VER='v7.6';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
