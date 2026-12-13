@@ -1399,7 +1399,7 @@ const omFit=()=>{if(!omap||!rt)return;const b=rt.pts.reduce((b,p)=>[Math.min(b[0
 const omCovers=p=>!!p&&omArch.some(a=>p.lng>=a.h.minLon&&p.lng<=a.h.maxLon&&p.lat>=a.h.minLat&&p.lat<=a.h.maxLat);
 const omUpdate=async()=>{const fs=await omFiles();if(fs.length&&!omArch.length&&typeof pmtiles!=='undefined')await omArchives().catch(()=>{});
  const here2=nav.pos||lastGps||(map?map.getCenter():null),cov=!omArch.length||omCovers(here2);
- if(ttVecOn()){try{await omStyleTT()}catch(e){ttVecBad=1;console.warn('TomTom vetorial indisponível',e)}}
+ if(ttVecOn()){try{await omStyleTT()}catch(e){ttVecBad=1;console.warn('TomTom vetorial indisponível',e);try{erLog(new Error('Mapa TomTom: '+(e?.message||e)))}catch{}if(!omUpdate.ttw){omUpdate.ttw=1;toast('O mapa TomTom não abriu: '+String(e?.message||e).slice(0,90)+'. A usar o mapa HERE.')}}}
  const want=ttVecOn()||(fs.length&&(!navigator.onLine||omSlow||(omForce&&cov)));
  if(omOn&&omap&&(ttVecOn()?'tt':'pm')!==omSrc){await omRestyle()}
  if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();try{applyBase()}catch{}if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){toast('Mapa sem rede: '+e.message)}}
@@ -3113,7 +3113,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13a',VER='v7.5';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13b',VER='v7.5';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
