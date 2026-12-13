@@ -59,7 +59,7 @@ dialog.sumD{width:min(940px,96vw);max-height:94vh;padding:0;overflow:auto;backgr
 
 /* teclado próprio da app: pequeno, em baixo, não tapa os resultados */
 .kb{position:fixed;left:50%;bottom:0;translate:-50% 0;width:min(760px,100vw);box-sizing:border-box;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:#d5d9e0;border-radius:14px 14px 0 0;box-shadow:0 -8px 24px -10px #0006;z-index:2147483000;display:none;user-select:none;-webkit-user-select:none;touch-action:manipulation;margin:0;border:0}
-.kb.on{display:block}.kb .r{display:flex;gap:5px;margin:0 0 5px}.kb .r:last-child{margin:0}
+.kb.on{display:block}.kb[popover]{inset:auto;left:50%;bottom:0;top:auto;right:auto;margin:0;border:0;overflow:visible;color:inherit}.kb[popover]:popover-open{display:block}.kb .r{display:flex;gap:5px;margin:0 0 5px}.kb .r:last-child{margin:0}
 .kb button{flex:1 1 0;min-width:0;height:40px;border:0;border-radius:8px;background:#fff;color:#11151c;font:600 19px Figtree,Arial,sans-serif;box-shadow:0 1px 0 #0003;padding:0;cursor:pointer}
 .kb button:active{background:#aab3c0}.kb button.f{background:#aeb6c2;font-size:15px}.kb button.w{flex:5 1 0}.kb button.go{background:var(--route,#2563ff);color:#fff;flex:1.6 1 0}.kb button.on{background:#11151c;color:#fff}
 body.kbApp .csym{display:none}.kb.kc{width:min(460px,100vw)}.kb.kc button{height:52px;font-size:24px}.kb.kc button.f{font-size:22px}.kb.kc button.hmi{text-align:center;background:#11151c;color:#fff;font-weight:800}.kb.kc button.go{flex:2 1 0;font-size:19px;font-weight:800}
@@ -3066,7 +3066,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
 
 /* teclado próprio: o teclado do sistema tapava metade do ecrã. Este é pequeno, fica em baixo e o diálogo sobe para os resultados ficarem à vista.
    Desliga-se nas Configurações (volta o teclado do sistema). Não é usado em campos de senha/chave. */
-{let kbOn=store.get('kbApp',true),tgt=null,lay='abc',caps=false;const kb=document.createElement('div');kb.className='kb';kb.setAttribute('aria-hidden','true');
+{let kbOn=store.get('kbApp',true),tgt=null,lay='abc',caps=false;const kb=document.createElement('div');kb.className='kb';kb.setAttribute('aria-hidden','true');const pop=!!kb.showPopover;if(pop)kb.setAttribute('popover','manual');/* iPad: em camada de topo (por cima de tudo, nunca cortado pelas janelas) */
  const L={abc:['1234567890','qwertyuiop','asdfghjklç','⇧zxcvbnm⌫','123 áé ,␣.⏎ ▾'],num:['1234567890','-/:;()€&@"','.,?!\'+°ºª⌫','abc áé ␣⏎ ▾'],acc:['áàâãéêíóôõ','úüçñ-\'.,?!','abc 123 ␣⌫⏎ ▾']};
  const lbl={'⇧':'⇧','⌫':'⌫','␣':'espaço','⏎':'OK','▾':'▾','123':'123','abc':'ABC','áé':'áç'};
  /* coordenadas: teclado só de números, com N/S ou E/W, ° ' " e ponto (como nos GPS de camião) */
@@ -3076,8 +3076,8 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  const draw=()=>{if(lay==='coord'){kb.classList.add('kc');return drawC()}kb.classList.remove('kc');kb.innerHTML=L[lay].map(r=>{const t=r.includes(' ')?r.split(' ').flatMap(x=>lbl[x]?[x]:[...x]):[...r];return'<div class="r">'+t.filter(Boolean).map(k=>{const sp=lbl[k]!==undefined&&k.length>0&&(k.length>1||'⇧⌫␣⏎▾'.includes(k));const c=k==='␣'?'w':k==='⏎'?'go':sp?'f'+(k==='⇧'&&caps?' on':''):'';const v=!sp&&caps?k.toUpperCase():k;return`<button type="button" tabindex="-1" class="${c}" data-k="${esc(k)}">${esc(sp?lbl[k]:v)}</button>`}).join('')+'</div>'}).join('')};
  const fits=el=>el&&el.matches&&el.matches('input:not([type]),input[type=text],input[type=search],input[type=number],input[type=tel],input[type=email],input[type=url],textarea')&&!el.readOnly&&!el.disabled&&!/key|chave|senha|pass/i.test(el.id+' '+(el.placeholder||''));
  const up=on=>{const d=tgt?.closest('dialog');document.querySelectorAll('dialog.kbUp').forEach(x=>{if(x!==d||!on)x.classList.remove('kbUp')});if(on&&d)d.classList.add('kbUp');document.documentElement.style.setProperty('--kbh',on?kb.offsetHeight+'px':'0px')};
- const show=el=>{tgt=el;const host=el.closest('dialog')||document.body;if(kb.parentNode!==host)host.appendChild(kb);lay=el.dataset.kb==='coord'?'coord':el.type==='number'||el.type==='tel'?'num':'abc';caps=false;draw();kb.classList.add('on');up(true);setTimeout(()=>{try{el.scrollIntoView({block:'nearest'})}catch{}},60)};
- const hide=()=>{kb.classList.remove('on');up(false);tgt=null};
+ const show=el=>{tgt=el;const host=el.closest('dialog')||document.body;if(kb.parentNode!==host)host.appendChild(kb);lay=el.dataset.kb==='coord'?'coord':el.type==='number'||el.type==='tel'?'num':'abc';caps=false;draw();kb.classList.add('on');if(pop){try{if(kb.matches(':popover-open'))kb.hidePopover();kb.showPopover()}catch{}}up(true);setTimeout(()=>{try{el.scrollIntoView({block:'nearest'})}catch{}},60)};
+ const hide=()=>{kb.classList.remove('on');if(pop)try{kb.hidePopover()}catch{}up(false);tgt=null};
  const put=t=>{const el=tgt;if(!el)return;let v=el.value,a,b;try{a=el.selectionStart;b=el.selectionEnd}catch{}if(a==null){a=b=v.length}
   if(t==='\b'){if(a===b){if(!a)return;a--}v=v.slice(0,a)+v.slice(b);b=a}else{v=v.slice(0,a)+t+v.slice(b);a=b=a+t.length}
   if(el.maxLength>0&&v.length>el.maxLength)return;el.value=v;try{el.setSelectionRange(a,a)}catch{}el.dispatchEvent(new Event('input',{bubbles:true}))};
@@ -3127,7 +3127,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13e',VER='v7.6';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13f',VER='v7.7';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
