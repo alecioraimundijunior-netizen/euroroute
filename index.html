@@ -1849,14 +1849,12 @@ function jvSvgR(a,dist){const W=470,nt=night,L=a.direction==='left',{nums,names,
  g+=PL(line(z=>nO*LW,z0,zs),dash);if(fork)g+=PL(line(z=>nO*LW-sh(z),zs),solid);
  g+=PL(line(z=>-1.2-(fork?sh(z):0)),`stroke="#b9c2cc" stroke-width="3"`);
  /* setas brancas largas no asfalto, uma por faixa a seguir */
- const [ti0,tn,td]=br[1];for(let i=0;i<tn;i++){const xc=z=>(ti0+i+.5)*LW+td(z),za=z0+1.2,zb=zs+(tn>1?(fork?9:8):(fork?22:24)),aw=.75,zz=Z.filter(z=>z>=za&&z<=zb),
+ const [ti0,tn,td]=br[1];for(let i=0;i<tn;i++){const xc=z=>(ti0+i+.5)*LW+td(z),za=z0+1.2,zb=zs+(fork?3:2),aw=.75,zz=Z.filter(z=>z>=za&&z<=zb),
   e=zz[zz.length-1],e2=e+.01,dx=(xc(e2)-xc(e))/.01,ul=Math.hypot(dx,1),ux=dx/ul,uz=1/ul,hl=4.4,hw=2.1;
-  /* corpo da seta no chão; a ponta é desenhada já no ecrã, para não ficar esticada pela perspetiva */
-  const Ls=zz.map(z=>pj(xc(z)-aw,z)),Rs=zz.map(z=>pj(xc(z)+aw,z)),n=Ls.length,E=pj(xc(e),e),E1=pj(xc(e+3),e+3),vx=E1[0]-E[0],vy=E1[1]-E[1],vl=Math.hypot(vx,vy)||1,ux2=tn>1?0:vx/vl,uy2=tn>1?-1:vy/vl;
-  const sw=Math.hypot(Ls[n-1][0]-Rs[n-1][0],Ls[n-1][1]-Rs[n-1][1]),hw2=tn>1?sw*1.1:Math.max(15,sw*1.7),hl2=tn>1?sw*1.9:Math.max(24,sw*2.3);
-  const tip=[E[0]+ux2*hl2,E[1]+uy2*hl2],b1=[E[0]-uy2*hw2,E[1]+ux2*hw2],b2=[E[0]+uy2*hw2,E[1]-ux2*hw2];
-  const near=(q,c)=>Math.hypot(q[0]-c[0],q[1]-c[1]);const [bl,br2]=near(b1,Ls[n-1])<near(b2,Ls[n-1])?[b1,b2]:[b2,b1];
-  const P=[...Ls,bl,tip,br2,...Rs.reverse()].map(f).join(' ');
+  /* seta toda pintada no chão (corpo e triângulo em metros, depois projetados), como uma marca no asfalto */
+  const dxz=(xc(e+.5)-xc(e))/.5,dl=Math.hypot(dxz,1),wx=dxz/dl,wz=1/dl,hw3=aw*(tn>1?2.2:2.5),hl3=4.4;
+  const G=[...zz.map(z=>[xc(z)-aw*wz,z+aw*wx*0]),[xc(e)-hw3*wz,e+hw3*wx],[xc(e)+wx*hl3,e+wz*hl3],[xc(e)+hw3*wz,e-hw3*wx],...zz.slice().reverse().map(z=>[xc(z)+aw*wz,z])];
+  const P=G.map(([x,z])=>f(pj(x,z))).join(' ');
   g+=`<polygon points="${P}" fill="#000" opacity=".25" transform="translate(2,3)"/><polygon points="${P}" fill="#fff" stroke="#cfd5dc" stroke-width="1" stroke-linejoin="round"/>`}
  /* pórtico com as placas */
  const gy=18,gh=74;let pt=`<rect x="22" y="${gy-4}" width="${W-44}" height="7" fill="${nt?'#7d8794':'#9aa5b1'}"/><rect x="22" y="${gy-4}" width="7" height="${VY-gy+30}" fill="${nt?'#6b7480':'#8a95a1'}"/><rect x="${W-29}" y="${gy-4}" width="7" height="${VY-gy+40}" fill="${nt?'#6b7480':'#8a95a1'}"/>`;
