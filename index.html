@@ -135,6 +135,30 @@ body.sideOff .side{display:none!important}body.sideOff .sgBar{right:12px}body.si
 .setNav{outline:none;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.setNav::-webkit-scrollbar{display:none}
 .setNav button{flex:none;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:7px 12px;font:700 13px Figtree,sans-serif;cursor:pointer;white-space:nowrap}.setNav button:active{background:var(--route);color:#fff}
 .setG{columns:2 380px;column-gap:14px;padding:14px 16px 4px}.setD.tabbed .setG{columns:1;min-height:52dvh}.setD.tabbed .setNav{flex-wrap:wrap;overflow:visible}.setD.tabbed .sbox:not(.cur){display:none}.setNav button.on{background:var(--route);color:#fff;border-color:var(--route)}
+/* v7.9: Configurações com menu lateral (ícones de cor) e o conteúdo da secção ao lado */
+.setD.tabbed{height:min(92vh,860px);overflow:hidden}
+.setD.tabbed #setForm{display:flex;flex-direction:column;height:100%}
+.setD.tabbed .setH{padding:16px 64px 14px 22px}.setD.tabbed .setH h2{margin:0}
+.setD.tabbed .setBody{flex:1;min-height:0;display:grid;grid-template-columns:240px 1fr}
+.setD.tabbed .setNav{flex-direction:column;flex-wrap:nowrap;overflow:auto;padding:12px 10px;gap:3px;background:var(--panel);border-right:1px solid var(--line)}
+.setD.tabbed .setG{overflow:auto;min-height:0;padding:18px 18px 8px}
+.setD.tabbed .setNav button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:transparent;border-radius:14px;padding:7px 10px;font:700 15px Figtree,sans-serif;color:var(--ink);white-space:normal;position:relative;transition:background .15s}
+.setD.tabbed .setNav button:active{background:color-mix(in srgb,var(--route) 12%,transparent);color:var(--ink)}
+.setD.tabbed .setNav .ni{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-style:normal;font-size:19px;background:var(--nc,#2563ff);box-shadow:0 3px 8px -3px var(--nc,#2563ff)}
+.setD.tabbed .setNav button.on{background:color-mix(in srgb,var(--nc,var(--route)) 14%,var(--panel));color:var(--ink)}
+.setD.tabbed .setNav button.on::before{content:'';position:absolute;left:-10px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--nc,var(--route))}
+.setD.tabbed .setNav button.on span{font-weight:800}
+.setD.tabbed .sbox.cur{display:block}
+.setD.tabbed .sbox .sh{font-size:21px;margin:14px 0 10px}.setD.tabbed .sbox .sic{width:42px;height:42px;font-size:22px;border-radius:13px;background:var(--nc,#2563ff)}
+#setNav [data-sg="sg-rota"],#sg-rota{--nc:#2563ff}#setNav [data-sg="sg-cam"],#sg-cam{--nc:#ff7a1a}#setNav [data-sg="sg-mapa"],#sg-mapa{--nc:#16a34a}#setNav [data-sg="sg-veic"],#sg-veic{--nc:#0ea5e9}
+#setNav [data-sg="sg-nomapa"],#sg-nomapa{--nc:#e11d48}#setNav [data-sg="sg-av"],#sg-av{--nc:#f59e0b}#setNav [data-sg="sg-voz"],#sg-voz{--nc:#8b5cf6}#setNav [data-sg="sg-gvoz"],#sg-gvoz{--nc:#a855f7}
+#setNav [data-sg="sg-ia"],#sg-ia{--nc:#d97706}#setNav [data-sg="sg-pois"],#sg-pois{--nc:#eab308}#setNav [data-sg="sg-off"],#sg-off{--nc:#0d9488}#setNav [data-sg="sg-src"],#sg-src{--nc:#3b82f6}
+#setNav [data-sg="sg-ecra"],#sg-ecra{--nc:#64748b}#setNav [data-sg="sg-gps"],#sg-gps{--nc:#059669}#setNav [data-sg="sg-out"],#sg-out{--nc:#6b7280}
+@media (max-width:760px){.setD.tabbed .setBody{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+ .setD.tabbed .setNav{flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--line);padding:8px;gap:6px}
+ .setD.tabbed .setNav button{flex-direction:column;gap:5px;width:auto;min-width:78px;max-width:96px;padding:6px 4px;font-size:11px;text-align:center;line-height:1.15}
+ .setD.tabbed .setNav button.on::before{left:14px;right:14px;top:auto;bottom:-8px;width:auto;height:4px;border-radius:4px 4px 0 0}}
+
 .setD .sbox{break-inside:avoid;display:inline-block;width:100%;box-sizing:border-box;margin:0 0 14px;padding:4px 16px 12px;border-radius:18px;background:var(--panel);box-shadow:0 6px 18px -10px #0004;scroll-margin-top:120px}
 .setD .sh{display:flex;align-items:center;gap:10px;margin:12px 0 6px;font-size:17px;color:var(--ink);text-transform:none;letter-spacing:0}
 .sic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-style:normal;font-size:18px;background:color-mix(in srgb,var(--route) 14%,transparent);color:var(--route);flex:none}
@@ -3051,7 +3075,7 @@ $('errSend').onclick=async()=>{const L=JSON.parse(localStorage.getItem('er.errs'
 $('fzDlg').addEventListener('pointerup',()=>fzSmall());$('alerts').addEventListener('click',e=>{if(e.target.closest('[data-fz]'))fzBig()});
 /* separadores das Configurações: um toque mostra só essa secção (menos coisas no ecrã) */
 const setTab=id=>{const d=$('setDlg');if(!$(id))id='sg-rota';d.classList.add('tabbed');d.querySelectorAll('.sbox').forEach(b=>b.classList.toggle('cur',b.id===id));d.querySelectorAll('#setNav button').forEach(b=>{const on=b.dataset.sg===id;b.classList.toggle('on',on);if(on)try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch{}});try{d.querySelector('.setG').scrollTop=0;$('setForm').scrollTop=0}catch{}store.set('setTab',id)};
-{const nv=$('setNav');document.querySelectorAll('#setDlg .sbox').forEach(bx=>{const h=bx.querySelector('.sh');if(!h)return;const b=document.createElement('button');b.type='button';const ic=h.querySelector('.sic')?.textContent||'';b.textContent=ic+'  '+h.textContent.slice(ic.length).replace(/\s*\(.*\)$/,'');b.dataset.sg=bx.id;b.onclick=()=>setTab(bx.id);nv.appendChild(b)});setTab(store.get('setTab','sg-rota'));setTimeout(()=>{const x=document.querySelector('#setDlg .xa');if(x)document.querySelector('#setDlg .setH').appendChild(x)},0)}
+{const nv=$('setNav');document.querySelectorAll('#setDlg .sbox').forEach(bx=>{const h=bx.querySelector('.sh');if(!h)return;const b=document.createElement('button');b.type='button';const ic=h.querySelector('.sic')?.textContent||'';b.textContent=ic+'  '+h.textContent.slice(ic.length).replace(/\s*\(.*\)$/,'');b.dataset.sg=bx.id;b.innerHTML=`<i class="ni">${esc(ic)}</i><span>${esc(h.textContent.slice(ic.length).replace(/\s*\(.*\)$/,''))}</span>`;b.onclick=()=>setTab(bx.id);nv.appendChild(b)});{const g=document.querySelector('#setDlg .setG'),w=document.createElement('div');w.className='setBody';g.before(w);w.append(nv,g)}setTab(store.get('setTab','sg-rota'));setTimeout(()=>{const x=document.querySelector('#setDlg .xa');if(x)document.querySelector('#setDlg .setH').appendChild(x)},0)}
 $('sTollShow').onchange=e=>{tollShow=e.target.checked;store.set('tollShow',tollShow);showToll()};
 $('sToll').onchange=e=>setToll(e.target.checked);
 const setAv=(k,v)=>{avoidX[k]=v;store.set('avoidX',avoidX);toast((v?'A evitar ':'A permitir ')+(k==='ferry'?'ferries':'túneis'));replan()};
@@ -3145,7 +3169,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13m',VER='v7.9';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13n',VER='v7.9';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
