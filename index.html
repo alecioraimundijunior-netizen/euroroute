@@ -509,7 +509,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <p class="hint" style="margin:6px 0 0">A app já pede o GPS de alta precisão, mantém o ecrã ligado e reinicia o GPS sozinha quando para de receber posições.</p>
  </div>
  <div class="sbox" id="sg-out"><h3 class="sh"><i class="sic">⚙️</i>Outros</h3>
- <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" data-v="ttkey">Mudar chave TomTom</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button><button class="btn ghost" type="button" id="wxExp">Enviar saídas erradas (0)</button></div>
+ <div class="menu"><button class="btn ghost" type="button" data-v="key">Mudar chave HERE</button><button class="btn ghost" type="button" data-v="ttkey">Mudar chave TomTom</button><button class="btn ghost" type="button" id="mSim">Simular a viagem (teste)</button><button class="btn ghost" type="button" id="wxExp">Enviar saídas erradas (0)</button><a class="btn ghost" id="manPdf" href="manual-motorista-euroroute.pdf" target="_blank" rel="noopener" download style="text-decoration:none;text-align:center;display:block">📘 Manual do motorista (PDF)</a></div>
  <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Últimos erros da app</summary><pre id="errList" style="white-space:pre-wrap;font-size:12px;max-height:220px;overflow:auto;background:var(--soft);padding:8px;border-radius:10px"></pre><button class="btn sm" type="button" id="errSend">Enviar erros</button> <button class="btn ghost sm" type="button" id="errClr">Limpar</button></details>
  </div>
  </div>
@@ -3275,7 +3275,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13t',VER='v8.2';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-13u',VER='v8.3';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();

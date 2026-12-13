@@ -9,6 +9,7 @@ self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.
 self.addEventListener('fetch',e=>{
  const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
  if(u.origin===location.origin){
+  if(/\.pdf$/i.test(u.pathname))return; // manual em PDF: grande, vai sempre à rede e não fica guardado
   if(u.searchParams.has('chk')){e.respondWith(fetch(r,{cache:'no-store'}));return} // verificação de versão: sempre da rede, nunca da cópia guardada // a app: primeiro a rede (para receber atualizações), sem rede usa a cópia guardada
   // rede lenta: ao fim de 5 s mostra a cópia guardada, mas continua a descarregar a nova por trás para a próxima vez
   const net=fetch(r,{cache:'no-store'}).then(res=>{if(res.ok){const c=res.clone();caches.open(V).then(k=>k.put(r.mode==='navigate'?'./index.html':r,c))}return res});
