@@ -1435,7 +1435,7 @@ const omDownload=async c=>{const nm=OM_CC[c];if(!navigator.onLine){$('omMsg').te
 document.addEventListener('click',e=>{const b=e.target.closest('[data-omdl]');if(b)omDownload(b.dataset.omdl)});
 const omImport=async file=>{if(!navigator.storage?.getDirectory){$('omMsg').textContent='Este navegador não deixa guardar mapas. Use o Chrome.';return}
  $('omBar').hidden=false;$('omMsg').textContent='A guardar '+file.name+'…';
- try{await navigator.storage.persist?.();const name=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/(\.pmtiles)?$/,'.pmtiles');
+ try{await navigator.storage.persist?.();let name=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/(\.pmtiles)?$/,'.pmtiles');{const m=name.match(/^(pt|es|fr|gb|nl|be)([-_. (0-9)]*)\.pmtiles$/);if(m)name=m[1]+'.pmtiles'}
   const head=new Uint8Array(await file.slice(0,7).arrayBuffer());if(String.fromCharCode(...head)!=='PMTiles')throw new Error('Este ficheiro não é um mapa PMTiles.');
   const fh=await (await omDir()).getFileHandle(name,{create:true}),w=await fh.createWritable();const rd=file.stream().getReader();let done=0;
   for(;;){const {value,done:end}=await rd.read();if(end)break;await w.write(value);done+=value.length;$('omBarI').style.width=(done/file.size*100).toFixed(1)+'%'}
