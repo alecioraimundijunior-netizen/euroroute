@@ -1869,9 +1869,11 @@ function jvSvgR(a,dist){const W=470,nt=night,L=a.direction==='left',{nums,names,
  const gy=18,gh=74;let pt=`<rect x="22" y="${gy-4}" width="${W-44}" height="7" fill="${nt?'#7d8794':'#9aa5b1'}"/><rect x="22" y="${gy-4}" width="7" height="${VY-gy+30}" fill="${nt?'#6b7480':'#8a95a1'}"/><rect x="${W-29}" y="${gy-4}" width="7" height="${VY-gy+40}" fill="${nt?'#6b7480':'#8a95a1'}"/>`;
  const ex=jvPanel(L?36:W-232,gy+6,196,gh,{no:fork?'':a.exitNo,nums,names,L,exit:!fork,ar:fork?'up':'x'});
  const st=(oN.length||oR.length)?jvPanel(L?W-200:36,gy+6,164,gh,{nums:oR,names:oN,ar:'up'}):'';
+ /* X vermelho de marcador por cima da placa que NÃO é para seguir */
+ const sx0=L?W-200:36,X=st?`<g opacity=".9" stroke="#e3121f" stroke-linecap="round" fill="none"><path d="M${sx0+10},${gy+12} Q${sx0+70},${gy+44} ${sx0+154},${gy+74}" stroke-width="8"/><path d="M${sx0+150},${gy+10} Q${sx0+96},${gy+36} ${sx0+14},${gy+76}" stroke-width="7.5"/><path d="M${sx0+14},${gy+16} Q${sx0+72},${gy+46} ${sx0+150},${gy+72}" stroke-width="3" opacity=".5"/></g>`:'';
  const flip=s=>L?`<g transform="translate(${W},0) scale(-1,1)">${s}</g>`:s;
  return`<svg viewBox="0 0 ${W} 270" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="jrC"><rect width="${W}" height="226"/></clipPath><linearGradient id="jrS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient><linearGradient id="jrG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${gr[0]}"/><stop offset="1" stop-color="${gr[1]}"/></linearGradient><linearGradient id="jrA" x1="0" y1="1" x2="0" y2="0" gradientUnits="userSpaceOnUse" y1="226" y2="122"><stop offset="0" stop-color="${as[0]}"/><stop offset="1" stop-color="${as[1]}"/></linearGradient></defs>
- <rect width="${W}" height="${VY+2}" fill="url(#jrS)"/><g clip-path="url(#jrC)">${flip(g)}</g>${pt}${ex}${st}${jvLaneBar(a,dist,W,226,'#0b0e13e6')}</svg>`}
+ <rect width="${W}" height="${VY+2}" fill="url(#jrS)"/><g clip-path="url(#jrC)">${flip(g)}</g>${pt}${ex}${st}${X}${jvLaneBar(a,dist,W,226,'#0b0e13e6')}</svg>`}
 /* desenho de cada saída: faixas reais do OpenStreetMap (lanes, turn:lanes) antes da saída e no ramal */
 const jvFetch=async a=>{if(a.osmT)return;a.osmT=1;const r=rt;
  const at=al=>{const i=Math.min(rt.pts.length-2,idxAt(Math.max(0,al)));return{p:rt.pts[i],b:bearing(rt.pts[Math.max(0,i-1)],rt.pts[i+1])}};
