@@ -2667,8 +2667,11 @@ const regionTick=p=>{if(!p||!navigator.onLine)return;const now=Date.now(),nx=reg
  if(now-(regionTick.t||0)<45000||(regionTick.p&&hav(regionTick.p,p)<1000))return;regionTick.t=now;regionTick.p=p;
  cityOf(p).then(n=>{if(!n)return;const ch=n!==regionTick.n;regionTick.n=n;if(ch||!regionTick.nx){if(regionTick.nx?.nm===n)regionTick.nx=null;nextCity()}const el=$('regNm');if(el)el.outerHTML=regCard();else if(rt)alerts(alerts.delay||0)}).catch(()=>{})};
 /* nome da estrada onde está agora (dados da rota; se faltar, pergunta à HERE no máximo a cada 45 s) */
-const roadShow=(a,p)=>{let t=a?.road||'';const el=$('roadNm');if(!el)return;
- if(!t&&p&&navigator.onLine&&!nav.sim){const now=Date.now();if(now-(roadShow.t||0)>45000&&(!roadShow.p||hav(roadShow.p,p)>150)){roadShow.t=now;roadShow.p=p;
+/* estrada atual: vem do troço da rota onde o camião está (muda sempre que o número da estrada muda, mesmo sem manobra);
+   a estrada da última manobra só serve para dar o nome completo quando é a mesma; fora da rota pergunta à HERE onde está */
+const roadShow=(a,p)=>{const el=$('roadNm');if(!el)return;const off=(nav.off||0)>=2,sp=nav.on&&!off?spanAt(nav.i):null,ar=a?.road||'',sr=sp?.road||'';
+ const nr=x=>String(x||'').replace(/[\s-]/g,'').toUpperCase();let t=off?'':sr?(ar&&nr(ar.split(' · ')[0])===nr(sr)?ar:sr):ar;
+ if(!t&&p&&navigator.onLine&&!nav.sim){const now=Date.now();if(now-(roadShow.t||0)>(off?15000:45000)&&(!roadShow.p||hav(roadShow.p,p)>150)){roadShow.t=now;roadShow.p=p;
    api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${p.lat.toFixed(6)},${p.lng.toFixed(6)}&lang=pt-PT&limit=1`).then(d=>{const ad=d.items?.[0]?.address;roadShow.g=ad?.street||''}).catch(()=>{})}
   t=roadShow.g||''}
  if(el.textContent!==t)el.textContent=t;el.classList.toggle('on',!!t&&nav.on);roadFit()};
@@ -3283,7 +3286,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-13w',VER='v8.5';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-14a',VER='v8.6';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
