@@ -1604,7 +1604,7 @@ const omUpdate=async()=>{const fs=await omFiles();if(fs.length&&!omArch.length&&
  if(ttVecOn()){try{await omStyleTT()}catch(e){ttVecBad=1;console.warn('TomTom vetorial indisponível',e);try{erLog(new Error('Mapa TomTom: '+(e?.message||e)))}catch{}if(!omUpdate.ttw){omUpdate.ttw=1;toast('O mapa TomTom não abriu: '+String(e?.message||e).slice(0,90)+'. A usar o mapa HERE.')}}}
  const want=ttVecOn()||(fs.length&&(!navigator.onLine||omSlow||(omForce&&cov)));
  if(omOn&&omap&&(ttVecOn()?'tt':'pm')!==omSrc){await omRestyle()}
- if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();try{applyBase()}catch{}if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){try{erLog(new Error('Mapa do tablet não abriu: '+(e?.message||e)))}catch{}toast('Mapa sem rede: '+e.message);if(omSrc==='tt')ttFail('não abriu: '+String(e?.message||e).slice(0,60))}}
+ if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();try{applyBase()}catch{}try{if(!nav.on&&typeof lastGps!=='undefined')idleVeh(lastGps)}catch{}if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){try{erLog(new Error('Mapa do tablet não abriu: '+(e?.message||e)))}catch{}toast('Mapa sem rede: '+e.message);if(omSrc==='tt')ttFail('não abriu: '+String(e?.message||e).slice(0,60))}}
  else if(!want&&omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove();try{applyBase()}catch{}}};
 addEventListener('online',()=>setTimeout(omUpdate,500));addEventListener('offline',()=>setTimeout(omUpdate,500));
 /* a navegar, o camião e a rota ficam um pouco à direita do meio, para compensar os cartões de manobra e avisos à esquerda (no ecrã dividido não) */
@@ -2204,7 +2204,7 @@ const onPos=p=>{
  /* passou o limite: um aviso calmo, uma só vez, até voltar abaixo do limite ou o limite mudar */
  if(overWarn&&spv!=null&&nav.lim){if(spv>nav.lim+5){nav.overT=nav.overT||Date.now();if(!nav.over&&Date.now()-nav.overT>4000){nav.over=1}}else if(spv<=nav.lim){nav.overT=0;nav.over=0}}
  const A=pts[best.i],B=pts[Math.min(pts.length-1,best.i+1)];
- const on=best.d<40,at=on?{lat:A.lat+(B.lat-A.lat)*best.t,lng:A.lng+(B.lng-A.lng)*best.t}:p;if(!nav.sim)publish(false,p);truckM.setVisibility(true);
+ const on=best.d<40,at=on?{lat:A.lat+(B.lat-A.lat)*best.t,lng:A.lng+(B.lng-A.lng)*best.t}:p;if(!nav.sim)publish(false,p);truckM.setVisibility(true);try{locMk?.setVisibility(false)}catch{}
  /* rumo: direção da estrada uns 40 m à frente (os pontos da rota podem estar colados e dar rumos errados); fora da rota usa o rumo do GPS */
  let head=cam.tgt?.h??0;if(on){let j=best.i+1;while(j<pts.length-1&&rt.cum[j]-nav.along<40)j++;if(rt.cum[j]-nav.along>3)head=bearing(at,pts[j])}else if(p.head!=null&&!isNaN(p.head)&&(p.speed||0)>2)head=p.head;
  camTo(at,head);
@@ -2787,7 +2787,7 @@ const stopNav=()=>{try{omap?.setPadding({left:0,right:0,top:0,bottom:0})}catch{}
  tripEnd();nav.on=false;cam.cur=cam.tgt=null;cam.z=17;zBias=0;$('jv').style.display='none';showJV.k=null;clearInterval(nav.simT);if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch);nav.watch=null;
  try{nav.lock?.release()}catch{}
  $('stop').hidden=$('center').hidden=true;$('start').hidden=$('sim').hidden=false;$('then').style.display='none';
- truckM.setVisibility(false);map.getViewPort().setPadding(60,60,120,360);
+ truckM.setVisibility(false);map.getViewPort().setPadding(60,60,120,360);setTimeout(()=>{try{idleVeh(lastGps)}catch{}},300);
  if(routeGrp)map.getViewModel().setLookAtData({bounds:routeBox(),tilt:0,heading:180});
 };
 $('start').onclick=()=>startNav(false);
@@ -2803,13 +2803,18 @@ const locate2=async(quiet)=>{
  if(nav.on){follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos);return}
  $('locBtn').classList.add('on');
  try{const p=await here();lastGps=p;
-  if(!locMk){locMk=new H.map.Marker(p,{icon:new H.map.Icon('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#2563ff" opacity=".18"/><circle cx="22" cy="22" r="10" fill="#fff"/><circle cx="22" cy="22" r="7" fill="#2563ff"/></svg>',{anchor:{x:22,y:22}}),zIndex:11});map.addObject(locMk)}else locMk.setGeometry(p);
+  idleVeh(p);
   map.getViewModel().setLookAtData({position:p,zoom:15,tilt:0,heading:180});
   if(omOn&&omap)omap.jumpTo({center:[p.lng,p.lat],zoom:14,bearing:0,pitch:0});
  idleWatch();
  }catch(e){if(quiet!==true)toast(e.message)}finally{setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
+/* sem navegação: o veículo escolhido (seta, carro ou camião) aparece onde está, nos dois mapas, e roda com o rumo quando anda */
+const idleVeh=g=>{try{if(nav.on||!g)return;if(g.head!=null&&!isNaN(g.head)&&(g.speed==null||g.speed>1.5))idleVeh.h=g.head;const hd=idleVeh.h||0;
+ const r=Math.round(((hd%360)+360)%360/10)*10%360;
+ if(!locMk){locMk=new H.map.Marker({lat:g.lat,lng:g.lng},{icon:vehIcon(r),zIndex:11});map.addObject(locMk);locMk.r=r}else{locMk.setGeometry({lat:g.lat,lng:g.lng});if(locMk.r!==r||locMk.k!==vehK+vehC+night){locMk.setIcon(vehIcon(r));locMk.r=r}}locMk.k=vehK+vehC+night;try{locMk.setVisibility(true)}catch{}
+ if(omOn&&omap&&omTruck){const e=document.getElementById('omVeh');if(e&&!e.innerHTML)e.innerHTML=vehSvg();omTruck.setLngLat([g.lng,g.lat]).setRotation(hd).addTo(omap)}}catch(e){}};
 /* sem navegação, o ponto azul continua a seguir o GPS (e a posição fica pronta para a próxima rota) */
-const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;try{forbZone({lat:p.coords.latitude,lng:p.coords.longitude,speed:p.coords.speed})}catch{}const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}if(locMk)locMk.setGeometry(g);try{wxTickW(g)}catch{}},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
+const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;try{forbZone({lat:p.coords.latitude,lng:p.coords.longitude,speed:p.coords.speed})}catch{}const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,speed:p.coords.speed,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}idleVeh(g);try{wxTickW(g)}catch{}},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
 $('locBtn').onclick=()=>locate2();
 /* a navegar e em movimento: mexeu no mapa e largou → ao fim de 10 s sem tocar volta a centrar no camião. Parado, só com o botão da seta */
 {let last=0,dn=0;const touch=()=>{last=Date.now()};
@@ -3564,7 +3569,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-14T09:53:00Z';const BUILD='2026-12-14o',VER='v8.17';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-14T10:09:00Z';const BUILD='2026-12-14o',VER='v8.17';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
