@@ -1678,7 +1678,7 @@ const omRoute=()=>{if(!omap||!omap.getSource('erroute'))return;if(!rt){omap.getS
  if(omOn&&!nav.on&&omRoute.fit!==rt){omRoute.fit=rt;omFit()}};
 /* parte da rota já feita: azul claro por cima; o que falta fica no azul forte (com as cores do trânsito) */
 const omDone=force=>{if(!omap||!omRoute.f||omRoute.r!==rt||!rt)return;const A=nav.on?Math.max(0,nav.along||0):0,k=Math.round(A/25);if(!force&&k===omDone.k)return;if(!force&&Date.now()-(omDone.t||0)<1500)return;omDone.k=k;omDone.t=Date.now();
- const f=[...omRoute.f];if(A>5){const i=Math.min(rt.pts.length-1,idxAt(A));const c=rt.pts.slice(0,i+1).map(p=>[p.lng,p.lat]);const e=ptAt(A);c.push([e.lng,e.lat]);if(c.length>1)f.push({type:'Feature',properties:{c:'#9cc2ff',o:9},geometry:{type:'LineString',coordinates:c}})}
+ const f=[...omRoute.f];if(A>5){let i=Math.min(rt.pts.length-1,idxAt(A));if(i>0&&rt.cum[i]>A)i--;const c=rt.pts.slice(0,i+1).map(p=>[p.lng,p.lat]);const e=ptAt(A);c.push([e.lng,e.lat]);if(c.length>1)f.push({type:'Feature',properties:{c:'#9cc2ff',o:9},geometry:{type:'LineString',coordinates:c}})}
  try{omap.getSource('erroute').setData({type:'FeatureCollection',features:f})}catch{}};
 const omFit=()=>{if(!omap||!rt)return;const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);try{omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:Math.min(440,innerWidth*.35),bottom:160,right:60},duration:0,bearing:0,pitch:0})}catch{}};
 /* há mapa guardado para este sítio? (retângulo de cada ficheiro) */
@@ -1821,12 +1821,12 @@ const thenTxt=a=>{const ac=a?.action||'',d=a?.direction,ins=short(a?.instruction
 let spoken=new Map();const saidFor=a=>{const q=rt?.pts?.[a.idx]||{lat:0,lng:0},key=(a.action||'')+'|'+(a.exitNo||'')+'|'+q.lat.toFixed(3)+','+q.lng.toFixed(3);let v=spoken.get(key);if(!v){v={};spoken.set(key,v);if(spoken.size>400)spoken.delete(spoken.keys().next().value)}return v};
 /* seta da manobra desenhada no mapa por cima da rota: faixa branca com contorno azul-escuro, de ~70 m antes até depois da manobra, com ponta */
 let manArr=null,manArrK='';
-const ptAt=al=>{const i=Math.max(0,Math.min(rt.cum.length-2,idxAt(al))),a=rt.pts[i],b=rt.pts[i+1],l=rt.cum[i+1]-rt.cum[i],t=l>0?Math.max(0,Math.min(1,(al-rt.cum[i])/l)):0;return{lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t}};
+const ptAt=al=>{let i0=idxAt(al);if(i0>0&&rt.cum[i0]>al)i0--;/* idxAt dá o ponto a seguir; o bocado certo começa no ponto antes */const i=Math.max(0,Math.min(rt.cum.length-2,i0)),a=rt.pts[i],b=rt.pts[i+1],l=rt.cum[i+1]-rt.cum[i],t=l>0?Math.max(0,Math.min(1,(al-rt.cum[i])/l)):0;return{lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t}};
 const offM=(p,brg,m)=>{const r=brg*Math.PI/180;return{lat:p.lat+Math.cos(r)*m/111320,lng:p.lng+Math.sin(r)*m/(111320*Math.cos(p.lat*Math.PI/180))}};
 const drawManArr=(a,dist)=>{if(!map)return;const want=a&&a.action!=='arrive'&&a.action!=='depart'&&a.action!=='continue'&&dist<900&&dist>-40&&store.get('manArr',true);const k=want?a.idx+'':'';if(k===manArrK)return;manArrK=k;
  if(manArr){try{map.removeObject(manArr)}catch{}manArr=null}manArrGJ=null;omMan();if(!want)return;
  const rb=(a.action||'').startsWith('roundabout'),a0=Math.max(0,a.off-70),a1=Math.min(rt.dist-1,a.off+Math.min(rb?190:85,Math.max(30,a.length||85)));
- const P=[];const i0=idxAt(a0),i1=idxAt(a1);P.push(ptAt(a0));for(let i=i0+1;i<=i1;i++)P.push(rt.pts[i]);const end=ptAt(a1);P.push(end);
+ const P=[];const i0=idxAt(a0),i1=idxAt(a1);P.push(ptAt(a0));for(let i=(rt.cum[i0]>a0?i0:i0+1);i<=i1&&rt.cum[i]<a1;i++)P.push(rt.pts[i]);const end=ptAt(a1);P.push(end);
  const prev=P.length>2?P[P.length-2]:P[0];let bp=prev;for(let j=P.length-2;j>=0;j--){if(hav(P[j],end)>6){bp=P[j];break}}const brg=bearing(bp,end);
  const tip=offM(end,brg,13),l=offM(end,brg+90,10),r=offM(end,brg-90,10),base=offM(end,brg,-1);
  const ls=new H.geo.LineString();P.forEach(q=>ls.pushPoint(q));
@@ -3670,7 +3670,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-14T12:00:00Z';const BUILD='2026-12-14v',VER='v8.21';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-14T12:17:00Z';const BUILD='2026-12-14w',VER='v8.21';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
