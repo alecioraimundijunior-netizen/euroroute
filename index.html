@@ -157,7 +157,7 @@ body.spLed .lim{background:none!important;border:0!important;box-shadow:none!imp
 .lyBox .lyT button{width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:var(--route);color:#fff;font:800 20px/1 Figtree,sans-serif;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 3px 8px #0005}
 .app:has(.mapw.lyEdit) .lyBox{display:block}.app>.lyBox{z-index:4}.app:has(.mapw.lyEdit) .side .lhide{display:revert!important;visibility:hidden!important}.lyBox .lyT button[data-x]{background:#e11d2e}.lyBox.fix{cursor:default;border-style:dotted;background:#2563ff12}
 .lyBox.ghost{border:2px dashed #6b7280;background:repeating-linear-gradient(135deg,#11151c33 0 8px,#11151c22 8px 16px);cursor:pointer;display:grid!important;place-items:center}.lyBox.ghost .lyT{display:none}
-.lyBox .lyG{display:none;font:800 13px Figtree,sans-serif;color:#fff;background:#11151cb3;padding:5px 10px;border-radius:999px;pointer-events:none;text-align:center;max-width:95%}.lyBox.ghost .lyG{display:block}
+.lyPick{display:none;position:absolute;left:0;bottom:calc(100% + 8px);background:var(--panel);color:var(--ink);border-radius:16px;padding:10px;box-shadow:0 10px 30px #0007;flex-direction:column;gap:6px;min-width:190px;z-index:2}.lyPick b{font:800 13px Figtree,sans-serif}.lyPick button{height:40px;border-radius:12px;border:2px solid var(--route);background:transparent;color:var(--ink);font:800 15px Figtree,sans-serif;cursor:pointer;text-align:left;padding:0 12px}.lyBox.ghost.pick .lyPick{display:flex}.lyBox.pick{z-index:20}.lyBox .lyG{display:none;font:800 13px Figtree,sans-serif;color:#fff;background:#11151cb3;padding:5px 10px;border-radius:999px;pointer-events:none;text-align:center;max-width:95%}.lyBox.ghost .lyG{display:block}
 .lyBox .lyT button{width:26px;height:26px;border-radius:50%;border:0;background:#fff;color:var(--route);font:800 17px/1 Figtree,sans-serif;cursor:pointer;padding:0}
 .alerts,.side{touch-action:pan-y}.alerts{transition:transform .25s ease,opacity .25s}body.alHide .alerts{transform:translateX(-120%);opacity:0;pointer-events:none}
 body.sideOff .side{display:none!important}body.sideOff .sgBar{right:12px}body.sideOff .restrBox,body.sideOff .jv,body.sideOff .noOvt{right:16px}body.sideOff .jv{width:min(588px,calc(100% - 300px))}
@@ -2266,7 +2266,11 @@ const lyOpen=()=>{laySlots();$('setDlg').open&&$('setDlg').close();$('menuDlg').
   b.querySelectorAll('button').forEach(z=>z.onpointerdown=e=>e.stopPropagation());
   b.querySelectorAll('[data-z]').forEach(z=>z.onclick=e=>{e.stopPropagation();const c=lay[g.k]=lay[g.k]||{},prev={dx:c.dx||0,dy:c.dy||0,s:c.s||1};c.s=Math.round(Math.min(1.6,Math.max(.5,(c.s||1)+(+z.dataset.z)*.1))*10)/10;lyApply();lyClamp(g,prev);lySave()});
   b.querySelector('[data-x]').onclick=e=>{e.stopPropagation();const c=lay[g.k]=lay[g.k]||{};c.hide=true;lySave();toast(g.nm+': escondido. Toque na sombra para voltar a pôr')};
-  b.onclick=()=>{const c=lay[g.k];if(c?.hide){c.hide=false;lySave();toast(g.nm+': de volta')}};
+  b.onclick=e=>{const c=lay[g.k];if(!c?.hide)return;
+   /* velocidade: ao voltar a pôr, escolhe logo o desenho */
+   if(g.k==='speed'){const pk=e.target.closest('[data-ps]');if(pk){window.spdSty=pk.dataset.ps;store.set('spdSty',spdSty);spStyApply();c.hide=false;b.classList.remove('pick');lyApply();setTimeout(()=>{lyClamp(g);lySave()},120);toast('Velocidade: '+pk.textContent);return}b.classList.toggle('pick');return}
+   c.hide=false;lySave();toast(g.nm+': de volta')};
+  if(g.k==='speed')b.insertAdjacentHTML('beforeend','<div class="lyPick"><b>Escolha o desenho:</b><button type="button" data-ps="led">LED</button><button type="button" data-ps="ring">Anel colorido</button><button type="button" data-ps="dial">Analógico</button><button type="button" data-ps="dig">Digital</button><button type="button" data-ps="min">Simples</button></div>');
   if(!g.fixed)b.onpointerdown=e=>{if(lay[g.k]?.hide)return;e.preventDefault();b.setPointerCapture(e.pointerId);const c=lay[g.k]=lay[g.k]||{},sx=e.clientX,sy=e.clientY,dx=c.dx||0,dy=c.dy||0,prev={dx,dy,s:c.s};
    b.onpointermove=m=>{c.dx=Math.round(dx+m.clientX-sx);c.dy=Math.round(dy+m.clientY-sy);lyApply()};
    b.onpointerup=b.onpointercancel=()=>{b.onpointermove=b.onpointerup=null;lyClamp(g,prev);lySave()}}});
