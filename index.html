@@ -932,7 +932,7 @@ const start=()=>{
  /* menu "Vista": o mapa base já traz o trânsito por baixo dos nomes, por isso as opções são mapas base próprios */
  try{const L=layers,bl=[{label:'Mapa com trânsito',layer:L.vector.normal.traffic},{label:'Mapa sem trânsito',layer:L.vector.normal.map},{label:'Satélite',layer:L.raster?.satellite?.map},{label:'Satélite com nomes',layer:L.raster?.hybrid?.day||L.hybrid?.day?.raster}].filter(x=>x.layer);
   const ov=[{label:'Restrições de camiões',layer:L.vector.normal.truck},{label:'Incidentes de trânsito (HERE)',layer:L.vector.normal.trafficincidents||L.raster?.normal?.trafficincidents}].filter(x=>x.layer);
-  ui.removeControl('mapsettings');const ms=new H.ui.MapSettingsControl({baseLayers:bl,layers:ov});ms.setAlignment('top-right');ui.addControl('mapsettings',ms)}catch(e){ui.getControl('mapsettings')?.setAlignment('top-right')}try{const zc=ui.getControl('zoom');zc.setAlignment('right-middle');const ze=zc.getElement();if(ze)ze.id='zoomCtl';setTimeout(()=>{try{lyApply()}catch{};try{sideTabPos()}catch{};try{zoomFit()}catch{}},300)}catch{}
+  ui.removeControl('mapsettings');const ms=new H.ui.MapSettingsControl({baseLayers:bl,layers:ov});ms.setAlignment('top-right');ui.addControl('mapsettings',ms)}catch(e){ui.getControl('mapsettings')?.setAlignment('top-right')}try{const zc=ui.getControl('zoom');zc.setAlignment('right-middle');const ze=zc.getElement();if(ze)ze.id='zoomCtl';setTimeout(()=>{try{lyApply()}catch{};try{sideTabPos()}catch{};try{zoomFit()}catch{};try{signFit()}catch{}},300)}catch{}
  if(layers.vector.normal.truck)map.addLayer(layers.vector.normal.truck);apply3d();
  /* trânsito dentro do mapa base (fica por baixo dos nomes das estradas); só no modo noite vai por cima */
  if(!layers.vector.normal.traffic)map.addLayer(layers.vector.traffic.map);
@@ -2888,6 +2888,11 @@ addEventListener('resize',()=>setTimeout(sideTabPos,200));
 const zoomFit=()=>{try{const z=$('zoomCtl');if(!z)return;z.style.top='';const b=z.getBoundingClientRect();if(!b.height)return;
  const os=[$('repBtn'),$('locBtn')].map(e=>e&&e.offsetParent?e.getBoundingClientRect():null).filter(r=>r&&r.width&&r.left<b.right&&r.right>b.left);if(!os.length)return;
  const top=Math.min(...os.map(r=>r.top));if(b.bottom<=top-8)return;const zz=parseFloat(getComputedStyle(z).zoom)||1;const up=Math.min(b.bottom-(top-10),b.top-70);if(up>0){if(getComputedStyle(z).position==='static')z.style.position='relative';z.style.top=(-up/zz)+'px'}}catch{}};
+/* ecrã dividido em paisagem: placas da direita (proibido ultrapassar, altura/peso) descem para o meio, ao lado do zoom + − */
+const signFit=()=>{try{const els=[$('noOvt'),$('restrBox')].filter(Boolean);const w=innerWidth,hh=innerHeight,z=$('zoomCtl'),mw=document.querySelector('.mapw');
+ const on=document.body.classList.contains('small')&&w>hh&&z&&mw;els.forEach(e=>{e.style.top='';e.style.right=''});if(!on)return;const b=z.getBoundingClientRect(),m=mw.getBoundingClientRect();if(!b.width)return;
+ els.forEach(e=>{const k=parseFloat(getComputedStyle(e).zoom)||1;e.style.top=Math.max(8,(b.top-m.top))/k+'px';e.style.right=(m.right-b.left+12)/k+'px'})}catch{}};
+addEventListener('resize',()=>setTimeout(signFit,320));setTimeout(signFit,1600);setTimeout(signFit,4100);
 addEventListener('resize',()=>setTimeout(zoomFit,250));setTimeout(zoomFit,1500);setTimeout(zoomFit,4000);
 const sideOffSet=v=>{document.body.classList.toggle('sideOff',v);store.set('sideOff',v);mapRs();setTimeout(()=>{try{layout()}catch{}},80);setTimeout(sideTabPos,60);setTimeout(()=>{try{omFollow.a&&omFollow(...omFollow.a)}catch{}},120)};
 swipeOn($('alerts'),-1,()=>{alHideSet(true);toast('Avisos escondidos. Toque na aba à esquerda para voltar a ver.')});
