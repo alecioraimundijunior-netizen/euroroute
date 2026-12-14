@@ -1548,8 +1548,22 @@ const omRestyle=async()=>{if(!omap)return;const st=await omStyleNow();omRestyle.
 /* se o mapa da TomTom não carregar (chave recusada, limite diário esgotado, sem mosaicos), regista o erro e passa sozinho para o mapa HERE */
 const ttFail=(why,auth)=>{if(ttFail.done&&!(auth&&!window.ttBad))return;ttFail.done=1;ttVecBad=1;if(auth)window.ttBad=1;try{erLog(new Error('Mapa TomTom: '+why))}catch{}
  toast('O mapa TomTom não carregou ('+why+'). A usar o mapa HERE.');try{if(omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove()}}catch{}try{omap?.remove()}catch{}omap=null;omReady=null;try{applyBase()}catch{}setTimeout(()=>{try{omUpdate()}catch{}},500)};
-const ttProbe=()=>{if(!ttKey||!navigator.onLine)return;const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);
- fetch(`https://api.tomtom.com/map/1/tile/basic/main/6/33/22.png?key=${encodeURIComponent(ttKey)}`,{cache:'no-store',signal:ac.signal}).then(r=>{clearTimeout(tm);if(r.status===401||r.status===403)ttFail('chave recusada, erro '+r.status,1);else if(r.status===429)ttFail('limite diário da chave esgotado',1);else if(!r.ok)ttFail('erro '+r.status,1)}).catch(()=>{clearTimeout(tm)})};
+/* teste da TomTom com uma imagem (não precisa de CORS: um erro 500 da TomTom vem sem cabeçalhos e o fetch só dava "falhou", sem número).
+   Testa o mosaico normal e o estilo do mapa vetorial; falha 2 vezes seguidas → passa para o HERE. Se a falha for do servidor (500, 502, 503…),
+   volta a testar de 5 em 5 min e repõe a TomTom quando voltar a responder */
+const ttImg=u=>new Promise(r=>{const i=new Image(),t=setTimeout(()=>{i.src='';r(0)},12000);i.onload=()=>{clearTimeout(t);r(1)};i.onerror=()=>{clearTimeout(t);r(0)};i.src=u});
+const ttSty=()=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);return fetch(`https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1&key=${encodeURIComponent(ttKey)}&map=basic_street-light-driving`,{cache:'no-store',signal:ac.signal}).then(r=>{clearTimeout(tm);return r.status}).catch(()=>{clearTimeout(tm);return 0})};
+const ttProbe=async(n)=>{clearTimeout(ttProbe.t);if(!ttKey||!navigator.onLine||document.hidden){ttProbe.t=setTimeout(()=>ttProbe(),60000);return}
+ const ok=await ttImg(`https://api.tomtom.com/map/1/tile/basic/main/6/33/22.png?key=${encodeURIComponent(ttKey)}&t=${Date.now()}`);
+ const ss=(ttVec&&!ttVecBad)||ttProbe.srv?await ttSty():200;
+ if(!navigator.onLine)return;
+ if(ok&&ss>=200&&ss<300){ttProbe.bad=0;if(ttProbe.srv){ttProbe.srv=0;window.ttBad=0;ttVecBad=0;ttFail.done=0;omUpdate.ttw=0;try{erLog(new Error('Mapa TomTom: voltou a responder'))}catch{}toast('O mapa TomTom voltou.');try{applyBase()}catch{}setTimeout(()=>{try{omUpdate()}catch{}},300)}
+  ttProbe.t=setTimeout(()=>ttProbe(),300000);return}
+ if(ss===401||ss===403){ttFail('chave recusada, erro '+ss,1);return}
+ if(ss===429){ttFail('limite diário da chave esgotado',1);return}
+ if(!n&&!ttProbe.srv){ttProbe.t=setTimeout(()=>ttProbe(1),8000);return}
+ if(!ttProbe.srv){ttProbe.srv=1;ttFail(ss>=500?'o servidor da TomTom deu erro '+ss:ok?'o estilo do mapa não chegou'+(ss?' (erro '+ss+')':''):'os bocados do mapa não chegam (erro do servidor ou chave)',1)}
+ ttProbe.t=setTimeout(()=>ttProbe(),300000)};
 setTimeout(ttProbe,1500);
 const omInit=()=>omReady||(omReady=(async()=>{
  for(const v of VEND)await loadJs2(v);if(!document.querySelector('link[href="vendor/maplibre-gl.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/maplibre-gl.css';document.head.appendChild(l)}
@@ -1563,9 +1577,11 @@ const omInit=()=>omReady||(omReady=(async()=>{
  const c=map?map.getCenter():{lat:39.6,lng:-8.4};
  const st0=await omStyleNow();omRestyle.mz=st0?.sources?.protomaps?.maxzoom;omap=new maplibregl.Map({container:'omap',style:st0,transformRequest:omTx,maxPitch:60,center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
  omap.on('styleimagemissing',e=>{if(/^cl:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,clImg(e.id),{pixelRatio:2})}catch{}if(/^rs:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,forbImg(e.id),{pixelRatio:2})}catch{}});omap.on('zoomend',()=>{try{const z=omap.getZoom();if(Math.abs(z-(omPois.z??-9))>=.5){omPois.z=z;omPois()}}catch{}});omap.on('moveend',()=>{clearTimeout(omForbT);omForbT=setTimeout(()=>{try{loadForb()}catch{}},600)});omap.on('styledata',()=>{if(forbFeat.size)setTimeout(forbOm,0);setTimeout(omNoE,0)});
- {let tiles=0,errs=0;omap.on('data',e=>{if(e.dataType==='source'&&e.tile)tiles++});
+ {let tiles=0,errs=0;omap.on('data',e=>{if(e.dataType==='source'&&e.tile&&e.tile.state==='loaded')tiles++});
   omap.on('error',e=>{const er=e?.error||e,s=er?.status;if(errs++<3)try{erLog(new Error('Mapa do tablet: '+(s?'erro '+s+' ':'')+String(er?.message||er).slice(0,120)))}catch{}
-   if(omSrc==='tt'&&(s===401||s===403||s===429))ttFail(s===429?'limite diário da chave esgotado':'chave recusada, erro '+s,1)});
+   if(omSrc==='tt'&&(s===401||s===403||s===429))ttFail(s===429?'limite diário da chave esgotado':'chave recusada, erro '+s,1);
+   /* erros do servidor (500…) nos bocados do mapa: com 6 erros e menos bocados bons do que erros, passa para o HERE e volta a testar mais tarde */
+   else if(omSrc==='tt'&&navigator.onLine&&(!s||s>=500)&&errs>=6&&tiles<errs){ttProbe.srv=1;ttFail('o servidor da TomTom deu erro'+(s?' '+s:''),1);clearTimeout(ttProbe.t);ttProbe.t=setTimeout(()=>ttProbe(),300000)}});
   try{omap.getCanvas().addEventListener('webglcontextlost',()=>{try{erLog(new Error('Mapa do tablet: WebGL perdido'))}catch{}if(omSrc==='tt')ttFail('o iPad desligou o desenho do mapa (WebGL)')})}catch{}
   setTimeout(()=>{if(omap&&omSrc==='tt'&&!tiles&&navigator.onLine&&!document.hidden)ttFail('nenhum bocado do mapa chegou em 20 s')},20000)}
  omap.on('click','er-pois-cl',e=>{const d=omPoiData[e.features?.[0]?.properties?.k];if(d?.t==='cluster')openCluster(d.o)});
@@ -3448,7 +3464,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},loadOvt,ovtShow,loadFuel,alHideSet,sideOffSet,cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,tunPos,say,sayNav,forbZone,fzCells,openDrv,arrQ,fastAsk,get jvOff(){return jvOff}};
+window.__er={get map(){return map},ttProbe:n=>ttProbe(n),loadOvt,ovtShow,loadFuel,alHideSet,sideOffSet,cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,tunPos,say,sayNav,forbZone,fzCells,openDrv,arrQ,fastAsk,get jvOff(){return jvOff}};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
@@ -3573,7 +3589,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-14T10:55:00Z';const BUILD='2026-12-14p',VER='v8.18';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-14T11:13:00Z';const BUILD='2026-12-14q',VER='v8.18';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
