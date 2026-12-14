@@ -3620,6 +3620,8 @@ document.querySelectorAll('#spdSel [data-s],.lyPick [data-ps]').forEach(b=>{cons
  const draw=()=>{if(lay==='coord'){kb.classList.add('kc');return drawC()}kb.classList.remove('kc');kb.innerHTML=L[lay].map(r=>{const t=r.includes(' ')?r.split(' ').flatMap(x=>lbl[x]?[x]:[...x]):[...r];return'<div class="r">'+t.filter(Boolean).map(k=>{const sp=lbl[k]!==undefined&&k.length>0&&(k.length>1||'⇧⌫␣⏎▾'.includes(k));const c=k==='␣'?'w':k==='⏎'?'go':sp?'f'+(k==='⇧'&&caps?' on':''):'';const v=!sp&&caps?k.toUpperCase():k;return`<button type="button" tabindex="-1" class="${c}" data-k="${esc(k)}">${esc(sp?lbl[k]:v)}</button>`}).join('')+'</div>'}).join('')};
  /* iPad/iPhone: nas coordenadas usa-se sempre o teclado de números do próprio iPad (o teclado da app não abria lá); ° ' " e N/S estão nos botões por baixo de cada campo */
  const IOSK=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ /* iPad/iPhone: em todos os campos (morada, pontos, passagens, coordenadas…) usa-se o teclado do próprio iPad; o teclado pequeno da app fica só no Android */
+ if(IOSK)kbOn=false;
  const fits=el=>el&&el.matches&&!(IOSK&&el.dataset?.kb==='coord')&&el.matches('input:not([type]),input[type=text],input[type=search],input[type=number],input[type=tel],input[type=email],input[type=url],textarea')&&!el.readOnly&&!el.disabled&&!/key|chave|senha|pass/i.test(el.id+' '+(el.placeholder||''));
  const up=on=>{const d=tgt?.closest('dialog');document.querySelectorAll('dialog.kbUp').forEach(x=>{if(x!==d||!on)x.classList.remove('kbUp')});if(on&&d)d.classList.add('kbUp');document.documentElement.style.setProperty('--kbh',on?kb.offsetHeight+'px':'0px')};
  const show=el=>{try{kbLog('mostrar '+(el.id||el.tagName))}catch{}tgt=el;const host=el.closest('dialog')||document.body;if(kb.parentNode!==host)host.appendChild(kb);lay=el.dataset.kb==='coord'?'coord':el.type==='number'||el.type==='tel'?'num':'abc';caps=false;draw();kb.classList.add('on');if(pop){try{if(kb.matches(':popover-open'))kb.hidePopover();kb.showPopover()}catch{}}up(true);setTimeout(()=>{try{el.scrollIntoView({block:'nearest'})}catch{}},60)};
@@ -3649,7 +3651,7 @@ document.querySelectorAll('#spdSel [data-s],.lyPick [data-ps]').forEach(b=>{cons
  setInterval(()=>{if(!kbOn)return;const a=document.activeElement;if(a&&IOSK&&a.dataset?.kb==='coord')return;if(a&&fits(a)&&a.offsetParent&&(!kb.classList.contains('on')||tgt!==a))show(a)},400);document.addEventListener('touchend',e=>{if(!kbOn||(IOSK&&e.target?.dataset?.kb==='coord'))tapKb(e)},true);
 if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.setAttribute('inputmode','none')});
  document.body.classList.toggle('kbApp',kbOn);
- const sw=$('sKbApp');if(sw){sw.checked=kbOn;sw.onchange=()=>{kbOn=sw.checked;store.set('kbApp',kbOn);document.body.classList.toggle('kbApp',kbOn);document.querySelectorAll('[inputmode="none"]').forEach(x=>x.removeAttribute('inputmode'));hide()}}}
+ const sw=$('sKbApp');if(sw&&IOSK)try{sw.closest('label').style.display='none'}catch{}if(sw){sw.checked=kbOn;sw.onchange=()=>{kbOn=sw.checked;store.set('kbApp',kbOn);document.body.classList.toggle('kbApp',kbOn);document.querySelectorAll('[inputmode="none"]').forEach(x=>x.removeAttribute('inputmode'));hide()}}}
 
 /* resumo da rota: tocar no círculo da velocidade abre um painel grande com chegada, tempos, médias e o próximo ponto de passagem */
 {window.sumLay=store.get('sumLay','b');const T=(k,v,sub,c='')=>`<div class="smt ${c}"><small>${k}</small><b>${v}</b>${sub?`<i>${sub}</i>`:''}</div>`;
@@ -3676,7 +3678,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-14T14:56:00Z';const BUILD='2026-12-14y',VER='v8.23';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-14T15:56:00Z';const BUILD='2026-12-14z',VER='v8.23';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
