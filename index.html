@@ -954,7 +954,7 @@ const fetchRoute=async(from,head,alts)=>{
  if(useTT())return fetchRouteTT(from,head,alts);
  const p=P();const o=`${from.lat},${from.lng}`+(head!=null&&!isNaN(head)?`;course=${Math.round(head)}`:'');
  const q=new URLSearchParams({transportMode:'truck',origin:o,destination:`${dest.position.lat},${dest.position.lng}`,
-  return:'polyline,summary,actions,instructions,turnByTurnActions,tolls',currency:'EUR',spans:'speedLimit,maxSpeed,routeNumbers,countryCode,dynamicSpeedInfo,streetAttributes,notices',lang:'pt-PT',
+  return:'polyline,summary,actions,instructions,turnByTurnActions,tolls',currency:'EUR',spans:'speedLimit,maxSpeed,routeNumbers,countryCode,dynamicSpeedInfo,streetAttributes,notices,segmentRef',lang:'pt-PT',
   'vehicle[grossWeight]':Math.round(p.w*1000),'vehicle[height]':Math.round(p.h*100),'vehicle[width]':Math.round(p.wi*100),'vehicle[length]':Math.round(p.l*100),
   'vehicle[axleCount]':p.a,'vehicle[trailerCount]':p.t});
  const av=[noToll&&'tollRoad',avoidX.ferry&&'ferry',avoidX.tunnel&&'tunnel'].filter(Boolean);if(av.length)q.set('avoid[features]',av.join(','));
@@ -1024,7 +1024,7 @@ const build=route=>{
   const b=pts.length,f=H.geo.LineString.fromFlexiblePolyline(s.polyline).getLatLngAltArray();
   for(let i=0;i<f.length;i+=3)pts.push({lat:f[i],lng:f[i+1]});
   const tb=new Map((s.turnByTurnActions||[]).map(x=>[x.offset,x]));(s.actions||[]).forEach(x=>{const t=tb.get(x.offset);acts.push({...x,idx:b+(x.offset||0),sign:t?.signpost?.labels||null,exitNo:t?.exitSign?.number?.[0]?.value||((x.instruction||'').match(/sa[ií]da\s+(?:n\.?º\s*)?(\d{1,3}[A-Za-z]?)\b/i)||[])[1]||'',next:t?.nextRoad?.number?.[0]?.value||'',road:(r=>r?[r.number?.[0]?.value,r.name?.[0]?.value].filter(Boolean).join(' · '):'')(t?.nextRoad||t?.currentRoad)})});
-  const nb=notices.length;(s.spans||[]).forEach(x=>{(x.notices||[]).forEach(j=>{const n=(s.notices||[])[j];if(n&&n.i==null)n.i=b+x.offset});const cc=x.countryCode||spans[spans.length-1]?.cc||'';tun.push({i:b+x.offset,t:(x.streetAttributes||[]).includes('tunnel')});spans.push({idx:b+x.offset,lim:x.maxSpeed||x.speedLimit,road:x.routeNumbers?.[0]?.value||'',cc,ts:x.dynamicSpeedInfo?.trafficSpeed,bs:x.dynamicSpeedInfo?.baseSpeed})});
+  const nb=notices.length;(s.spans||[]).forEach(x=>{(x.notices||[]).forEach(j=>{const n=(s.notices||[])[j];if(n&&n.i==null)n.i=b+x.offset});const cc=x.countryCode||spans[spans.length-1]?.cc||'';tun.push({i:b+x.offset,t:(x.streetAttributes||[]).includes('tunnel')});spans.push({idx:b+x.offset,seg:x.segmentRef||'',lim:x.maxSpeed||x.speedLimit,road:x.routeNumbers?.[0]?.value||'',cc,ts:x.dynamicSpeedInfo?.trafficSpeed,bs:x.dynamicSpeedInfo?.baseSpeed})});
   dur+=s.summary.duration;base+=s.summary.baseDuration??s.summary.duration;(s.notices||[]).forEach(n=>notices.push(n));ends.push(pts.length-1);
   (s.tolls||[]).forEach(t=>{const v=(t.fares||[]).map(f=>(f.convertedPrice||f.price)?.value).filter(x=>x!=null);if(v.length){toll+=Math.min(...v);tollN++}
    const cu=(t.fares||[]).map(f=>(f.convertedPrice||f.price)?.currency).find(Boolean)||'EUR';(t.tollCollectionLocations||[]).forEach(L=>{if(L?.location)tollLoc.push({lat:L.location.lat,lng:L.location.lng,nm:L.name||'',v:v.length?Math.min(...v):null,cu})})});
@@ -1190,7 +1190,16 @@ const ohNow=c=>{const m=String(c||'').match(/no\s*@\s*\(?([^)]*)\)?/i);if(!m)ret
   if(dayOk&&inT)res=!off});
  return any?res:true};
 const OVT_SG=/(?:^|[;:,\s])(?:DE:277(?:\.1)?|FR:B3a|ES:R-306|PT:C14b|BE:C35|LU:C,?13ab?|NL:F0?3|PL:B-26|CZ:B21b|SK:B23|AT:52\.4b|CH:2\.45|IT:Fig\.II\.51)\b/,OVT_END=/(?:^|[;:,\s])(?:DE:28[012](?:\.1)?|FR:B3[14]a?|ES:R-50[02]|PT:C20c|BE:C36|NL:F0?4|PL:B-28|CH:2\.46|AT:52\.4c)\b/;
-const loadOvt=async(r,ask)=>{try{const iv=[],nowIn=c=>ohNow(c),sgs=[],ends=[];
+/* sinais da HERE ao longo da rota (Map Attributes API, camada TRAFFIC_SIGN): 1/16 = início de proibido ultrapassar (todos / pesados), 2/17 = fim.
+   Lê-se pelos troços (segmentRef) que a própria rota HERE devolve. Só em memória, nada guardado */
+const ovtHere=async r=>{const out=[];try{const sp=(r.spans||[]).filter(x=>x.seg);if(!sp.length||!key)return out;const st=[],en=[];
+ for(let i=0;i<sp.length;i+=300){if(r!==rt)return out;const part=sp.slice(i,i+300);
+  const res=await fetch('https://smap.hereapi.com/v8/maps/attributes/path?transportMode=car&attributes='+encodeURIComponent('TRAFFIC_SIGN_FCn(TRAFFIC_SIGN_TYPE,VEHICLE_TYPES)')+'&apiKey='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'segmentRefs='+encodeURIComponent(part.map(x=>x.seg).join(';'))});
+  if(!res.ok){r.ovtHereErr=res.status;break}const d=await res.json();
+  (d.segments||[]).forEach((g,k)=>{const x=part[k];if(!x)return;const at=g.attributes||{},al=r.cum?.[Math.min(x.idx,(r.cum.length||1)-1)]??0;
+   Object.keys(at).filter(n=>/^TRAFFIC_SIGN/i.test(n)).forEach(n=>[].concat(at[n]||[]).forEach(t=>{const ty=+t.TRAFFIC_SIGN_TYPE;if(ty===1||ty===16)st.push(al);else if(ty===2||ty===17)en.push(al)}))})}
+ en.sort((a,b)=>a-b);st.sort((a,b)=>a-b).forEach(a=>{const e=en.find(x=>x>a+50&&x<a+20000);out.push([a,e??a+5000])});r.ovtHereN=st.length}catch(e){r.ovtHereErr=String(e.message||e)}return out};
+const loadOvt=async(r,ask)=>{try{const iv=[],nowIn=c=>ohNow(c),sgs=[],ends=[];const hereP=ovtHere(r);
  /* proibições com horário (muito comum na Holanda e Alemanha): "no @ (Mo-Fr 06:00-19:00)". Conta se a hora de agora estiver dentro; se não se perceber o horário, conta.
     O "around" do Overpass com vários pontos é uma linha reta entre eles: com pontos a cada 600 m perdiam-se as curvas (onde mais há proibição). Agora a cada 120 m */
  for(const c of chunks(120,40000)){if(r!==rt)return;const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
@@ -1204,6 +1213,7 @@ const loadOvt=async(r,ask)=>{try{const iv=[],nowIn=c=>ohNow(c),sgs=[],ends=[];
    if(!all&&!dir)return;const a=Math.min(...near.map(L=>L.along)),b=Math.max(...near.map(L=>L.along));if(b-a>30)iv.push([a,b])})}
  /* placa solta (só o poste no mapa): conta desde a placa até à placa de fim, ou 2 km se não houver */
  ends.sort((x,y)=>x-y);sgs.forEach(a=>{const e=ends.find(x=>x>a+50&&x<a+8000);iv.push([a,e??a+2000])});
+ try{iv.push(...await hereP)}catch{}
  iv.sort((x,y)=>x[0]-y[0]);const m=[];iv.forEach(x=>{const l=m[m.length-1];if(l&&x[0]<=l[1]+150)l[1]=Math.max(l[1],x[1]);else m.push([...x])});r.ovt=m;ovtShow();
 }catch{}};
 /* reportar avisos: ficam guardados neste aparelho, no mapa, e a app avisa ao aproximar-se */
@@ -3289,6 +3299,7 @@ $('errSend').onclick=async()=>{const L=JSON.parse(localStorage.getItem('er.errs'
  const t=['EuroRoute '+VER+' ('+BUILD+')','Aparelho: '+navigator.userAgent,'Ecrã: '+innerWidth+'×'+innerHeight+' · zoom da interface '+(getComputedStyle(document.documentElement).getPropertyValue('--uiz')||'1').trim()+' · toque '+(navigator.maxTouchPoints||0),
   'Rede: '+(navigator.onLine?'sim':'não')+' · Teclado da app: '+(g('kbApp')==='false'?'desligado':'ligado')+' · Mapa: '+(g('mapSty')||'-')+' · Fonte: '+(g('prov')||'here'),
   'Chaves: HERE '+(g('key')&&g('key')!=='""'?'sim':'não')+' · TomTom '+(g('ttKey')&&g('ttKey')!=='""'?'sim':'não'),
+  'Proibido ultrapassar: '+(rt?`${(rt.ovt||[]).length} troços · OSM ${rt.ovtFail?'falhou':'ok'} · sinais HERE ${rt.ovtHereErr?'erro '+rt.ovtHereErr:(rt.ovtHereN??'-')} · ${(rt.spans||[]).filter(x=>x.seg).length} troços com ref`:'sem rota'),
   '','Teclado (últimos eventos):',...(kbL.length?kbL:['(nenhum)']),'','Erros:',...(L.length?L.slice().reverse().map(x=>`${x.t.slice(5,16).replace('T',' ')} ${x.v} · ${x.m}${x.s?'\n  '+String(x.s).split('\n').slice(0,3).join('\n  '):''}`):['Sem erros.'])].join('\n');
  try{if(navigator.share){await navigator.share({title:'Erros EuroRoute',text:t});return}}catch(e){if(e?.name==='AbortError')return}
  try{await navigator.clipboard.writeText(t);toast('Texto dos erros copiado. Cole no WhatsApp ou num email.')}catch{$('errList').textContent=t;toast('Copie o texto que aparece em “Últimos erros da app”.')}};
@@ -3313,7 +3324,7 @@ const menuAct=v=>{
 };
 $('menuDlg').querySelector('form').addEventListener('submit',e=>e.preventDefault());
 $('menuDlg').addEventListener('click',e=>{const b=e.target.closest('button[value]');if(!b)return;e.preventDefault();$('menuDlg').close();if(b.value)menuAct(b.value)});
-window.__er={get map(){return map},loadFuel,alHideSet,sideOffSet,cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,tunPos,say,sayNav,forbZone,fzCells,openDrv,arrQ,fastAsk,get jvOff(){return jvOff}};
+window.__er={get map(){return map},loadOvt,ovtShow,loadFuel,alHideSet,sideOffSet,cam,roadSide,clockL,tzAt,openNR,openS,get sItems(){return sItems},pickS,delRoute,openAlts,openTraffic,openUseful,parseCoord,setMode,openPoi,omUpdate,omImport,get omap(){return omap},saveTrip,restoreTrip,clearTrip,get myPois(){return myPois},importPois,parseLines,poiFind,jvSvg,showJV,get wps(){return wps},addWp,openPin,stopList,nav,get rt(){return rt},onPos,command,camItems,panel,drawPois,ttSignFill,openWps,tunPos,say,sayNav,forbZone,fzCells,openDrv,arrQ,fastAsk,get jvOff(){return jvOff}};
 
 /* versão nova: verifica no arranque e a cada 10 min; se mudou, avisa e atualiza com um toque */
 /* janelas: tocar fora fecha, e um X em cima (menos a da chave, que é obrigatória) */
@@ -3411,7 +3422,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-14e',VER='v8.8';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-14f',VER='v8.9';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
