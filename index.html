@@ -141,7 +141,7 @@ body.spLed .lim{background:none!important;border:0!important;box-shadow:none!imp
 .spDial,.spBar{display:none}
 .limW{position:relative}.limDial{display:none}
 /* analógico: o limite da via ganha um mostrador igual, colado ao velocímetro, como um só painel */
-body.spDialB .limW{margin-left:-24px;margin-bottom:-7px;z-index:1}body.spDialB .lim{display:none}
+body.spDialB .limW{margin-left:-36px;z-index:1}body.spDialB .lim{display:none}
 body.spDialB .limDial{display:block;width:69px;height:69px;margin-top:5px;border-radius:50%;color:#fff;background:radial-gradient(circle at 50% 40%,#232a33,#0b0e12 70%);box-shadow:0 0 0 3px #9aa4ae,0 0 0 5px #3b434c,0 4px 12px #0007}
 .spd.st-min .spRing{display:none}.spd.st-min{border:3px solid var(--line,#cbd3dc)}.spd.st-min.over{border-color:var(--red)}
 .spd.st-dig{border-radius:18px;width:104px;height:84px;background:#0c1117;color:#e8f3ff;border:2px solid #2a323c;box-shadow:inset 0 2px 10px #000a,0 2px 8px #0004}.spd.st-dig .spRing{display:none}.spd.st-dig b{font-family:ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;color:#7CFFB2;text-shadow:0 0 8px #3dff9a88;font-size:40px;letter-spacing:-1px}.spd.st-dig span{color:#8a97a6}.spd.st-dig.over b{color:#ff4b5c;text-shadow:0 0 8px #ff3b4d99}.spd.st-dig .spBar{display:block;position:absolute;left:10px;right:10px;bottom:7px;height:5px;border-radius:3px;background:#ffffff1c;overflow:hidden}.spd.st-dig .spBar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#16a34a,#16a34a 55%,#ff8a00 80%,#e11d2e);background-size:var(--bw,100px) 100%;transition:width .6s}
@@ -3347,7 +3347,7 @@ function spDialDraw(lim){let h=`<path id="spLimArc" d="M${spP(spA(lim),44)}A44 4
 function spNeedle(sp,lim){if(window.spdSty!=='dial')return;if(spDialDraw.l!==lim)spDialDraw(lim);const n=$('spNdl');if(n)n.style.transform=`rotate(${spA(sp||0)}deg)`}
 function limDialDraw(){const el=$('limDial');if(!el||window.spdSty!=='dial')return;const lim=+$('lim').textContent||0;
  /* mostrador do limite: mesmo fundo e aro do velocímetro, só com o número no meio (como o visor do velocímetro) */
- el.innerHTML=`<text x="50" y="${lim>99?62:64}" text-anchor="middle" font-size="${lim>99?36:42}" font-weight="800" fill="currentColor" font-family="system-ui,Arial" style="font-variant-numeric:tabular-nums" letter-spacing="-1">${lim||'–'}</text>`}
+ el.innerHTML=`<text x="${lim>99?60:62}" y="${lim>99?61:63}" text-anchor="middle" font-size="${lim>99?30:38}" font-weight="800" fill="currentColor" font-family="system-ui,Arial" style="font-variant-numeric:tabular-nums" letter-spacing="-1">${lim||'–'}</text>`}
 try{new MutationObserver(limDialDraw).observe($('lim'),{childList:true,characterData:true,subtree:true})}catch{}
 function spStyApply(){const c=$('spdC');document.body.classList.toggle('spDialB',spdSty==='dial');limDialDraw();setTimeout(()=>{try{roadFit()}catch{}},50);['ring','dial','dig','min','led'].forEach(k=>c.classList.toggle('st-'+k,k===spdSty));document.body.classList.toggle('spLed',spdSty==='led');if(spdSty==='dial'){spDialDraw(+$('lim').textContent||90);spNeedle(+$('spd').textContent||0,+$('lim').textContent||90)}if(!/ring|min/.test(spdSty))c.classList.remove('hot');document.querySelectorAll('#spdSel button').forEach(x=>x.classList.toggle('on',x.dataset.s===spdSty));window.dispatchEvent(new Event('resize'))}
 spStyApply();$('spdSel').onclick=e=>{const k=e.target.dataset.s;if(!k)return;window.spdSty=k;store.set('spdSty',k);spStyApply();toast('Velocidade: '+e.target.textContent)};
