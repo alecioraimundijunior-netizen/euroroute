@@ -1619,7 +1619,11 @@ const omFit=()=>{if(!omap||!rt)return;const b=rt.pts.reduce((b,p)=>[Math.min(b[0
 const omMaxZ=()=>{try{const p=(typeof nav!=='undefined'&&nav.pos)||(typeof lastGps!=='undefined'&&lastGps)||null;const a=p&&omArch.filter(a=>p.lng>=a.h.minLon&&p.lng<=a.h.maxLon&&p.lat>=a.h.minLat&&p.lat<=a.h.maxLat).sort((x,y)=>(x.h.maxLon-x.h.minLon)*(x.h.maxLat-x.h.minLat)-(y.h.maxLon-y.h.minLon)*(y.h.maxLat-y.h.minLat))[0];
  if(a)return a.h.maxZoom;return omArch.length?Math.min(...omArch.map(a=>a.h.maxZoom)):14}catch{return 12}};
 const omCovers=p=>!!p&&omArch.some(a=>p.lng>=a.h.minLon&&p.lng<=a.h.maxLon&&p.lat>=a.h.minLat&&p.lat<=a.h.maxLat);
-const omUpdate=async()=>{const fs=await omFiles();if(fs.length&&!omArch.length&&typeof pmtiles!=='undefined')await omArchives().catch(()=>{});
+const omUpdate=async()=>{const fs=await omFiles();
+ /* a lista de mapas guardados mudou (mapa apagado ou novo): lê de novo, para não usar um mapa que já não existe (ficava cinzento ou só com o zoom afastado) */
+ const fk=fs.map(f=>f.n+':'+f.size).join('|');if(fk!==omUpdate.fk){const had=omUpdate.fk!=null;omUpdate.fk=fk;if(!fs.length)omArch=[];else if(typeof pmtiles!=='undefined')await omArchives().catch(()=>{});
+  if(had&&omap&&omSrc==='pm'){try{omap.remove()}catch{}omap=null;omReady=null;omOn=false;$('omap').classList.remove('on');omTruck?.remove();try{applyBase()}catch{}}}
+ else if(fs.length&&!omArch.length&&typeof pmtiles!=='undefined')await omArchives().catch(()=>{});
  const here2=nav.pos||lastGps||(map?map.getCenter():null),cov=!omArch.length||omCovers(here2);
  if(ttVecOn()){try{await omStyleTT()}catch(e){ttVecBad=1;console.warn('TomTom vetorial indisponível',e);try{erLog(new Error('Mapa TomTom: '+(e?.message||e)))}catch{}if(!omUpdate.ttw){omUpdate.ttw=1;toast('O mapa TomTom não abriu: '+String(e?.message||e).slice(0,90)+'. A usar o mapa HERE.')}}}
  const want=ttVecOn()||(fs.length&&(!navigator.onLine||omSlow||(omForce&&cov)));
@@ -3589,7 +3593,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-14T11:13:00Z';const BUILD='2026-12-14q',VER='v8.18';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-14T11:15:00Z';const BUILD='2026-12-14r',VER='v8.18';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
