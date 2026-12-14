@@ -1491,7 +1491,7 @@ const roadLbl=bl=>{const k=1.45,sc=v=>typeof v==='number'?+(v*k).toFixed(1):Arra
   return L})};
 const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':(typeof omFl==='string'?omFl:'light'));const base=new URL('vendor/',location.href).href;
  return{version:8,glyphs:base+'fonts/{fontstack}/{range}.pbf',sprite:base+'sprites/'+(night?'dark':'light'),
-  sources:{protomaps:{type:'vector',tiles:['offline://{z}/{x}/{y}'],maxzoom:Math.max(14,...omArch.map(a=>a.h.maxZoom)),attribution:'© OpenStreetMap'},
+  sources:{protomaps:{type:'vector',tiles:['offline://{z}/{x}/{y}'],maxzoom:omMaxZ(),attribution:'© OpenStreetMap'},
    erroute:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
    erveil:{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]]}}},
    erpois:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
@@ -1544,7 +1544,7 @@ const omStyleTT=async()=>{const k=night?'dark':'light',u=`https://api.tomtom.com
  return st};
 const omTx=(url)=>{if(/api\.tomtom\.com/.test(url)&&!/[?&]key=/.test(url)&&ttKey)url+=(url.includes('?')?'&':'?')+'key='+encodeURIComponent(ttKey)+(/apiVersion=/.test(url)?'':'&apiVersion=1');return{url}};
 const omStyleNow=async()=>{if(ttVecOn()){try{const st=await omStyleTT();omSrc='tt';return st}catch(e){console.warn('TomTom vetorial',e)}}omSrc='pm';return omStyle()};
-const omRestyle=async()=>{if(!omap)return;const st=await omStyleNow();omap.setStyle(st,{diff:false});omap.once('style.load',()=>{omRoute();omPois()});$('omap').classList.toggle('tt',omSrc==='tt');try{applyBase()}catch{}};
+const omRestyle=async()=>{if(!omap)return;const st=await omStyleNow();omRestyle.mz=st?.sources?.protomaps?.maxzoom;omap.setStyle(st,{diff:false});omap.once('style.load',()=>{omRoute();omPois()});$('omap').classList.toggle('tt',omSrc==='tt');try{applyBase()}catch{}};
 /* se o mapa da TomTom não carregar (chave recusada, limite diário esgotado, sem mosaicos), regista o erro e passa sozinho para o mapa HERE */
 const ttFail=(why,auth)=>{if(ttFail.done&&!(auth&&!window.ttBad))return;ttFail.done=1;ttVecBad=1;if(auth)window.ttBad=1;try{erLog(new Error('Mapa TomTom: '+why))}catch{}
  toast('O mapa TomTom não carregou ('+why+'). A usar o mapa HERE.');try{if(omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove()}}catch{}try{omap?.remove()}catch{}omap=null;omReady=null;try{applyBase()}catch{}setTimeout(()=>{try{omUpdate()}catch{}},500)};
@@ -1561,7 +1561,7 @@ const omInit=()=>omReady||(omReady=(async()=>{
   const order=omArch.filter(a=>z>=a.h.minZoom&&z<=a.h.maxZoom).sort((a,b)=>(inB(b)-inB(a))||(area(a)-area(b)));
   for(const a of order){const t=await a.p.getZxy(z,x,y).catch(()=>null);if(t&&t.data)return{data:new Uint8Array(t.data)}}return{data:new Uint8Array()}});
  const c=map?map.getCenter():{lat:39.6,lng:-8.4};
- const st0=await omStyleNow();omap=new maplibregl.Map({container:'omap',style:st0,transformRequest:omTx,maxPitch:60,center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
+ const st0=await omStyleNow();omRestyle.mz=st0?.sources?.protomaps?.maxzoom;omap=new maplibregl.Map({container:'omap',style:st0,transformRequest:omTx,maxPitch:60,center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
  omap.on('styleimagemissing',e=>{if(/^cl:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,clImg(e.id),{pixelRatio:2})}catch{}if(/^rs:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,forbImg(e.id),{pixelRatio:2})}catch{}});omap.on('zoomend',()=>{try{const z=omap.getZoom();if(Math.abs(z-(omPois.z??-9))>=.5){omPois.z=z;omPois()}}catch{}});omap.on('moveend',()=>{clearTimeout(omForbT);omForbT=setTimeout(()=>{try{loadForb()}catch{}},600)});omap.on('styledata',()=>{if(forbFeat.size)setTimeout(forbOm,0);setTimeout(omNoE,0)});
  {let tiles=0,errs=0;omap.on('data',e=>{if(e.dataType==='source'&&e.tile)tiles++});
   omap.on('error',e=>{const er=e?.error||e,s=er?.status;if(errs++<3)try{erLog(new Error('Mapa do tablet: '+(s?'erro '+s+' ':'')+String(er?.message||er).slice(0,120)))}catch{}
@@ -1598,12 +1598,16 @@ const omDone=force=>{if(!omap||!omRoute.f||omRoute.r!==rt||!rt)return;const A=na
  try{omap.getSource('erroute').setData({type:'FeatureCollection',features:f})}catch{}};
 const omFit=()=>{if(!omap||!rt)return;const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);try{omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:Math.min(440,innerWidth*.35),bottom:160,right:60},duration:0,bearing:0,pitch:0})}catch{}};
 /* há mapa guardado para este sítio? (retângulo de cada ficheiro) */
+/* zoom máximo dos mosaicos guardados: alguns países vêm só até ao 12 (França), outros até 14–15. O mapa tem de usar o do país onde está,
+   senão pede mosaicos que não existem e fica tudo cinzento; acima desse zoom o MapLibre amplia os do último nível */
+const omMaxZ=()=>{try{const p=(typeof nav!=='undefined'&&nav.pos)||(typeof lastGps!=='undefined'&&lastGps)||null;const a=p&&omArch.filter(a=>p.lng>=a.h.minLon&&p.lng<=a.h.maxLon&&p.lat>=a.h.minLat&&p.lat<=a.h.maxLat).sort((x,y)=>(x.h.maxLon-x.h.minLon)*(x.h.maxLat-x.h.minLat)-(y.h.maxLon-y.h.minLon)*(y.h.maxLat-y.h.minLat))[0];
+ if(a)return a.h.maxZoom;return omArch.length?Math.min(...omArch.map(a=>a.h.maxZoom)):14}catch{return 12}};
 const omCovers=p=>!!p&&omArch.some(a=>p.lng>=a.h.minLon&&p.lng<=a.h.maxLon&&p.lat>=a.h.minLat&&p.lat<=a.h.maxLat);
 const omUpdate=async()=>{const fs=await omFiles();if(fs.length&&!omArch.length&&typeof pmtiles!=='undefined')await omArchives().catch(()=>{});
  const here2=nav.pos||lastGps||(map?map.getCenter():null),cov=!omArch.length||omCovers(here2);
  if(ttVecOn()){try{await omStyleTT()}catch(e){ttVecBad=1;console.warn('TomTom vetorial indisponível',e);try{erLog(new Error('Mapa TomTom: '+(e?.message||e)))}catch{}if(!omUpdate.ttw){omUpdate.ttw=1;toast('O mapa TomTom não abriu: '+String(e?.message||e).slice(0,90)+'. A usar o mapa HERE.')}}}
  const want=ttVecOn()||(fs.length&&(!navigator.onLine||omSlow||(omForce&&cov)));
- if(omOn&&omap&&(ttVecOn()?'tt':'pm')!==omSrc){await omRestyle()}
+ if(omOn&&omap&&((ttVecOn()?'tt':'pm')!==omSrc||(omSrc==='pm'&&omMaxZ()!==omRestyle.mz))){await omRestyle()}
  if(want&&!omOn){try{await omInit();omOn=true;$('omap').classList.add('on');omap.resize();try{applyBase()}catch{}try{if(!nav.on&&typeof lastGps!=='undefined')idleVeh(lastGps)}catch{}if(rt&&!nav.on){const b=rt.pts.reduce((b,p)=>[Math.min(b[0],p.lng),Math.min(b[1],p.lat),Math.max(b[2],p.lng),Math.max(b[3],p.lat)],[180,90,-180,-90]);omap.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:{top:60,left:440,bottom:160,right:60},duration:0})}}catch(e){try{erLog(new Error('Mapa do tablet não abriu: '+(e?.message||e)))}catch{}toast('Mapa sem rede: '+e.message);if(omSrc==='tt')ttFail('não abriu: '+String(e?.message||e).slice(0,60))}}
  else if(!want&&omOn){omOn=false;$('omap').classList.remove('on');omTruck?.remove();try{applyBase()}catch{}}};
 addEventListener('online',()=>setTimeout(omUpdate,500));addEventListener('offline',()=>setTimeout(omUpdate,500));
@@ -3569,7 +3573,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-14T10:09:00Z';const BUILD='2026-12-14o',VER='v8.17';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-14T10:55:00Z';const BUILD='2026-12-14p',VER='v8.18';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
