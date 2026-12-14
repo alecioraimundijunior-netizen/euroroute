@@ -2361,6 +2361,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-slots] but
 if(!store.get('lyFix1',0)){if(lay.speed){delete lay.speed.dx;delete lay.speed.dy;layPut()}store.set('lyFix1',1)}
 /* v6.9: outra vez a velocidade guardada fora do canto (a ~120 px): volta a encostar à esquerda, alinhada com os cartões de cima */
 if(!store.get('lyFix2',0)){if(lay.speed&&(lay.speed.dx||lay.speed.dy)){delete lay.speed.dx;delete lay.speed.dy;layPut()}store.set('lyFix2',1)}
+/* v8.16: a velocidade volta a encostar em baixo (no tablet tinha ficado guardada mais acima); vale para os 3 ecrãs guardados */
+if(!store.get('lyFix3',0)){let ch=0;[lay,...lays].forEach(L=>{if(L&&L.speed&&L.speed.dy){delete L.speed.dy;ch=1}});if(ch){store.set('layout',lay);store.set('lays',lays)}store.set('lyFix3',1)}
 const lyEls=g=>g.sel.map(q=>document.querySelector(q)).filter(Boolean);
 const lyApply=()=>{setTimeout(()=>{try{sideTabPos()}catch{}},80);const sd=document.querySelector('.side');if(sd){sd.style.width=lay.side?.w&&innerWidth>900?lay.side.w+'px':'';if($('lySideW'))$('lySideW').textContent=(lay.side?.w||280)+' px'}LY.forEach(g=>{const c=lay[g.k]||{};lyEls(g).forEach(el=>{el.classList.toggle('lhide',!!c.hide);if(g.fixed)return;el.style.translate=c.dx||c.dy?`${c.dx||0}px ${c.dy||0}px`:'';el.style.scale=c.s&&c.s!==1?String(c.s):'';el.style.transformOrigin=g.k==='ovt'?'right top':g.k==='dock'?'right bottom':g.k==='speed'?'left bottom':g.k==='loc'?'right bottom':'left top'})});
  if(map)setTimeout(()=>{try{map.getViewPort().resize()}catch{}},50);if(omap)try{omap.resize()}catch{};lyBoxes()};
@@ -2395,7 +2397,7 @@ const lyOpen=()=>{laySlots();$('setDlg').open&&$('setDlg').close();$('menuDlg').
    b.onpointerup=b.onpointercancel=()=>{b.onpointermove=b.onpointerup=null;lyClamp(g,prev);lySave()}}});
  w.classList.add('lyEdit');ovtShow();lyChips();lyApply()};
 /* ajuste do ecrã: nada sai do ecrã e nada fica por cima de outra coisa. Se não houver sítio livre, volta para onde estava */
-const lyRect=g=>{const rs=lyEls(g).filter(e=>!e.classList.contains('lhide')&&e.id!=='alerts'&&e.id!=='then').map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);if(!rs.length)return null;
+const lyRect=g=>{const rs=lyEls(g).filter(e=>!e.classList.contains('lhide')&&e.id!=='alerts'&&e.id!=='then').flatMap(e=>e.classList.contains('dock')?[...e.children].filter(c=>c.offsetParent):[e]).map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);if(!rs.length)return null;
  return{l:Math.min(...rs.map(r=>r.left)),t:Math.min(...rs.map(r=>r.top)),r:Math.max(...rs.map(r=>r.right)),b:Math.max(...rs.map(r=>r.bottom))}};
 const lyHit=(a,b,m=4)=>a.l<b.r+m&&a.r>b.l-m&&a.t<b.b+m&&a.b>b.t-m;
 const lyClamp=(g,prev)=>{const wr=document.querySelector('.mapw').getBoundingClientRect(),c=lay[g.k];if(!c)return;const M=4;
@@ -3425,16 +3427,18 @@ function spDialDraw(lim){let h=`<path id="spLimArc" d="M${spP(spA(lim),44)}A44 4
  h+=`<g id="spNdl" style="transform:rotate(${spA(0)}deg)"><path d="M50 47.8 L89 49.4 L89 50.6 L50 52.2 Z" fill="#ff2a3c" stroke="#7a0a14" stroke-width=".4"/><path d="M50 47.4 L37 48.6 L37 51.4 L50 52.6 Z" fill="#c8101f"/></g><circle cx="50" cy="50" r="6" fill="#2b323b" stroke="#6b7580" stroke-width="1"/><circle cx="50" cy="50" r="2.2" fill="#0b0e12"/>`;
  $('spDial').innerHTML=h;spDialDraw.l=lim}
 let SPL=120;const spUnits=()=>{const m=imp();SPMAX=SPL=m?80:120;spDialDraw.l=null;const sc=$('spLinSc');if(sc)sc.innerHTML='';document.querySelectorAll('#spdC>span').forEach(x=>x.textContent=m?'mph':'km/h');try{if(window.spdSty==='dial')spDialDraw(+$('lim').textContent||0)}catch{}};spUnits.v=false;
+/* cores (Alecio, v8.16): verde até 4 abaixo do limite, laranja nos últimos 3 antes do limite, vermelho do limite para cima */
+const spClr=(s,L)=>!L?'#16a34a':s>=L?'#e11d2e':s>=L-3?'#ff8a00':'#16a34a';
 function spLinUpd(sp,lim){if(window.spdSty!=='bar')return;const sc=$('spLinSc');if(sc&&!sc.childElementCount){let h='';for(let v=0;v<=SPL;v+=10)h+=v%20===0?`<em style="left:${v/SPL*100}%">${v}</em><i style="left:${v/SPL*100}%"></i>`:`<i class="s" style="left:${v/SPL*100}%"></i>`;sc.innerHTML=h}
  const s=sp||0,f=$('spLinF');if(!f)return;f.style.width=Math.min(100,s/SPL*100).toFixed(1)+'%';
- /* cores: a subir laranja, no limite verde, 1–2 km/h acima laranja, 3 ou mais acima vermelho */
- f.style.backgroundColor=lim&&s>=lim+3?'#e11d2e':lim&&s>lim?'#ff8a00':lim&&s>=lim-2?'#16a34a':'#ff8a00';
+ /* cores: ver spClr */
+ f.style.backgroundColor=spClr(s,lim);
  $('spdC').classList.toggle('blink',!!(lim&&s>=lim+10));
  const L=$('spLinL');if(L){L.style.display=lim?'':'none';L.style.left=Math.min(100,(lim||0)/SPL*100).toFixed(1)+'%'}}
-function spXUpd(sp,lim){const st=window.spdSty,el=$('spX');if(!el||!/^(half|diff|col)$/.test(st))return;const s=sp||0,L=lim||0,c=L&&s>=L+3?'#e11d2e':L&&s>L?'#ff8a00':'#16a34a',nc=L&&s>L+2?'#e11d2e':'var(--ink)';$('spdC').classList.toggle('blink',!!(L&&s>=L+10));
- if(st==='diff'){const d=s-L;el.innerHTML=L?`<div class="dfN" style="color:${d>0?'#e11d2e':'#16a34a'}">${d>0?'+'+d:d<0?'−'+(-d):'0'}</div><div class="dfS">${d>0?'acima':d<0?'abaixo':'no'} do limite ${L}</div><div class="dfV">${sp??'–'} ${imp()?'mph':'km/h'}</div>`:`<div class="dfN">${sp??'–'}</div><div class="dfS">km/h</div>`;return}
+function spXUpd(sp,lim){const st=window.spdSty,el=$('spX');if(!el||!/^(half|diff|col)$/.test(st))return;const s=sp||0,L=lim||0,c=spClr(s,L),nc=L&&s>=L?'#e11d2e':'var(--ink)';$('spdC').classList.toggle('blink',!!(L&&s>=L+10));
+ if(st==='diff'){const d=s-L;el.innerHTML=L?`<div class="dfN" style="color:${spClr(s,L)}">${d>0?'+'+d:d<0?'−'+(-d):'0'}</div><div class="dfS">${d>0?'acima':d<0?'abaixo':'no'} do limite ${L}</div><div class="dfV">${sp??'–'} ${imp()?'mph':'km/h'}</div>`:`<div class="dfN">${sp??'–'}</div><div class="dfS">km/h</div>`;return}
  if(st==='half'){const N=24,R=92,cx=115,cy=110,P=(a,r)=>`${(cx+r*Math.cos(a)).toFixed(1)},${(cy-r*Math.sin(a)).toFixed(1)}`;let h='';
-  for(let i=0;i<N;i++){const v=(i+.5)/N*SPMAX,a0=Math.PI*(1-i/N)-.02,a1=Math.PI*(1-(i+1)/N)+.02,on=v<=s;const k=on?(L&&v>L+2?'#e11d2e':L&&v>L?'#ff8a00':'#16a34a'):'#8b95a144';h+=`<path d="M${P(a0,R)} A${R} ${R} 0 0 0 ${P(a1,R)} L${P(a1,R-20)} A${R-20} ${R-20} 0 0 1 ${P(a0,R-20)}Z" fill="${k}"/>`}
+  for(let i=0;i<N;i++){const v=(i+.5)/N*SPMAX,a0=Math.PI*(1-i/N)-.02,a1=Math.PI*(1-(i+1)/N)+.02,on=v<=s;const k=on?spClr(s,L):'#8b95a144';h+=`<path d="M${P(a0,R)} A${R} ${R} 0 0 0 ${P(a1,R)} L${P(a1,R-20)} A${R-20} ${R-20} 0 0 1 ${P(a0,R-20)}Z" fill="${k}"/>`}
   if(L){const la=Math.PI*(1-Math.min(L,SPMAX)/SPMAX);h+=`<path d="M${P(la,R+6)} L${P(la,R-24)}" stroke="var(--ink)" stroke-width="3"/>`}
   el.innerHTML=`<svg width="100%" height="100%" viewBox="0 0 230 132">${h}<text class="bgN" x="115" y="104" text-anchor="middle" font-family="Figtree,system-ui,Arial" font-weight="800" font-size="42" style="fill:${nc}">${sp??'–'}</text><text x="115" y="124" text-anchor="middle" font-family="system-ui,Arial" font-weight="600" font-size="11" style="fill:var(--mute)">${imp()?'mph':'km/h'}${L?' · limite '+L:''}</text></svg>`;return}
  const H=200,f=Math.min(1,s/SPMAX);let t='';for(let v=0;v<=SPMAX;v+=20){const y=12+H-v/SPMAX*H;t+=`<div style="position:absolute;left:62px;top:${y-7}px;font:700 11px system-ui;color:var(--mute)">${v}</div><div style="position:absolute;left:48px;top:${y}px;width:10px;height:2px;background:var(--mute)"></div>`}
@@ -3514,7 +3518,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-14T07:19:00Z';const BUILD='2026-12-14m',VER='v8.15';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-14T07:48:00Z';const BUILD='2026-12-14n',VER='v8.16';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
