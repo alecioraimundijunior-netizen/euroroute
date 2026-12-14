@@ -3373,7 +3373,7 @@ document.querySelectorAll('dialog').forEach(d=>{if(d.id==='keyDlg')return;const 
  for(let i=0;i<N;i++){const a0=135+270*i/N,a1=135+270*(i+1)/N+(i<N-1?.6:0);h+=`<path d="M${pt(a0)}A46 46 0 0 1 ${pt(a1)}" stroke="${col((i+.5)/N)}"/>`}
  $('spTrk').innerHTML=h;$('spFill').innerHTML=h}
 /* mostrador analógico (estilo painel de camião): 0–140 km/h em 240°, ponteiro vermelho, zona acima do limite marcada a vermelho */
-window.spdSty=store.get('spdSty','led');const SPMAX=140,spA=v=>150+240*Math.max(0,Math.min(SPMAX,v))/SPMAX;
+window.spdSty=store.get('spdSty','led');const SPMAX=120,spA=v=>150+240*Math.max(0,Math.min(SPMAX,v))/SPMAX;
 const spP=(a,r)=>{const t=a*Math.PI/180;return(50+r*Math.cos(t)).toFixed(2)+' '+(50+r*Math.sin(t)).toFixed(2)};
 function spDialDraw(lim){let h=`<path id="spLimArc" d="M${spP(spA(lim),44)}A44 44 0 ${spA(SPMAX)-spA(lim)>180?1:0} 1 ${spP(spA(SPMAX),44)}" stroke="#e11d2e" stroke-width="4" fill="none" opacity=".9"/>`;
  for(let v=0;v<=SPMAX;v+=5){const a=spA(v),big=v%20===0,mid=v%10===0;h+=`<path d="M${spP(a,46)}L${spP(a,big?38:mid?41:43)}" stroke="${v>lim?'#ff6b78':'#e8edf2'}" stroke-width="${big?1.8:mid?1.1:.7}" stroke-linecap="round"/>`;
@@ -3469,7 +3469,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-14i',VER='v8.11';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-14j',VER='v8.12';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
