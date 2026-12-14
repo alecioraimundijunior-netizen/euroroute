@@ -87,6 +87,8 @@ body.night .H_ctl .H_btn,body.night .H_ctl .H_grp,body.night .H_zoom,body.night 
 .search{position:absolute;left:16px;top:16px;width:min(400px,calc(100% - 32px));padding:14px;z-index:5;display:grid;gap:8px}
 .seg{display:flex;gap:4px;background:var(--line);border-radius:10px;padding:3px;margin:4px 0 6px}.seg button{flex:1;border:0;background:transparent;color:var(--ink);font:600 14px Figtree;padding:8px 4px;border-radius:8px;cursor:pointer}.seg button.on{background:var(--panel);color:var(--route);box-shadow:0 2px 6px -3px #0005}
 .hint{font-size:13px;color:var(--mute);margin-top:4px}.slist{max-height:260px;overflow:auto;margin-top:4px}.slist div{padding:9px 6px;border-bottom:1px solid var(--line);cursor:pointer;font-size:15px}.slist div span{display:block;font-size:12px;color:var(--mute)}.slist div:hover{background:var(--soft)}
+.lgH{margin:14px 0 4px;font:800 15px Figtree,sans-serif}.lgList{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 12px}.lgR{display:flex;align-items:center;gap:10px;font-size:14px}.lgR i{flex:none;min-width:30px;height:30px;padding:0 4px;border-radius:50%;display:grid;place-items:center;font:800 12px Arial;font-style:normal;border:2px solid #fff;box-shadow:0 0 0 1px #0003}.lgR i sup{font-size:10px}
+.slist div.sHdr{cursor:default;margin-top:10px;padding:8px 6px 6px;font:800 13px Figtree,sans-serif;color:#d4a017;letter-spacing:.02em;border-bottom:2px solid #d4a01755;background:none}
 .search label{font-size:13px;font-weight:600;color:var(--mute)}
 .search input{width:100%;font:16px Figtree,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink)}
 .inrow{display:flex;gap:6px}.inrow input{flex:1}
@@ -453,6 +455,7 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
  <label class="chk"><input type="checkbox" id="sAz"><span><b>Zoom automático</b><br>Afasta o mapa nas retas longas e aproxima antes de cada manobra.</span></label>
  <label class="chk"><input type="checkbox" id="s3d"><span><b>Edifícios em 3D</b><br>Deixa o mapa mais pesado. Desligado, o mapa fica mais fluido.</span></label>
  <div class="menu"><button class="btn ghost" type="button" data-v="night" id="mNight">Modo noite</button><button class="btn ghost" type="button" data-v="blue" id="mBlue">Camada azul de pesados: sim</button></div>
+ <h4 class="lgH">O que quer dizer cada cor</h4><p class="hint" style="margin:0 0 6px">As mesmas cores no mapa e na linha de viagem do lado direito.</p><div class="lgList"><div class="lgR"><i style="background:linear-gradient(#ffe08a,#e3a81b 55%,#b07a06);color:#2b1d00">★</i><span><b>Os seus pontos guardados</b> (qualquer tipo)</span></div><div class="lgR"><i style="background:linear-gradient(#ffe08a,#e3a81b 55%,#b07a06);color:#2b1d00">1</i><span><b>Paragens que adicionou</b> e a pausa escolhida (P)</span></div><div class="lgR"><i style="background:#ff6a1a;color:#fff">P</i><span><b>Parque de camiões</b></span></div><div class="lgR"><i style="background:#7c3aed;color:#fff">P</i><span><b>Área de repouso</b></span></div><div class="lgR"><i style="background:#16a34a;color:#fff">P🔒</i><span><b>Parque pago / seguro</b></span></div><div class="lgR"><i style="background:#0d9488;color:#fff">P</i><span><b>Parque SNAP</b></span></div><div class="lgR"><i style="background:#2f8f5b;color:#fff">⛽</i><span><b>Posto de gasóleo</b></span></div><div class="lgR"><i style="background:#ff6a1a;color:#fff">P<sup>+</sup></i><span><b>Vários pontos juntos</b>: toque para ver a lista</span></div><div class="lgR"><i style="background:#11151c;color:#fff">90</i><span><b>Radar</b> com o limite de velocidade</span></div><div class="lgR"><i style="background:#e5322d;color:#fff">!</i><span><b>Acidente ou perigo</b></span></div><div class="lgR"><i style="background:#d97706;color:#fff">🚧</i><span><b>Obras</b></span></div><div class="lgR"><i style="background:#ff6a1a;color:#fff">⚠️</i><span><b>Aviso de motoristas</b> (polícia, controlo, mau tempo…)</span></div></div>
  </div>
  <div class="sbox" id="sg-veic"><h3 class="sh"><i class="sic">➤</i>Veículo no mapa</h3>
  <p class="hint" style="margin:0 0 6px">Ícone do veículo no mapa:</p>
@@ -1053,7 +1056,7 @@ const loadFuel=async r=>{
   /* do outro lado da autoestrada não se entra: fica de fora da lista e do mapa. Os meus pontos também (iGO costuma dizer o sentido no nome: "sul", "norte"…) */
   const dirOpp=o=>{try{const nm=norm(o.mine||o.nm||'');const w=/\b(sul|south|sud)\b/.test(nm)?180:/\b(norte|north|nord)\b/.test(nm)?0:/\b(este|east|est)\b/.test(nm)?90:/\b(oeste|west|ouest)\b/.test(nm)?270:null;if(w==null)return false;const L=locate(o.pos),a=rt.pts[Math.max(0,L.i-3)],b=rt.pts[Math.min(rt.pts.length-1,L.i+4)];const hd=bearing(a,b),dd=Math.abs(((w-hd)+540)%360-180);return dd>120}catch{return false}};
   const both=o=>/\b(ambos|dois lados|2 lados|both|deux sens|ambos sentidos)\b/.test(norm(o.mine||o.nm||''));
-  out.forEach(o=>{const sd=roadSide(o.pos,o.acc);o.side=sd;o.noAcc=!both(o)&&(!!(sd&&sd.other&&sd.mw)||dirOpp(o));o.c=o.park?'d-park':'d-fuel';o.i=o.park?'P':'G';o.sub=[o.mine&&o.mine!==o.nm&&'★ '+o.mine,o.mine===o.nm&&'★ Os meus pontos',o.park&&'Parque camiões',o.fuel&&'gasóleo',sd&&sd.other&&!sd.mw&&'↔ do outro lado da estrada',o.city].filter(Boolean).join(' · ')});
+  out.forEach(o=>{const sd=roadSide(o.pos,o.acc);o.side=sd;o.noAcc=!both(o)&&(!!(sd&&sd.other&&sd.mw)||dirOpp(o));o.c=o.park?'d-park':'d-fuel';o.i=o.mine?'★':o.park?'P':'G';o.sub=[o.mine&&o.mine!==o.nm&&'★ '+o.mine,o.mine===o.nm&&'★ Os meus pontos',o.park&&'Parque camiões',o.fuel&&'gasóleo',sd&&sd.other&&!sd.mw&&'↔ do outro lado da estrada',o.city].filter(Boolean).join(' · ')});
   out.sort((a,b)=>a.along-b.along);
   /* só os bons ou grandes: guardados, áreas de serviço, paragens de camiões com serviços, parques com gasóleo,
      marcas para pesados, ou postos de marca abertos 24 h; destes últimos, no máximo um a cada 20 km */
@@ -1119,7 +1122,9 @@ const remTime=along=>{if(!rt)return 0;let t=via&&rt.viaAlong>along?2700:0;rt.act
 
 /* parque pago (OpenStreetMap fee=yes): P verde com cadeado fechado */
 /* cor de cada tipo de sítio, igual no mapa e na lista do lado: pago verde, SNAP verde-azulado, berma roxo, parque laranja, posto verde */
-const poiCol=f=>isPaid(f)?PAID:isSnap(f)?'#0d9488':f.lay?'#7c3aed':f.park?'#ff6a1a':'#2f8f5b';
+/* pontos guardados pelo motorista: sempre estrela dourada, o mesmo dourado das paragens na linha de viagem */
+const MINEC='#e3a81b',MINET='#2b1d00',mineDot=(s=34)=>new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 34 34"><defs><linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".55" stop-color="#e3a81b"/><stop offset="1" stop-color="#b07a06"/></linearGradient></defs><circle cx="17" cy="17" r="15" fill="#fff"/><circle cx="17" cy="17" r="12" fill="url(#mg)"/><path d="M17 8.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L17 21.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z" fill="#2b1d00"/></svg>`,{anchor:{x:s/2,y:s/2}});
+const poiCol=f=>f.mine?MINEC:isPaid(f)?PAID:isSnap(f)?'#0d9488':f.lay?'#7c3aed':f.park?'#ff6a1a':'#2f8f5b';
 const PAID='#16a34a',paidDot=(s=34)=>new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(s*1.35)}" height="${s}" viewBox="0 0 46 34"><circle cx="17" cy="17" r="15" fill="#fff"/><circle cx="17" cy="17" r="12" fill="${PAID}"/><text x="17" y="22" text-anchor="middle" font-family="Arial" font-weight="700" font-size="13" fill="#fff">P</text><rect x="28" y="15" width="16" height="14" rx="3" fill="#fff"/><rect x="30" y="17" width="12" height="10" rx="2" fill="#111"/><path d="M32.5 17v-3.5a3.5 3.5 0 0 1 7 0V17" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M32.5 17v-3.5a3.5 3.5 0 0 1 7 0V17" fill="none" stroke="#111" stroke-width="2"/><circle cx="36" cy="22" r="1.4" fill="#fff"/></svg>`,{anchor:{x:s/2,y:s/2}});
 const isPaid=o=>o&&o.park&&o.fee===1;
 const feeOf=t=>t.fee==='yes'||/^(yes|[0-9])/.test(t['fee:conditional']||'')?1:t.fee==='no'?0:undefined;
@@ -1313,31 +1318,38 @@ const drawAmb=()=>{if(!map)return;if(ambGrp){map.removeObject(ambGrp);ambGrp=nul
  ambGrp.addEventListener('tap',e=>{const d=e.target.getData?.();if(d)openPoi(d)});ambGrp.setVisibility(map.getZoom()>=(liteOn?10:9));map.addObject(ambGrp);omPois();drawClusters()};
 /* vários pontos no mesmo sítio (posto, parque, restaurante, os meus pontos…) a menos de 150 m: um só símbolo com o número; ao tocar abre a lista */
 const CL_M=150;let clGrp=null;
-const clInfo=d=>{const o=d.o;if(d.t==='mine'){const c=PCAT[o.cat]||PCAT.other;return{nm:o.nm,sub:'★ Os meus pontos · '+c[2],i:c[0],c:isSnap(o)?'#0d9488':c[1],pos:{lat:o.lat,lng:o.lng}}}
- return{nm:o.nm||'Ponto',sub:[o.lay&&'Área de repouso',o.sa&&'Área de serviço',o.park&&!o.lay&&'Parque de camiões',o.fuel&&'Gasóleo',isPaid(o)&&'🔒 Pago',o.park&&o.fee===0&&'Grátis',isSnap(o)&&'SNAP'].filter(Boolean).join(' · '),i:o.i||(o.park?'P':'⛽'),c:isPaid(o)?PAID:isSnap(o)?'#0d9488':o.lay?'#7c3aed':o.park?'#ff6a1a':'#2f8f5b',pos:o.pos}};
+const clInfo=d=>{const o=d.o;if(d.t==='mine'){const c=PCAT[o.cat]||PCAT.other;return{nm:o.nm,sub:'★ Os meus pontos · '+c[2],i:'★',c:MINEC,pos:{lat:o.lat,lng:o.lng}}}
+ return{nm:o.mine||o.nm||'Ponto',sub:[o.mine&&'★ Os meus pontos',o.lay&&'Área de repouso',o.sa&&'Área de serviço',o.park&&!o.lay&&'Parque de camiões',o.fuel&&'Gasóleo',isPaid(o)&&'🔒 Pago',o.park&&o.fee===0&&'Grátis',isSnap(o)&&'SNAP'].filter(Boolean).join(' · '),i:o.mine?'★':o.i||(o.park?'P':'⛽'),c:o.mine?MINEC:isPaid(o)?PAID:isSnap(o)?'#0d9488':o.lay?'#7c3aed':o.park?'#ff6a1a':'#2f8f5b',pos:o.pos}};
 /* grupos: o raio acompanha o zoom (~70 px no ecrã, nunca menos de 150 m) e grupos que ficam colados juntam-se num só, no meio deles */
-const clR=()=>{try{const z=map.getZoom(),c=map.getCenter();return Math.max(CL_M,70*156543*Math.cos(c.lat*Math.PI/180)/Math.pow(2,z))}catch{return CL_M}};
-/* grupos (quadrados pretos com número) desligados a pedido: mostram-se sempre os P e os postos um a um */
-const CL_ON=false;
+const clR=()=>{try{const om=omOn&&omap,z=om?omap.getZoom()+1:map.getZoom(),c=om?{lat:omap.getCenter().lat}:map.getCenter();return Math.max(CL_M,40*156543*Math.cos(c.lat*Math.PI/180)/Math.pow(2,z))}catch{return CL_M}};
+/* pontos colados (4, 5 no mesmo sítio) juntam-se num só P com um "+" no canto; tocar mostra a lista */
+const CL_ON=true;
 const clusters=list=>{if(!CL_ON)return[];const R=clR(),out=[];list.forEach(d=>{const p=clInfo(d).pos;if(!p)return;const g=out.find(g=>closeTo(g.pos,p,R));if(g){g.items.push(d);g.sl+=p.lat;g.sg+=p.lng;g.pos={lat:g.sl/g.items.length,lng:g.sg/g.items.length}}else out.push({pos:{...p},items:[d],sl:p.lat,sg:p.lng})});
  for(let ch=true;ch;){ch=false;for(let i=0;i<out.length&&!ch;i++)for(let j=i+1;j<out.length;j++)if(closeTo(out[i].pos,out[j].pos,R*1.5)){const a=out[i],b=out.splice(j,1)[0];a.items.push(...b.items);a.sl+=b.sl;a.sg+=b.sg;a.pos={lat:a.sl/a.items.length,lng:a.sg/a.items.length};ch=true;break}}
+ out.forEach(g=>{const mk=new Set(g.items.filter(d=>d.t==='mine').map(d=>nmKey(d.o.nm||'')));if(mk.size){g.hid=g.items;g.items=g.items.filter(d=>d.t==='mine'||!mk.has(nmKey(d.o.nm||'')))}});
  return out.filter(g=>g.items.length>1)};
-const clIcon=n=>new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="46" height="46" viewBox="0 0 46 46"><rect x="9" y="3" width="32" height="32" rx="9" fill="#94a3b8" stroke="#fff" stroke-width="2"/><rect x="5" y="7" width="32" height="32" rx="9" fill="#475569" stroke="#fff" stroke-width="2"/><rect x="1" y="11" width="32" height="32" rx="9" fill="#11151c" stroke="#fff" stroke-width="3"/><text x="17" y="33" text-anchor="middle" font-family="Arial" font-weight="800" font-size="17" fill="#fff">${n}</text></svg>`,{anchor:{x:20,y:26}});
-const openCluster=items=>{$('clT').textContent=`${items.length} pontos neste sítio`;$('clList').innerHTML=items.map((d,k)=>{const x=clInfo(d);return`<button type="button" data-k="${k}"><i style="background:${x.c}">${esc(String(x.i).slice(0,2))}</i><span>${esc(x.nm)}<small>${esc(x.sub)}</small></span></button>`}).join('');
+const isMine=d=>d.t==='mine'||!!d.o?.mine;
+const clLook=items=>{if(items.some(isMine))return{c:MINEC,i:'★'};const n={};items.forEach(d=>{const c=clInfo(d).c;n[c]=(n[c]||0)+1});const c=Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||'#ff6a1a';return{c,i:items.some(d=>d.o.park||d.o.lay||d.t==='mine')?'P':'⛽'}};
+const clImg=id=>{const[,c,i]=id.split(':'),S=2,cv=document.createElement('canvas');cv.width=50*S;cv.height=48*S;const g=cv.getContext('2d');g.scale(S,S);
+ g.beginPath();g.arc(20,28,17,0,7);g.fillStyle=c;g.fill();g.lineWidth=3;g.strokeStyle='#fff';g.stroke();g.fillStyle=c===MINEC?MINET:'#fff';g.font='800 19px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(i,20,29);
+ g.beginPath();g.arc(37,12,10,0,7);g.fillStyle='#fff';g.fill();g.lineWidth=2;g.strokeStyle='#11151c';g.stroke();g.beginPath();g.moveTo(37,6.5);g.lineTo(37,17.5);g.moveTo(31.5,12);g.lineTo(42.5,12);g.lineWidth=3.2;g.lineCap='round';g.stroke();
+ return g.getImageData(0,0,cv.width,cv.height)};
+const clIcon=items=>{const x=clLook(items);return new H.map.Icon(`<svg xmlns="http://www.w3.org/2000/svg" width="50" height="48" viewBox="0 0 50 48"><circle cx="20" cy="28" r="17" fill="${x.c}" stroke="#fff" stroke-width="3"/><text x="20" y="35" text-anchor="middle" font-family="Arial" font-weight="800" font-size="19" fill="${x.c===MINEC?MINET:'#fff'}">${x.i}</text><circle cx="37" cy="12" r="10" fill="#fff" stroke="#11151c" stroke-width="2"/><path d="M37 6.5v11M31.5 12h11" stroke="#11151c" stroke-width="3.2" stroke-linecap="round"/></svg>`,{anchor:{x:20,y:28}})};
+const openCluster=items=>{items=[...items].sort((a,b)=>isMine(b)-isMine(a));const mi=items[0]&&isMine(items[0])?items[0]:null;$('clT').textContent=mi?`★ ${(mi.t==='mine'?mi.o.nm:mi.o.mine)||'Ponto guardado'} · ${items.length} pontos aqui`:`${items.length} pontos neste sítio`;$('clList').innerHTML=items.map((d,k)=>{const x=clInfo(d);return`<button type="button" data-k="${k}"><i style="background:${x.c}${x.c===MINEC?';color:'+MINET:''}">${esc(String(x.i).slice(0,2))}</i><span>${esc(x.nm)}<small>${esc(x.sub)}</small></span></button>`}).join('');
  $('clList').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;$('clDlg').close();openPoi(items[+b.dataset.k])};if(!$('clDlg').open)$('clDlg').showModal()};
 const clKey=d=>d.t+':'+(d.o.id||(d.o.lat+','+d.o.lng));
 const drawClusters=()=>{clearTimeout(drawClusters.t);drawClusters.t=setTimeout(()=>{if(!map)return;const grs=[poiGrp,ambGrp,mineGrp].filter(Boolean),ms=[];
  grs.forEach(g=>{try{g.getObjects().forEach(m=>{const d=m.getData?.();if(!d)return;const dd=d.t?d:{t:'mine',o:d};if(dd.t==='place'||dd.t==='mine'){m.setVisibility(true);ms.push({m,d:dd})}})}catch{}});
  const seen=new Set(),list=[];ms.forEach(x=>{const k=clKey(x.d);if(!seen.has(k)){seen.add(k);list.push(x.d)}});
- const cl=clusters(list),hide=new Set();cl.forEach(g=>g.items.forEach(d=>hide.add(clKey(d))));ms.forEach(x=>{if(hide.has(clKey(x.d)))x.m.setVisibility(false)});
+ const cl=clusters(list),hide=new Set();cl.forEach(g=>(g.hid||g.items).forEach(d=>hide.add(clKey(d))));ms.forEach(x=>{if(hide.has(clKey(x.d)))x.m.setVisibility(false)});
  if(clGrp){map.removeObject(clGrp);clGrp=null}if(!cl.length)return;clGrp=new H.map.Group({zIndex:12});
- cl.forEach(g=>{const m=new H.map.Marker(g.pos,{icon:clIcon(g.items.length)});m.setData(g.items);clGrp.addObject(m)});
+ cl.forEach(g=>{const m=new H.map.Marker(g.pos,{icon:clIcon(g.items)});m.setData(g.items);clGrp.addObject(m)});
  clGrp.addEventListener('tap',e=>{const it=e.target.getData?.();if(it)openCluster(it)});map.addObject(clGrp)},0)};
 const drawPois=()=>{
  try{if(drawPois.r!==rt){drawPois.r=rt;setTimeout(()=>{drawAmb();drawMine()},0)}}catch{}
  if(poiGrp)map.removeObject(poiGrp);poiGrp=new H.map.Group();
  const mk=(pos,icon,d)=>{const m=new H.map.Marker(pos,{icon});m.setData(d);poiGrp.addObject(m)};
- dedupe(rt.fuel.filter(f=>f.good&&!f.noAcc)).forEach(f=>mk(f.pos,isPaid(f)?paidDot(38):dot(f.i,isSnap(f)?'#0d9488':f.lay?'#7c3aed':f.park?'#ff6a1a':'#2f8f5b',f.lay?28:38),{t:'place',o:f}));
+ dedupe(rt.fuel.filter(f=>f.good&&!f.noAcc)).forEach(f=>mk(f.pos,f.mine?mineDot(38):isPaid(f)?paidDot(38):dot(f.i,isSnap(f)?'#0d9488':f.lay?'#7c3aed':f.park?'#ff6a1a':'#2f8f5b',f.lay?28:38),{t:'place',o:f}));
  camItems().forEach(f=>{if(!f.zone)mk(f.pos,dot(camLim(f.lim)||'R','#11151c',30),{t:'cam',o:f})});
  rt.inc.forEach(f=>mk(f.pos,dot(f.i,f.c==='d-work'?'#d97706':'#e5322d',30),{t:'inc',o:f}));
  poiGrp.addEventListener('tap',e=>{const d=e.target.getData?.();if(d)openPoi(d)});
@@ -1405,20 +1417,20 @@ const omStyle=()=>{const fl=basemaps.namedFlavor(night?'dark':(typeof omFl==='st
    /* nomes e números das estradas ficam por cima da rota e do trânsito */
    ...bl.slice(k),
    {id:'er-forb',type:'line',source:'erforb',minzoom:11,filter:['==',['geometry-type'],'LineString'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'rgba(185,28,28,.85)','line-width':['interpolate',['linear'],['zoom'],11,1.5,13,3,16,7]}},{id:'er-forb-s',type:'symbol',source:'erforb',minzoom:12,filter:['==',['geometry-type'],'Point'],layout:{'icon-image':['get','ic'],'icon-size':['interpolate',['linear'],['zoom'],12,.3,13,.42,14.5,.7,16,1],'icon-allow-overlap':true}},
-   {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,['*',3,['coalesce',['get','s'],1]],7,['*',6,['coalesce',['get','s'],1]],10,['*',11,['coalesce',['get','s'],1]],12.5,['*',17,['coalesce',['get','s'],1]]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':['interpolate',['linear'],['zoom'],5,1,9,2,12,3]}},
-   {id:'er-pois-t',type:'symbol',source:'erpois',minzoom:7,layout:{'text-field':['get','i'],'text-font':['Noto Sans Medium'],'text-size':['interpolate',['linear'],['zoom'],7,['*',6,['coalesce',['get','s'],1]],10,['*',10,['coalesce',['get','s'],1]],12.5,['*',16,['coalesce',['get','s'],1]]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':'#fff'}}]})()}};
+   {id:'er-pois',type:'circle',source:'erpois',filter:['!=',['get','b'],1],paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,['*',3,['coalesce',['get','s'],1]],7,['*',6,['coalesce',['get','s'],1]],10,['*',11,['coalesce',['get','s'],1]],12.5,['*',17,['coalesce',['get','s'],1]]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':['interpolate',['linear'],['zoom'],5,1,9,2,12,3]}},
+   {id:'er-pois-t',type:'symbol',source:'erpois',minzoom:7,filter:['!=',['get','b'],1],layout:{'text-field':['get','i'],'text-font':['Noto Sans Medium'],'text-size':['interpolate',['linear'],['zoom'],7,['*',6,['coalesce',['get','s'],1]],10,['*',10,['coalesce',['get','s'],1]],12.5,['*',16,['coalesce',['get','s'],1]]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':'#fff'}},{id:'er-pois-cl',type:'symbol',source:'erpois',filter:['==',['get','b'],1],layout:{'icon-image':['concat','cl:',['get','c'],':',['get','i']],'icon-size':['interpolate',['linear'],['zoom'],4,.35,7,.55,10,.8,12.5,1.15],'icon-allow-overlap':true,'icon-ignore-placement':true}}]})()}};
 /* os mesmos postos, parques, radares e avisos do mapa HERE, no mapa do tablet */
 let omPoiData=[],omTouch=0,omForbT=null;
-const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const f=[],add=(o,i,c,t)=>{if(!o.pos)return;omPoiData.push({t,o});f.push({type:'Feature',properties:{i:String(i).slice(0,3),c,k:omPoiData.length-1,s:o.lay?.75:1},geometry:{type:'Point',coordinates:[o.pos.lng,o.pos.lat]}})};
+const omPois=()=>{if(!omap||!omap.getSource('erpois'))return;omPoiData=[];const f=[],add=(o,i,c,t)=>{if(!o.pos)return;omPoiData.push({t,o});if(o.mine&&t==='place'){i='★';c=MINEC}f.push({type:'Feature',properties:{i:String(i).slice(0,3),c,...(c===MINEC?{tc:MINET}:{}),k:omPoiData.length-1,s:o.lay&&!o.mine?.75:1},geometry:{type:'Point',coordinates:[o.pos.lng,o.pos.lat]}})};
  amb.forEach(x=>add(x,x.park?'P':'⛽',isPaid(x)?PAID:x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));
  if(rt){dedupe(rt.fuel.filter(x=>x.good&&!x.noAcc)).forEach(x=>add(x,x.i||(x.park?'P':'⛽'),isPaid(x)?PAID:isSnap(x)?'#0d9488':x.lay?'#7c3aed':x.park?'#ff6a1a':'#2f8f5b','place'));camItems().forEach(x=>{if(!x.zone)add(x,camLim(x.lim)||'R','#11151c','cam')});rt.inc.forEach(x=>add(x,x.i,x.c==='d-work'?'#d97706':'#e5322d','inc'))}
  try{reps.forEach(x=>{omPoiData.push({t:'rep',o:x});f.push({type:'Feature',properties:{i:(REP[x.k]||REP.haz)[0],c:'#ff6a1a',k:omPoiData.length-1},geometry:{type:'Point',coordinates:[x.pos.lng,x.pos.lat]}})})}catch{}
  try{wps.forEach((w,k)=>{omPoiData.push({t:'wp',o:w});f.push({type:'Feature',properties:{i:String(k+1),c:'#d4a017',tc:'#2b1d00',k:omPoiData.length-1,s:1.1},geometry:{type:'Point',coordinates:[w.pos.lng,w.pos.lat]}})})}catch{}
  try{if(via){omPoiData.push({t:'via',o:via});f.push({type:'Feature',properties:{i:'P',c:'#d4a017',tc:'#2b1d00',k:omPoiData.length-1,s:1.2},geometry:{type:'Point',coordinates:[via.pos.lng,via.pos.lat]}})}}catch{}
- try{if(poisShow)myPois.forEach(m=>{const c=PCAT[m.cat]||PCAT.other;omPoiData.push({t:'mine',o:m});f.push({type:'Feature',properties:{i:c[0],c:c[1],k:omPoiData.length-1},geometry:{type:'Point',coordinates:[m.lng,m.lat]}})})}catch{}
- try{const idx=f.map((x,i)=>({x,d:omPoiData[x.properties.k]})).filter(z=>z.d&&(z.d.t==='place'||z.d.t==='mine'));const cl=clusters(idx.map(z=>z.d));if(cl.length){const hide=new Set();cl.forEach(g=>g.items.forEach(d=>hide.add(d)));
+ try{if(poisShow)myPois.forEach(m=>{omPoiData.push({t:'mine',o:m});f.push({type:'Feature',properties:{i:'★',c:MINEC,tc:MINET,k:omPoiData.length-1},geometry:{type:'Point',coordinates:[m.lng,m.lat]}})})}catch{}
+ try{const idx=f.map((x,i)=>({x,d:omPoiData[x.properties.k]})).filter(z=>z.d&&(z.d.t==='place'||z.d.t==='mine'));const cl=clusters(idx.map(z=>z.d));if(cl.length){const hide=new Set();cl.forEach(g=>(g.hid||g.items).forEach(d=>hide.add(d)));
   for(let i=f.length-1;i>=0;i--){const d=omPoiData[f[i].properties.k];if(hide.has(d))f.splice(i,1)}
-  cl.forEach(g=>{omPoiData.push({t:'cluster',o:g.items});f.push({type:'Feature',properties:{i:String(g.items.length),c:'#11151c',k:omPoiData.length-1,s:1.15},geometry:{type:'Point',coordinates:[g.pos.lng,g.pos.lat]}})})}}catch{}
+  cl.forEach(g=>{omPoiData.push({t:'cluster',o:g.items});const lk=clLook(g.items);f.push({type:'Feature',properties:{i:lk.i,c:lk.c,b:1,k:omPoiData.length-1,s:1.15},geometry:{type:'Point',coordinates:[g.pos.lng,g.pos.lat]}})})}}catch{}
  omap.getSource('erpois').setData({type:'FeatureCollection',features:f})};
 const ttStyCache={};
 /* mapa: esconde os escudos/números das estradas europeias (E 5, E-80…). Lê que campo cada camada de nomes usa e junta um filtro; se uma camada recusar o filtro fica como estava */
@@ -1439,8 +1451,8 @@ const omStyleTT=async()=>{const k=night?'dark':'light',u=`https://api.tomtom.com
   {id:'er-route',type:'line',source:'erroute',paint:{'line-color':['coalesce',['get','c'],'rgba(21,80,255,.92)'],'line-width':['interpolate',['linear'],['zoom'],8,4,16,10]},layout:{'line-cap':'round','line-join':'round','line-sort-key':['coalesce',['get','o'],0]}},
   ...L.slice(k0),
   {id:'er-forb',type:'line',source:'erforb',minzoom:11,filter:['==',['geometry-type'],'LineString'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'rgba(185,28,28,.85)','line-width':['interpolate',['linear'],['zoom'],11,1.5,13,3,16,7]}},{id:'er-forb-s',type:'symbol',source:'erforb',minzoom:12,filter:['==',['geometry-type'],'Point'],layout:{'icon-image':['get','ic'],'icon-size':['interpolate',['linear'],['zoom'],12,.3,13,.42,14.5,.7,16,1],'icon-allow-overlap':true}},
-  {id:'er-pois',type:'circle',source:'erpois',paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,['*',3,['coalesce',['get','s'],1]],7,['*',6,['coalesce',['get','s'],1]],10,['*',11,['coalesce',['get','s'],1]],12.5,['*',17,['coalesce',['get','s'],1]]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':['interpolate',['linear'],['zoom'],5,1,9,2,12,3]}},
-  {id:'er-pois-t',type:'symbol',source:'erpois',minzoom:7,layout:{'text-field':['get','i'],'text-font':font,'text-size':['interpolate',['linear'],['zoom'],7,['*',6,['coalesce',['get','s'],1]],10,['*',10,['coalesce',['get','s'],1]],12.5,['*',16,['coalesce',['get','s'],1]]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':['coalesce',['get','tc'],'#fff']}}];
+  {id:'er-pois',type:'circle',source:'erpois',filter:['!=',['get','b'],1],paint:{'circle-radius':['interpolate',['linear'],['zoom'],4,['*',3,['coalesce',['get','s'],1]],7,['*',6,['coalesce',['get','s'],1]],10,['*',11,['coalesce',['get','s'],1]],12.5,['*',17,['coalesce',['get','s'],1]]],'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':['interpolate',['linear'],['zoom'],5,1,9,2,12,3]}},
+  {id:'er-pois-t',type:'symbol',source:'erpois',minzoom:7,filter:['!=',['get','b'],1],layout:{'text-field':['get','i'],'text-font':font,'text-size':['interpolate',['linear'],['zoom'],7,['*',6,['coalesce',['get','s'],1]],10,['*',10,['coalesce',['get','s'],1]],12.5,['*',16,['coalesce',['get','s'],1]]],'text-allow-overlap':true,'icon-allow-overlap':true},paint:{'text-color':['coalesce',['get','tc'],'#fff']}},{id:'er-pois-cl',type:'symbol',source:'erpois',filter:['==',['get','b'],1],layout:{'icon-image':['concat','cl:',['get','c'],':',['get','i']],'icon-size':['interpolate',['linear'],['zoom'],4,.35,7,.55,10,.8,12.5,1.15],'icon-allow-overlap':true,'icon-ignore-placement':true}}];
  return st};
 const omTx=(url)=>{if(/api\.tomtom\.com/.test(url)&&!/[?&]key=/.test(url)&&ttKey)url+=(url.includes('?')?'&':'?')+'key='+encodeURIComponent(ttKey)+(/apiVersion=/.test(url)?'':'&apiVersion=1');return{url}};
 const omStyleNow=async()=>{if(ttVecOn()){try{const st=await omStyleTT();omSrc='tt';return st}catch(e){console.warn('TomTom vetorial',e)}}omSrc='pm';return omStyle()};
@@ -1456,7 +1468,8 @@ const omInit=()=>omReady||(omReady=(async()=>{
   for(const a of order){const t=await a.p.getZxy(z,x,y).catch(()=>null);if(t&&t.data)return{data:new Uint8Array(t.data)}}return{data:new Uint8Array()}});
  const c=map?map.getCenter():{lat:39.6,lng:-8.4};
  const st0=await omStyleNow();omap=new maplibregl.Map({container:'omap',style:st0,transformRequest:omTx,maxPitch:60,center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
- omap.on('styleimagemissing',e=>{if(/^rs:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,forbImg(e.id),{pixelRatio:2})}catch{}});omap.on('moveend',()=>{clearTimeout(omForbT);omForbT=setTimeout(()=>{try{loadForb()}catch{}},600)});omap.on('styledata',()=>{if(forbFeat.size)setTimeout(forbOm,0);setTimeout(omNoE,0)});
+ omap.on('styleimagemissing',e=>{if(/^cl:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,clImg(e.id),{pixelRatio:2})}catch{}if(/^rs:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,forbImg(e.id),{pixelRatio:2})}catch{}});omap.on('zoomend',()=>{try{const z=omap.getZoom();if(Math.abs(z-(omPois.z??-9))>=.5){omPois.z=z;omPois()}}catch{}});omap.on('moveend',()=>{clearTimeout(omForbT);omForbT=setTimeout(()=>{try{loadForb()}catch{}},600)});omap.on('styledata',()=>{if(forbFeat.size)setTimeout(forbOm,0);setTimeout(omNoE,0)});
+ omap.on('click','er-pois-cl',e=>{const d=omPoiData[e.features?.[0]?.properties?.k];if(d?.t==='cluster')openCluster(d.o)});
  omap.on('click','er-pois',e=>{const k=e.features?.[0]?.properties?.k;const d=omPoiData[k];if(d)d.t==='wp'?wpTap(d.o):d.t==='via'?viaTap():d.t==='cluster'?openCluster(d.o):openPoi(d)});
  /* qualquer gesto do motorista (arrastar, beliscar para zoom, rodar, inclinar, roda do rato) solta o mapa do camião logo no início;
     enquanto o dedo está no ecrã a câmara automática não mexe no mapa (antes lutava com o gesto e o mapa parecia travado) */
@@ -1647,7 +1660,7 @@ const panel=(along,force)=>{
  rows.unshift({km:'',nm:nav.on?'Você está aqui':'Partida',sub:nav.on?(spanAt(nav.i)?.road||''):origin?.label||'',c:'',i:'▲'});
  if(rows.length===1)rows.push({km:'',nm:'Sem perigos nem avisos',sub:'A procurar postos e avisos ao longo da rota',c:'',i:''});
  rows.push({km:km(left),t:tShort(rem),nm:dest.address.label,sub:'Chegada '+clockL(arr),c:'d-end',i:'●'});
- panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&(s.src.pos||s.src.viaX)?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}${s.t?`<small>${esc(s.t)}</small>`:''}</span><span class="dot ${s.c||''}"${s.col?` style="background:${s.col}!important;color:#fff!important"`:''}>${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
+ panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&(s.src.pos||s.src.viaX)?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}${s.t?`<small>${esc(s.t)}</small>`:''}</span><span class="dot ${s.c||''}"${s.col?` style="background:${s.col===MINEC?'linear-gradient(#ffe08a,#e3a81b 55%,#b07a06)':s.col}!important;color:${s.col===MINEC?MINET:'#fff'}!important"`:''}>${esc(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
 };
 $('stops').addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;const x=panel.rows?.[+k]?.src;if(!x)return;
  if(x.viaX&&via){if(Date.now()-(panel.viaArm||0)<6000){panel.viaArm=0;const n=via.nm;via=null;toast('Paragem retirada: '+n);say('Paragem retirada.');plan(nav.on?nav.pos:null,'parque')}else{panel.viaArm=Date.now();toast('Toque outra vez para deixar de parar em '+via.nm)}return}
@@ -2794,7 +2807,7 @@ const poiPlace=q=>{q=norm(q||'');if(!q)return null;const m=myPois.find(m=>norm(m
 const poiFind=q=>{const w=norm(q).split(' ').filter(Boolean);let best=null,bs=0;myPois.forEach(m=>{const n=norm(m.nm),sc=w.filter(x=>n.includes(x)).length;if(sc>bs){bs=sc;best=m}});return bs>=Math.max(1,Math.ceil(w.length*.6))?best:null};
 const drawMine=()=>{if(!map)return;if(mineGrp){map.removeObject(mineGrp);mineGrp=null}if(!poisShow||!myPois.length)return;
  mineGrp=new H.map.Group({zIndex:2});const ic={};
- myPois.forEach(m=>{const sn=isSnap(m),c=PCAT[m.cat]||PCAT.other,k=m.cat+(sn?'s':'');ic[k]=ic[k]||dot(c[0],sn?'#0d9488':c[1],30);const mk=new H.map.Marker({lat:m.lat,lng:m.lng},{icon:ic[k]});mk.setData(m);mineGrp.addObject(mk)});
+ myPois.forEach(m=>{const sn=isSnap(m),c=PCAT[m.cat]||PCAT.other,k=m.cat+(sn?'s':'');ic[k]=ic[k]||mineDot(30);const mk=new H.map.Marker({lat:m.lat,lng:m.lng},{icon:ic[k]});mk.setData(m);mineGrp.addObject(mk)});
  mineGrp.addEventListener('tap',e=>{const m=e.target.getData?.();if(m)openPoi({t:'mine',o:m})});
  map.addObject(mineGrp);mineVis();drawClusters()};
 const mineVis=()=>{if(mineGrp)mineGrp.setVisibility(map.getZoom()>=7)};
@@ -2911,7 +2924,7 @@ $('sTop').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){sCat=c;[
  if(e.target.id==='saveRoute'){const nm=($('rName').value.trim()||routeName()).slice(0,60);savedRoutes=[{nm,from:$('from').value,dest:{position:dest.position,address:{label:dest.address.label}},wps:wps.map(w=>({pos:w.pos,nm:w.nm})),t:Date.now()},...savedRoutes.filter(r=>r.nm!==nm)].slice(0,30);store.set('routes',savedRoutes);toast('Rota guardada: '+nm);sSearch()}
  if(e.target.id==='useGps'){$('from').value='A minha localização';pinFrom=null;fromShow();$('sDlg').close();openNR()}});
 $('sIn').addEventListener('input',()=>{clearTimeout(sT);sT=setTimeout(sSearch,sKind==='addr'||sKind==='online'?350:80)});
-const sRender=()=>{$('sList').innerHTML=sItems.length?sItems.map((x,i)=>`<div data-i="${i}">${x.del?`<button type="button" class="k sdel" data-del="${i}" title="Apagar" style="border:0;background:none;color:var(--red);font-size:18px;cursor:pointer">✕</button>`:''}${x.k?`<span class="k">${esc(x.k)}</span>`:''}${esc(x.nm)}<span>${esc(x.sub||'')}</span></div>`).join(''):`<div style="cursor:default;color:var(--mute)">${esc(sRender.empty||'Nada encontrado.')}</div>`};
+const sRender=()=>{$('sList').innerHTML=sItems.length?sItems.map((x,i)=>x.hdr?`<div class="sHdr">${esc(x.hdr)}</div>`:`<div data-i="${i}">${x.del?`<button type="button" class="k sdel" data-del="${i}" title="Apagar" style="border:0;background:none;color:var(--red);font-size:18px;cursor:pointer">✕</button>`:''}${x.k?`<span class="k">${esc(x.k)}</span>`:''}${esc(x.nm)}<span>${esc(x.sub||'')}</span></div>`).join(''):`<div style="cursor:default;color:var(--mute)">${esc(sRender.empty||'Nada encontrado.')}</div>`};
 /* pesquisa de moradas E empresas pelo nome: junta HERE (sugestões + empresas), TomTom (se houver chave) e OpenStreetMap (Photon).
    "Tafe - Alumínios" também procura "Tafe Alumínios"; os resultados com todas as palavras no nome vêm primeiro */
 const findPlaces=async(q,c,addr=true)=>{const q2=q.replace(/\s*[-–—|/]\s*/g,' ').replace(/\s+/g,' ').trim(),E=encodeURIComponent(q2),out=[];
@@ -2927,9 +2940,11 @@ const findPlaces=async(q,c,addr=true)=>{const q2=q.replace(/\s*[-–—|/]\s*/g,
 const findOne=async q=>{try{const g=await geocode(q);const w=norm(q.replace(/\s*[-–]\s*/g,' ')).split(' ').filter(x=>x.length>3);if(!w.length||g.resultType==='houseNumber'||g.resultType==='street'||w.some(k=>norm(g.title||g.address?.label||'').includes(k)))return g}catch{}
  const c=herePos(),L=await findPlaces(q,c,false);if(!L.length)throw new Error('Não encontrei: '+q);return{position:L[0].pos,address:{label:L[0].nm+(L[0].sub?', '+L[0].sub.replace(/ · OpenStreetMap$/,''):'')}}};
 const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ').filter(Boolean),f=x=>w.every(y=>norm(x.nm+' '+(x.sub||'')).includes(y));sRender.empty='Nada encontrado.';
+ /* em todas as pesquisas, os pontos guardados do motorista que batem com o que escreveu aparecem numa lista por baixo */
+ const addMine=()=>{if(!['addr','online','places','hist'].includes(sKind)||!w.length||nq.length<2)return;const mh=[...myPois.map(m=>({nm:m.nm,sub:'★ '+(PCAT[m.cat]||PCAT.other)[2],pos:{lat:m.lat,lng:m.lng}})),...favs.map(x=>({nm:x.nm,sub:'★ Parque guardado'+(x.city?' · '+x.city:''),pos:x.pos}))].filter(x=>x.pos&&w.every(y=>norm(x.nm).includes(y)));if(!mh.length)return;mh.forEach(x=>x.k=distTxt(x.pos));sItems=sItems.filter(x=>!x.hdr).concat([{hdr:`★ Os seus pontos guardados (${mh.length})`}],mh.slice(0,15))};
  try{
  if((sKind==='addr'||sKind==='online')&&gmParse(q)){const pl=await gmPlace(q);sItems=[{nm:pl.address.label,sub:'Do Google Maps · toque para ir',pos:pl.position}]}
- else if(sKind==='addr'||sKind==='online'){const rc=recent.filter(r=>r.pos).map(r=>({nm:r.label,sub:'🕘 Pesquisado antes',pos:r.pos,q:r.q})).filter(f);if(q.length<3){sItems=rc;sRender.empty=sKind==='addr'?'Escreva pelo menos 3 letras.':'Escreva o nome do sítio.';return sRender()}
+ else if(sKind==='addr'||sKind==='online'){const rc=recent.filter(r=>r.pos).map(r=>({nm:r.label,sub:'🕘 Pesquisado antes',pos:r.pos,q:r.q})).filter(f);if(q.length<3){sItems=rc;sRender.empty=sKind==='addr'?'Escreva pelo menos 3 letras.':'Escreva o nome do sítio.';addMine();return sRender()}
   const c=herePos(),fp=await findPlaces(q,c,sKind==='addr');if($('sIn').value.trim()!==q)return;sItems=rc.slice(0,3).concat(fp)}
  else if(sKind==='places'){const cats={park:'700-7900-0131,700-7900-0132',fuel:'700-7600-0116',sa:'400-4300-0199',svc:'700-7900-0132'}[sCat];
   /* só os que estão à frente e do lado em que vai (os do outro lado da autoestrada não têm acesso e ficam de fora) */
@@ -2946,9 +2961,9 @@ const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ')
  else if(sKind==='routes'){sItems=savedRoutes.map(r=>({nm:r.nm,del:r.nm,sub:[r.wps?.length&&r.wps.length+' paragens',new Date(r.t).toLocaleDateString('pt-PT')].filter(Boolean).join(' · '),route:r})).filter(f);sRender.empty='Ainda não há rotas guardadas. Calcule uma rota e guarde-a aqui.'}
  else if(sKind==='coord'){const p=parseCoord(q);sItems=p?[{nm:`${p.lat}, ${p.lng}`,sub:'Toque para usar estas coordenadas',pos:p,coord:1}]:[];sRender.empty=q?'Coordenadas não reconhecidas.':'Escreva as coordenadas.'}
  }catch(e){sItems=[];sRender.empty=e.message}
- sRender()};
+ addMine();sRender()};
 $('sList').onclick=e=>{const d=e.target.closest('[data-del]');if(d){const x=sItems[+d.dataset.del];if(d.dataset.sure){savedRoutes=savedRoutes.filter(r=>r.nm!==x.del);store.set('routes',savedRoutes);toast('Rota apagada: '+x.del);sSearch()}else{d.dataset.sure=1;d.textContent='Apagar?';d.style.fontSize='14px'}return}const i=e.target.closest('[data-i]')?.dataset.i;if(i!=null)pickS(+i)};
-const pickS=async i=>{const x=sItems[i];if(!x)return;$('sDlg').close();
+const pickS=async i=>{if(sItems[i]?.hdr)i++;const x=sItems[i];if(!x||x.hdr)return;$('sDlg').close();
  if(x.route){useRoute(x.route);return}
  let pos=x.pos,nm=x.nm;if(x.coord){const pl=await coordPlace(`${pos.lat}, ${pos.lng}`);nm=pl.address.label}
  if(pos&&nm)pushRecent(nm,pos);
@@ -3384,7 +3399,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILD='2026-12-14c',VER='v8.8';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILD='2026-12-14d',VER='v8.8';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 setTimeout(chkVer,8000);setInterval(chkVer,600000);
 (async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
