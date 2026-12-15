@@ -1488,10 +1488,12 @@ const loadJs2=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src
 const VEND=['vendor/maplibre-gl.js','vendor/pmtiles.js','vendor/basemaps.js'];
 const omWarm=()=>{['vendor/maplibre-gl.css',...VEND,...['light','dark'].flatMap(t=>[t+'.json',t+'.png',t+'@2x.json',t+'@2x.png'].map(x=>'vendor/sprites/'+x)),...['Noto Sans Regular','Noto Sans Medium','Noto Sans Italic'].flatMap(f=>['0-255','256-511','512-767','768-1023','1024-1279','7680-7935','8192-8447'].map(r=>`vendor/fonts/${f}/${r}.pbf`))].forEach(u=>fetch(u).catch(()=>{}))};
 const omArchives=async()=>{const fs=await omFiles();omArch=[];for(const f of fs){try{const p=new pmtiles.PMTiles(new pmtiles.FileSource(f.file));const h=await p.getHeader();omArch.push({p,h,n:f.n})}catch{}}return omArch};
+/* escudo com o número da estrada para o modo noite: fundo azul-claro e letra escura (o do tema escuro é preto e não se via) */
+const SHT='#0b1220';const shImg=id=>{const n=Math.max(1,Math.min(5,+(/(\d)char/.exec(id)||[])[1]||3)),w=(n*14+24),h=36,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),r=7;x.beginPath();x.moveTo(r+1,1);x.arcTo(w-1,1,w-1,h-1,r);x.arcTo(w-1,h-1,1,h-1,r);x.arcTo(1,h-1,1,1,r);x.arcTo(1,1,w-1,1,r);x.closePath();x.fillStyle='#8fb8ff';x.fill();x.lineWidth=2.5;x.strokeStyle='#0b1220';x.stroke();return x.getImageData(0,0,w,h)};
 /* nomes e números das estradas maiores e com contorno, para se lerem bem a conduzir */
 const roadLbl=bl=>{const k=1.45,sc=v=>typeof v==='number'?+(v*k).toFixed(1):Array.isArray(v)&&v[0]==='interpolate'?v.map((x,i)=>i>=4&&i%2===0&&typeof x==='number'?+(x*k).toFixed(1):x):Array.isArray(v)&&v[0]==='step'?v.map((x,i)=>i>=2&&i%2===0&&typeof x==='number'?+(x*k).toFixed(1):x):v;
  return bl.map(l=>{if(l.type!=='symbol'||!/^roads_(labels|shields)/.test(l.id))return l;const L={...l,layout:{...l.layout},paint:{...l.paint}};
-  L.layout['text-size']=sc(l.layout?.['text-size']??12);if(l.id==='roads_shields'){if(l.layout?.['icon-size']!=null)L.layout['icon-size']=sc(l.layout['icon-size']);else L.layout['icon-size']=k;L.layout['text-font']=['Noto Sans Medium']}
+  L.layout['text-size']=sc(l.layout?.['text-size']??12);if(l.id==='roads_shields'){if(l.layout?.['icon-size']!=null)L.layout['icon-size']=sc(l.layout['icon-size']);else L.layout['icon-size']=k;L.layout['text-font']=['Noto Sans Medium'];if(night){L.layout['icon-image']=['concat','ershield-',['to-string',['length',['get','shield_text']]],'char'];L.paint['text-color']=SHT}}
   else{L.paint['text-color']=night?'#0b1220':'#11151c';L.paint['text-halo-color']=night?'#8fb8ff':'#ffffff';L.paint['text-halo-width']=night?3.2:2.6;L.layout['text-font']=['Noto Sans Medium']}
   return L})};
 /* mapa OpenStreetMap online sem chave (OpenFreeMap, esquema OpenMapTiles): as mesmas cores do mapa do tablet sem rede, desenhadas à mão para este esquema */
@@ -1517,7 +1519,7 @@ const ofmLayers=fl=>{const S='omt',ex=(...a)=>['interpolate',['exponential',1.6]
   {id:'boundaries',type:'line',source:S,'source-layer':'boundary',filter:['all',['<=',['get','admin_level'],2],['!=',['get','maritime'],1]],paint:{'line-color':fl.boundaries,'line-width':.9,'line-dasharray':[2,1]}},
   {id:'water_label',type:'symbol',source:S,'source-layer':'water_name',layout:{'text-field':nm,'text-font':['Noto Sans Italic'],'text-size':12},paint:{'text-color':fl.ocean_label,'text-halo-color':fl.earth,'text-halo-width':1}},
   {id:'roads_labels_minor',type:'symbol',source:S,'source-layer':'transportation_name',minzoom:14,filter:cls('minor','service'),layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Noto Sans Medium'],'text-size':ex(14,12,18,17)},paint:{'text-color':dk?'#0b1220':'#11151c','text-halo-color':dk?'#8fb8ff':'#ffffff','text-halo-width':dk?3.2:2.6}},
-  {id:'roads_shields',type:'symbol',source:S,'source-layer':'transportation_name',minzoom:7,filter:['all',cls('motorway','trunk','primary','secondary'),['has','ref'],['<=',['get','ref_length'],5]],layout:{'icon-image':['concat','generic_shield-',['to-string',['get','ref_length']],'char'],'icon-size':1.16,'text-field':['get','ref'],'text-font':['Noto Sans Medium'],'text-size':11.6,'symbol-placement':'line','symbol-spacing':400,'icon-rotation-alignment':'viewport','text-rotation-alignment':'viewport'},paint:{'text-color':fl.roads_label_major}},
+  {id:'roads_shields',type:'symbol',source:S,'source-layer':'transportation_name',minzoom:7,filter:['all',cls('motorway','trunk','primary','secondary'),['has','ref'],['<=',['get','ref_length'],5]],layout:{'icon-image':['concat',dk?'ershield-':'generic_shield-',['to-string',['get','ref_length']],'char'],'icon-size':1.16,'text-field':['get','ref'],'text-font':['Noto Sans Medium'],'text-size':11.6,'symbol-placement':'line','symbol-spacing':400,'icon-rotation-alignment':'viewport','text-rotation-alignment':'viewport'},paint:{'text-color':dk?SHT:fl.roads_label_major}},
   {id:'roads_labels_major',type:'symbol',source:S,'source-layer':'transportation_name',minzoom:11,filter:cls('motorway','trunk','primary','secondary','tertiary'),layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Noto Sans Medium'],'text-size':ex(11,13,18,19)},paint:{'text-color':dk?'#0b1220':'#11151c','text-halo-color':dk?'#8fb8ff':'#ffffff','text-halo-width':dk?3.2:2.6}},
   {id:'places_subplace',type:'symbol',source:S,'source-layer':'place',minzoom:12,filter:cls('suburb','quarter','neighbourhood'),layout:{'text-field':nm,'text-font':['Noto Sans Regular'],'text-size':12,'text-transform':'uppercase','text-letter-spacing':.1},paint:{'text-color':fl.subplace_label,'text-halo-color':fl.subplace_label_halo,'text-halo-width':1}},
   {id:'places_locality',type:'symbol',source:S,'source-layer':'place',filter:cls('city','town','village','hamlet'),layout:{'symbol-sort-key':['match',['get','class'],'city',0,'town',1,'village',2,3],'text-field':nm,'text-font':['Noto Sans Medium'],'text-size':['interpolate',['linear'],['zoom'],4,['match',['get','class'],'city',11,'town',9,8],8,['match',['get','class'],'city',15,'town',12,10],12,['match',['get','class'],'city',20,'town',16,13],15,['match',['get','class'],'city',22,'town',18,15]]},paint:{'text-color':fl.city_label,'text-halo-color':fl.city_label_halo,'text-halo-width':1.2}},
@@ -1642,7 +1644,7 @@ const omInit=()=>omReady||(omReady=(async()=>{
   for(const a of order){const t=await a.p.getZxy(z,x,y).catch(()=>null);if(t&&t.data)return{data:new Uint8Array(t.data)}}return{data:new Uint8Array()}});
  const c=map?map.getCenter():{lat:39.6,lng:-8.4};
  const st0=await omStyleNow();omRestyle.mz=st0?.sources?.protomaps?.maxzoom;omap=new maplibregl.Map({container:'omap',style:st0,transformRequest:omTx,maxPitch:60,center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
- omap.on('styleimagemissing',e=>{if(/^cl:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,clImg(e.id),{pixelRatio:2})}catch{}if(/^rs:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,forbImg(e.id),{pixelRatio:2})}catch{}});omap.on('zoomend',()=>{try{const z=omap.getZoom();if(Math.abs(z-(omPois.z??-9))>=.5){omPois.z=z;omPois()}}catch{}});omap.on('moveend',()=>{clearTimeout(omForbT);omForbT=setTimeout(()=>{try{loadForb()}catch{}},600)});omap.on('styledata',()=>{if(forbFeat.size)setTimeout(forbOm,0);setTimeout(omNoE,0)});
+ omap.on('styleimagemissing',e=>{if(/^ershield-/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,shImg(e.id),{pixelRatio:2})}catch{}if(/^cl:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,clImg(e.id),{pixelRatio:2})}catch{}if(/^rs:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,forbImg(e.id),{pixelRatio:2})}catch{}});omap.on('zoomend',()=>{try{const z=omap.getZoom();if(Math.abs(z-(omPois.z??-9))>=.5){omPois.z=z;omPois()}}catch{}});omap.on('moveend',()=>{clearTimeout(omForbT);omForbT=setTimeout(()=>{try{loadForb()}catch{}},600)});omap.on('styledata',()=>{if(forbFeat.size)setTimeout(forbOm,0);setTimeout(omNoE,0)});
  {let tiles=0,errs=0;omap.on('data',e=>{if(e.dataType==='source'&&e.tile&&e.tile.state==='loaded')tiles++});
   omap.on('error',e=>{const er=e?.error||e,s=er?.status;if(errs++<3)try{erLog(new Error('Mapa do tablet: '+(s?'erro '+s+' ':'')+String(er?.message||er).slice(0,120)))}catch{}
    if(omSrc==='tt'&&(s===401||s===403||s===429))ttFail(s===429?'limite diário da chave esgotado':'chave recusada, erro '+s,1);
@@ -2157,6 +2159,46 @@ function jvSvgR(a,dist){const W=470,nt=night,L=a.direction==='left',{nums,names,
  const flip=s=>L?`<g transform="translate(${W},0) scale(-1,1)">${s}</g>`:s;
  return`<svg viewBox="0 0 ${W} 270" xmlns="http://www.w3.org/2000/svg"><defs><filter id="jrBW"><feColorMatrix type="saturate" values="0"/></filter><clipPath id="jrC"><rect width="${W}" height="226"/></clipPath><linearGradient id="jrS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient><linearGradient id="jrG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${gr[0]}"/><stop offset="1" stop-color="${gr[1]}"/></linearGradient><linearGradient id="jrA" x1="0" y1="1" x2="0" y2="0" gradientUnits="userSpaceOnUse" y1="226" y2="122"><stop offset="0" stop-color="${as[0]}"/><stop offset="1" stop-color="${as[1]}"/></linearGradient></defs>
  <rect width="${W}" height="${VY+2}" fill="url(#jrS)"/><g clip-path="url(#jrC)">${flip(g)}</g>${pt}${ex}${st}${X}${jvLaneBar(a,dist,W,226,'#0b0e13e6')}</svg>`}
+/* bifurcações que a HERE não anuncia (o ramal da saída que se divide em dois, ou a faixa da esquerda/direita que vai para outra estrada):
+   procuradas no OpenStreetMap uns 8 km à frente do camião e postas na lista de manobras como "mantenha-se à esquerda/direita" */
+const FKH=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let fkBusy=0;
+const fkTxt=(dir,n,dest)=>{const pt=LANG==='pt',L=dir==='left';const side=pt?(L?'esquerda':'direita'):(L?'left':'right');
+ const h=n>=2?(pt?`Siga pelas ${n} faixas da ${side}`:`Use the ${n} ${side} lanes`):(pt?`Mantenha-se à ${side}`:`Keep ${side}`);return h+(dest?(pt?' em direção a ':' toward ')+dest:'')};
+const forkScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1),i1=Math.min(P.length-1,idxAt(a1)+1);
+ const smp=[];let last=-1e9;for(let i=i0;i<=i1;i++){if(C[i]-last>=60||i===i1){smp.push(P[i].lat.toFixed(5)+','+P[i].lng.toFixed(5));last=C[i]}}if(smp.length<2)return true;
+ const q=`[out:json][timeout:20];way(around:25,${smp.join(',')})[highway~"^(motorway|trunk|primary)(_link)?$"];out tags geom;`;
+ let d=null;for(let k=0;k<FKH.length&&!d;k++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);const res=await fetch(FKH[k],{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok)d=await res.json().catch(()=>null)}catch{}}
+ if(!d)return false;if(r!==rt)return true;
+ /* distância de um ponto à rota (só no troço pedido) e onde fica ao longo dela */
+ const rd=p=>{let b={d:1e9,al:0,i:i0};for(let i=i0;i<i1;i++){const x=proj(p,P[i],P[i+1]);if(x.d<b.d)b={d:x.d,al:C[i]+x.t*(C[i+1]-C[i]),i}}return b};
+ const ways=(d.elements||[]).filter(e=>e.type==='way'&&(e.geometry||[]).length>=2).map(e=>({t:e.tags||{},g:e.geometry.map(x=>({lat:x.lat,lng:x.lon}))}));
+ const ow=w=>w.t.oneway!=='no'&&w.t.oneway!=='-1'&&(/motorway/.test(w.t.highway)||/_link$/.test(w.t.highway)||w.t.oneway==='yes');
+ const at=(g,k,m)=>{let t=0;for(let i=k;i<g.length-1;i++){const s=hav(g[i],g[i+1]);if(t+s>=m){const f=(m-t)/s;return{lat:g[i].lat+(g[i+1].lat-g[i].lat)*f,lng:g[i].lng+(g[i+1].lng-g[i].lng)*f}}t+=s}return t>=25?g[g.length-1]:null};
+ const back=(g,k,m)=>{const h=g.slice(0,k+1).reverse();return at(h,0,m)};
+ const ln=w=>parseInt(w?.t?.lanes)||0,sp=v=>String(v||'').split(';').map(x=>x.trim()).filter(Boolean);
+ const add=[];
+ for(const W of ways){if(!ow(W)||W.t.junction==='roundabout')continue;const s=W.g[0],rs=rd(s);if(rs.d>6)continue;
+  const q2=at(W.g,0,70);if(!q2||rd(q2).d<20)continue;const q1=at(W.g,0,35)||q2;
+  const ri=Math.min(P.length-2,idxAt(rs.al)),rb=bearing(P[Math.max(0,ri-1)],P[Math.min(P.length-1,ri+2)]);
+  const df=((bearing(s,q1)-rb)+540)%360-180;if(Math.abs(df)>50||Math.abs(df)<3)continue;
+  /* as vias que passam no ponto da divisão: a que chega (antes) e a que a rota segue (depois) */
+  let inc=null,out=null;for(const V of ways){if(V===W||!ow(V))continue;const k=V.g.findIndex(x=>hav(x,s)<2);if(k<0)continue;
+   if(k>0){const b=back(V.g,k,40);if(b&&rd(b).d<12)inc=V}if(k<V.g.length-1){const f=at(V.g,k,60);if(f&&rd(f).d<12)out=V}}
+  if(!inc&&!out)continue;
+  const onLink=/_link$/.test((inc||out).t.highway),major=/^(motorway|trunk)$/.test(W.t.highway),drop=inc&&out&&inc!==out&&ln(inc)>=2&&ln(out)>=1&&ln(out)<ln(inc);
+  if(!onLink&&!major&&!drop)continue;
+  if(r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-rs.al)<150)||add.some(a=>Math.abs(a.off-rs.al)<150))continue;
+  const dir=df>0?'left':'right',o=out||{t:{}},dest=sp(o.t.destination).slice(0,2).join(' / '),ref=sp(o.t['destination:ref']||o.t.ref)[0]||'';
+  const n=drop&&ln(out)>=2?ln(out):0,txt=fkTxt(dir,n,dest||ref);
+  add.push({action:'keep',direction:dir,instruction:txt+'.',idx:ri,off:rs.al,sign:null,exitNo:'',next:ref,road:[ref,sp(o.t.name)[0]].filter(Boolean).join(' · '),fk:1,
+   sgn:{dl:null,drl:null,takeDest:o.t.destination||'',takeRef:o.t['destination:ref']||'',otherDest:W.t.destination||'',otherRef:W.t['destination:ref']||W.t.ref||''}})}
+ /* o tempo e a distância de cada manobra vêm da HERE: a nova fica com a parte do troço da manobra anterior, para a hora de chegada não mudar */
+ add.forEach(f=>{f.length=0;f.duration=0;const pr=r.acts.filter(x=>x.off<=f.off).pop();if(pr&&pr.length>0&&pr.off+pr.length>f.off){const L=pr.off+pr.length-f.off,D=(pr.duration||0)*L/pr.length;f.length=L;f.duration=D;pr.length-=L;pr.duration=(pr.duration||0)-D}r.acts.push(f);r.acts.sort((x,y)=>x.off-y.off)});
+ if(add.length){r._fkN=(r._fkN||0)+add.length}
+ return true};
+const forkTick=()=>{const r=rt;if(!r||!nav.on||!navigator.onLine||fkBusy||!r.pts||!r.cum)return;r._fk=r._fk||0;if(r._fkT&&Date.now()<r._fkT)return;
+ if(r._fk>=r.dist||r._fk>nav.along+4000)return;const a0=Math.max(r._fk,nav.along-100),a1=Math.min(r.dist,a0+8000);fkBusy=1;
+ forkScan(r,a0,a1).then(ok=>{if(ok)r._fk=a1;else r._fkT=Date.now()+30000}).catch(()=>{r._fkT=Date.now()+30000}).finally(()=>{fkBusy=0})};
 /* desenho de cada saída: faixas reais do OpenStreetMap (lanes, turn:lanes) antes da saída e no ramal */
 const jvFetch=async a=>{if(a.osmT)return;a.osmT=1;const r=rt;
  const at=al=>{const i=Math.min(rt.pts.length-2,idxAt(Math.max(0,al)));return{p:rt.pts[i],b:bearing(rt.pts[Math.max(0,i-1)],rt.pts[i+1])}};
@@ -2254,7 +2296,7 @@ const onPos=p=>{
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=Math.max(10,Math.min(19.5,autoZoom(a?a.off-nav.along:1e9,p.speed,(()=>{const b=rt.acts[k-1];return b&&b.action!=='depart'?nav.along-b.off:1e9})())+(zBias||0)));
  try{ovtShow()}catch(e){erLog(e)}try{restrShow()}catch(e){erLog(e)}try{repNear()}catch(e){erLog(e)}try{tunTick()}catch{}roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}try{wxTickW(p)}catch{}
- try{tollTick()}catch(e){erLog(e)}
+ try{tollTick()}catch(e){erLog(e)}try{forkTick()}catch(e){erLog(e)}
  if(a){const dist=a.off-nav.along;showMan(a,dist);try{drawManArr(a,dist)}catch{}try{showJV(a,dist)}catch(e){erLog(e)}try{showSG(a,dist,k>0?rt.acts[k-1].road:'')}catch(e){erLog(e)}try{focusTick(p,k)}catch{}try{wxTick()}catch{}
   const nx=rt.acts[k+1],gap=nx?nx.off-a.off:1e9,v=Math.max(8,nav.pos?.speed||0),close=nx&&nx.action!=='arrive'&&(gap<600||gap/v<25);
   /* caixa laranja só a 1 km da manobra atual, quando a seguinte vem logo depois */
@@ -3681,7 +3723,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-15T06:57:00Z';const BUILD='2026-12-15a',VER='v8.24';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-15T07:14:00Z';const BUILD='2026-12-15c',VER='v8.25';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
