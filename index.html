@@ -1035,7 +1035,9 @@ const fetchRoute=async(from,head,alts)=>{
   'vehicle[grossWeight]':Math.round(p.w*1000),'vehicle[height]':Math.round(p.h*100),'vehicle[width]':Math.round(p.wi*100),'vehicle[length]':Math.round(p.l*100),
   'vehicle[axleCount]':p.a,'vehicle[trailerCount]':p.t});
  const av=[noToll&&'tollRoad',avoidX.ferry&&'ferry',avoidX.tunnel&&'tunnel'].filter(Boolean);if(av.length)q.set('avoid[features]',av.join(','));
- const st=stopList(from),vs=st.map(x=>`&via=${x.pos.lat.toFixed(6)},${x.pos.lng.toFixed(6)}`+(x.kind==='park'?'!stopDuration=2700':'')).join('');
+ const st=stopList(from);let all=st.map(x=>({pos:x.pos,o:x.kind==='park'?'!stopDuration=2700':''}));
+ if(memVia&&memVia.length){const mv=memVia.map(x=>({pos:x,o:(x.h!=null?';course='+x.h:'')+'!passThrough=true'}));if(all.length&&rt){const al=x=>{try{return locate(x.pos).along}catch{return 0}};all=[...all,...mv].map(x=>({...x,al:al(x)})).sort((a,b)=>a.al-b.al)}else all=[...mv,...all]}
+ const vs=all.map(x=>`&via=${x.pos.lat.toFixed(6)},${x.pos.lng.toFixed(6)}`+x.o).join('');
  if(alts)q.set('alternatives',String(alts));
  const d=await api('https://router.hereapi.com/v8/routes?'+q+vs);
  if(!d.routes?.length)throw new Error('Não há rota possível para este camião entre estes pontos.');
@@ -2291,8 +2293,10 @@ const onPos=p=>{
  nav.offD=best.d;const now=Date.now(),dt=nav.last?(now-nav.last)/1000:0;nav.last=now;
  if(nav.sim){if(p.speed>1.5&&dt<10)driven+=dt*nav.mult}else logMotion(p.speed,now);
  if(!nav.sim&&best.d>60&&(p.speed||0)>1.5){nav.off++;if(nav.off>=3&&!nav.busy&&!navigator.onLine){nav.off=0;nav.needRe=1;if(!nav.warned.offline){nav.warned.offline=1;say('Sem rede. Volte à rota. Recalculo assim que houver rede.');toast('Sem rede: volte à rota. Recalculo quando a rede voltar.')}}
- if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');plan(p,'desvio')}}else nav.off=0;
+ if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');if(nav.tk)nav.tk.dev++;plan(p,'desvio')}}else nav.off=0;
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);if(p.est&&p.al!=null){nav.along=p.al;nav.i=Math.max(0,Math.min(rt.cum.length-2,idxAt(p.al)))}try{omDone()}catch{}
+ if(!nav.sim&&!p.est){if(nav.tk&&(p.speed||0)>2){const T=nav.tk.pts,l=T[T.length-1];if(!l||hav(l,p)>=300){T.push({lat:+p.lat.toFixed(5),lng:+p.lng.toFixed(5),h:p.head!=null&&!isNaN(p.head)?Math.round(p.head):null});if(T.length>4000)T.shift()}}
+  if(memVia){while(memVia.length&&(hav(p,memVia[0])<500||(memVia[1]&&hav(p,memVia[1])<hav(memVia[0],memVia[1])-200)))memVia.shift()}}
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
  nav.zt=Math.max(10,Math.min(19.5,autoZoom(a?a.off-nav.along:1e9,p.speed,(()=>{const b=rt.acts[k-1];return b&&b.action!=='depart'?nav.along-b.off:1e9})())+(zBias||0)));
  try{ovtShow()}catch(e){erLog(e)}try{restrShow()}catch(e){erLog(e)}try{repNear()}catch(e){erLog(e)}try{tunTick()}catch{}roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}try{wxTickW(p)}catch{}
@@ -2810,6 +2814,19 @@ const savePin=x=>{const d=$('svDlg');let cat=poiCat(x.nm);if(cat==='pass')cat='o
   if(!poisShow){poisShow=true;store.set('poisShow',true)}
   store.set('myPois',myPois);showPois();showRecent();drawMine();omPois();if(rt)loadFuel(rt);toast(old?'Ponto atualizado':'Localização guardada')};
  d.showModal();setTimeout(()=>$('svNm').focus(),50)};
+/* caminho feito pelo motorista: quando foi por outro lado (estradas nacionais, etc.) e chegou ao destino, fica guardado neste aparelho.
+   Da próxima vez, da mesma origem (até 5 km) para o mesmo destino (até 500 m), pergunta se quer repetir. Os pontos vão à HERE como pontos de passagem "sem paragem" */
+let drvMem=store.get('drvMem',[]),memVia=null;
+const memFor=(o,d)=>o&&d?drvMem.find(m=>hav(m.d,d)<500&&hav(m.o,o)<5000):null;
+const memSave=k=>{const d=dest?.position,o=k.o;if(!d||!o)return;const P=k.pts;drvMem=drvMem.filter(m=>!(hav(m.d,d)<500&&hav(m.o,o)<5000));
+ /* só guarda se o caminho saiu mesmo da rota calculada (mais de ~2 km fora dela) */
+ let off=0;if(k.r0&&k.r0.length>1){let j=0;const R=k.r0;P.forEach(q=>{let b=1e9,bj=j;for(let i=Math.max(0,j-60);i<Math.min(R.length-1,j+600);i++){const x=proj(q,R[i],R[i+1]).d;if(x<b){b=x;bj=i}}if(b<300)j=bj;else off++})}else off=99;
+ if((k.dev>0&&off>=7)||(k.mem&&k.dev===0)){let acc=0,tot=0;const out=[];for(let i=1;i<P.length;i++){const s=hav(P[i-1],P[i]);acc+=s;tot+=s;if(acc>=6000&&hav(P[i],o)>2000&&hav(P[i],d)>2000){out.push(P[i]);acc=0}}
+  if(out.length)drvMem.unshift({o:{lat:+o.lat.toFixed(5),lng:+o.lng.toFixed(5)},d:{lat:d.lat,lng:d.lng},nm:(dest.address?.label||'').slice(0,90),t:Date.now(),km:Math.round(tot/1000),pts:out.slice(0,60)})}
+ drvMem=drvMem.slice(0,30);store.set('drvMem',drvMem)};
+const askMem=m=>new Promise(res=>{const d=$('rtAsk'),h=d.querySelector('h2'),b=d.querySelector('button[value=yes]'),h0=h.textContent,b0=b.textContent;const dt=new Date(m.t);
+ h.textContent='Rota da última vez';b.textContent='Repetir a rota';$('rtAskT').textContent=`Da última vez (${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}) fez outro caminho para aqui (${m.km} km). Quer repetir esse caminho?`;
+ d.onclose=()=>{h.textContent=h0;b.textContent=b0;res(d.returnValue==='yes')};d.returnValue='';d.showModal();say('Quer repetir a rota da última vez?')});
 const useRoute=r=>{wps=(r.wps||[]).map(w=>({...w}));renderWps();goPlace(r.dest.position,r.dest.address.label,true)};
 const routeFor=pos=>savedRoutes.find(r=>r.dest?.position&&hav(r.dest.position,pos)<300&&(r.wps||[]).length);
 const askRoute=r=>new Promise(res=>{const d=$('rtAsk');$('rtAskT').textContent=`Tem uma rota guardada para aqui: “${r.nm}”${r.wps?.length?` (passa por ${r.wps.map(w=>w.nm).join(', ')})`:''}. Quer usá-la?`;d.onclose=()=>res(d.returnValue==='yes');d.returnValue='';d.showModal()});
@@ -2889,8 +2906,8 @@ const openParks=()=>{
 $('parkBtn').onclick=openParks;
 $('parkDlg').querySelector('form').addEventListener('submit',e=>{if(e.submitter?.value==='clear'){via=null;toast('Paragem retirada');plan(nav.on?nav.pos:null,'parque')}});
 /* histórico de viagens: só um resumo por viagem (data, de, para, km, tempo, paragens), máx. 100 */
-const tripStart=()=>{if(!dest||!rt)return;trips=[{t:Date.now(),from:(origin?.address?.label||$('from').value||'').split(',')[0].slice(0,60),to:dest.address.label.slice(0,90),pos:dest.position,wps:wps.map(w=>({pos:w.pos,nm:w.nm})),km:null,dur:null,a0:nav.along||0,done:0},...trips].slice(0,100);store.set('trips',trips);nav.trip=trips[0]};
-const tripEnd=()=>{const tr=nav.trip;if(!tr||!nav.on)return;nav.trip=null;tr.dur=Math.round((Date.now()-tr.t)/1000);tr.km=Math.max(0,Math.round((nav.along||0)-tr.a0));tr.done=dest&&rt&&rt.dist-(nav.along||0)<300?1:0;delete tr.a0;
+const tripStart=()=>{if(!dest||!rt)return;trips=[{t:Date.now(),from:(origin?.address?.label||$('from').value||'').split(',')[0].slice(0,60),to:dest.address.label.slice(0,90),pos:dest.position,wps:wps.map(w=>({pos:w.pos,nm:w.nm})),km:null,dur:null,a0:nav.along||0,done:0},...trips].slice(0,100);store.set('trips',trips);nav.trip=trips[0];nav.tk={o:nav.pos||origin?.position,pts:[],dev:0,mem:!!(memVia&&memVia.length),r0:rt.pts}};
+const tripEnd=()=>{const tr=nav.trip;if(!tr||!nav.on)return;nav.trip=null;tr.dur=Math.round((Date.now()-tr.t)/1000);tr.km=Math.max(0,Math.round((nav.along||0)-tr.a0));tr.done=dest&&rt&&rt.dist-(nav.along||0)<300?1:0;delete tr.a0;{const k=nav.tk;nav.tk=null;try{if(k&&tr.done)memSave(k)}catch(e){erLog(e)}}
  if(tr.dur<120&&tr.km<200)trips=trips.filter(x=>x!==tr);store.set('trips',trips)};
 const startNav=async sim=>{
  if(!sim){const l=tlog[tlog.length-1],gap=!l||Date.now()-l.t>20*60000;if(gap&&!(drvSet&&Date.now()-drvSet.at<20*60000))setTimeout(()=>openDrv(true),1200)}
@@ -3076,7 +3093,8 @@ const go=async()=>{
  try{
   const f=$('from').value.trim();
   const [o,b]=await Promise.all([f==='A minha localização'?here().then(p=>({position:p,address:{label:'A minha localização'}})):pinFrom&&pinFrom.address.label===f?Promise.resolve(pinFrom):parseCoord(f)?coordPlace(f):geocode(f),(pinDest&&pinDest.address.label===$('to').value.trim()?Promise.resolve(pinDest):gmParse($('to').value)?gmPlace($('to').value):parseCoord($('to').value)?coordPlace($('to').value):poiPlace($('to').value)?Promise.resolve(poiPlace($('to').value)):geocode($('to').value))]);
-  origin={position:o.position,label:o.address.label};dest=b;rt=null;via=null;
+  origin={position:o.position,label:o.address.label};dest=b;rt=null;via=null;memVia=null;
+  {const m=!wps.length&&memFor(o.position,b.position);if(m){$('busy').hidden=true;if(await askMem(m)){memVia=m.pts.map(x=>({...x}));toast('A seguir o caminho da última vez')}$('busy').hidden=false}}
   await plan(null,'novo');
   if(rt){recent=[{q:$('to').value.trim(),label:b.address.label,pos:b.position},...recent.filter(r=>r.label!==b.address.label)].slice(0,8);store.set('recent',recent);showRecent()}
   return !!rt;
@@ -3266,7 +3284,7 @@ const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.
   const all=[...mine,...(r.items||[]).map(x=>({nm:ptNm(x.title),pos:x.position,d:x.distance??hav(p,x.position)}))].sort((a,b)=>a.d-b.d);const b=all[0];
   if(!b){toast('Não encontrei parques de camiões perto');say('Não encontrei parques de camiões perto.');return}
   toast(`Parque mais próximo: ${b.nm} (${km(b.d)})`);$('from').value='A minha localização';pinFrom=null;await goPlace(b.pos,b.nm);if(rt)startNav(false)}catch(e){toast(e.message)}};
-const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;setTimeout(()=>{try{drawAmb();drawMine()}catch{}},0);dest=null;via=null;wps=[];renderWps();clearTrip();
+const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;setTimeout(()=>{try{drawAmb();drawMine()}catch{}},0);dest=null;via=null;memVia=null;wps=[];renderWps();clearTrip();
  if(routeGrp){map.removeObject(routeGrp);routeGrp=null}if(routeLn){try{routeProv.getRootGroup().removeObject(routeLn)}catch{}routeLn=null}if(poiGrp){map.removeObject(poiGrp);poiGrp=null}omRoute();
  $('man').style.display='none';$('then').style.display='none';$('jv').style.display='none';$('alerts').innerHTML='';$('start').hidden=$('sim').hidden=true;$('nrBtn').hidden=false;
  $('eta').innerHTML='--:--<small>chegada</small>';$('dur').textContent='–';$('dist').textContent='–';$('dest').textContent='Escolha o destino no menu: Nova rota';showToll();
@@ -3723,7 +3741,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-15T07:14:00Z';const BUILD='2026-12-15c',VER='v8.25';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-15T07:22:00Z';const BUILD='2026-12-15d',VER='v8.26';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
