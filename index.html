@@ -1250,8 +1250,8 @@ const idxAt=along=>{let lo=0,hi=rt.cum.length-1;while(lo<hi){const m=(lo+hi)>>1;
 const ccAt=along=>spanAt(idxAt(along))?.cc||'';
 const law=cc=>CAMLAW[cc]||'exact';
 const loadCams=async r=>{
- try{const hosts=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
-  const ask=async q=>{for(let k=0;k<6&&r===rt;k++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);const res=await fetch(hosts[k%hosts.length],{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok){const j=await res.json().catch(()=>null);if(j)return j}}catch{}await new Promise(w=>setTimeout(w,1000*(k+1)))}fail=true;return{elements:[],fail:1}};let fail=false;
+ try{const hosts=ovpHosts();
+  const ask=async q=>{for(let k=0;k<6&&r===rt;k++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);const res=await fetch(hosts[k%hosts.length],{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok){const j=await res.json().catch(()=>null);if(ovpOk(j)){ovpGood(hosts[k%hosts.length]);return j}}}catch{}await new Promise(w=>setTimeout(w,1000*(k+1)))}fail=true;return{elements:[],fail:1}};let fail=false;
   /* um pedido de cada vez ao Overpass (vários ao mesmo tempo eram recusados e perdia-se o aviso de ultrapassagem): primeiro a ultrapassagem, depois sinais e áreas de repouso; os radares a seguir */
   await loadOvt(r,ask);(async()=>{await loadRestr(r,ask);await loadLay(r,ask)})();
   const parts=chunks(800,100000),els=[];
@@ -1393,8 +1393,13 @@ const loadAmb=async()=>{if(!map)return;const z=map.getZoom(),zA=liteOn?10:9;if(!
    if(!(park||sa||(fuel&&BIGF.test(it.title+' '+ch))))return;items.push({id:it.id,nm:ptNm(it.title),pos:it.position,city:it.address?.city||'',park,fuel,sa,svc,ch,parkPos:park?it.position:null,amb:1})});ambCells.get(k).items=items}catch{ambCells.delete(k)}}));
  drawAmb();loadLayAmb()};
 /* áreas de repouso perto do camião, mesmo sem rota (OpenStreetMap), em células de ~30 km guardadas 30 min */
-const layCells=new Map(),OVP=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let layBusy=false;
-const ovp=async q=>{for(let k=0;k<3;k++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);const res=await fetch(OVP[k],{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok){const j=await res.json().catch(()=>null);if(j)return j}}catch{}}return null};
+const layCells=new Map(),OVP=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let layBusy=false;
+/* servidores do OpenStreetMap (Overpass): alguns falham dias seguidos (erro 500, ou resposta "OK" com erro lá dentro).
+   Tenta todos, começa pelo último que respondeu bem e lembra-se dele */
+let ovpI=+(localStorage.getItem('er.ovpI')||0)||0;const ovpHosts=()=>OVP.map((_,i)=>OVP[(ovpI+i)%OVP.length]);
+const ovpOk=j=>j&&Array.isArray(j.elements)&&!(j.elements.length===0&&/runtime error|timed out|out of memory/i.test(j.remark||''));
+const ovpGood=h=>{const k=OVP.indexOf(h);if(k>=0&&k!==ovpI){ovpI=k;try{localStorage.setItem('er.ovpI',String(k))}catch{}}};
+const ovp=async(q,tmo=25000)=>{for(const h of ovpHosts()){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),tmo);const res=await fetch(h,{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok){const j=await res.json().catch(()=>null);if(ovpOk(j)){ovpGood(h);return j}}}catch{}}return null};
 const loadLayAmb=async()=>{if(!map||!ambOn||layBusy||!navigator.onLine||map.getZoom()<10)return;const b=map.getViewModel().getLookAtData().bounds?.getBoundingBox?.();if(!b)return;
  const C=.3,now=Date.now(),todo=[];for(let la=Math.floor(b.getBottom()/C);la<=Math.floor(b.getTop()/C);la++)for(let ln=Math.floor(b.getLeft()/C);ln<=Math.floor(b.getRight()/C);ln++){const k=la+':'+ln,c=layCells.get(k);if(!c||now-c.t>1800000)todo.push([la,ln,k])}
  if(!todo.length)return;todo.length=Math.min(todo.length,4);layBusy=true;
@@ -2173,13 +2178,13 @@ function jvSvgR(a,dist){const W=470,nt=night,L=a.direction==='left',{nums,names,
  <rect width="${W}" height="${VY+2}" fill="url(#jrS)"/><g clip-path="url(#jrC)">${flip(g)}</g>${pt}${ex}${st}${X}${jvLaneBar(a,dist,W,226,'#0b0e13e6')}</svg>`}
 /* bifurcações que a HERE não anuncia (o ramal da saída que se divide em dois, ou a faixa da esquerda/direita que vai para outra estrada):
    procuradas no OpenStreetMap uns 8 km à frente do camião e postas na lista de manobras como "mantenha-se à esquerda/direita" */
-const FKH=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let fkBusy=0;
+let fkBusy=0;
 const fkTxt=(dir,n,dest)=>{const pt=LANG==='pt',L=dir==='left';const side=pt?(L?'esquerda':'direita'):(L?'left':'right');
  const h=n>=2?(pt?`Siga pelas ${n} faixas da ${side}`:`Use the ${n} ${side} lanes`):(pt?`Mantenha-se à ${side}`:`Keep ${side}`);return h+(dest?(pt?' em direção a ':' toward ')+dest:'')};
 const forkScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1),i1=Math.min(P.length-1,idxAt(a1)+1);
  const smp=[];let last=-1e9;for(let i=i0;i<=i1;i++){if(C[i]-last>=60||i===i1){smp.push(P[i].lat.toFixed(5)+','+P[i].lng.toFixed(5));last=C[i]}}if(smp.length<2)return true;
  const q=`[out:json][timeout:20];(way(around:30,${smp.join(',')})[highway~"^(motorway|trunk|primary)(_link)?$"];node(around:40,${smp.join(',')})["highway"="motorway_junction"];);out tags geom;`;
- let d=null;for(let k=0;k<FKH.length&&!d;k++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);const res=await fetch(FKH[k],{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok)d=await res.json().catch(()=>null)}catch{}}
+ let d=await ovp(q,20000);
  if(!d)return false;if(r!==rt)return true;
  /* distância de um ponto à rota (só no troço pedido) e onde fica ao longo dela */
  const rd=p=>{let b={d:1e9,al:0,i:i0};for(let i=i0;i<i1;i++){const x=proj(p,P[i],P[i+1]);if(x.d<b.d)b={d:x.d,al:C[i]+x.t*(C[i+1]-C[i]),i}}return b};
@@ -2223,9 +2228,9 @@ const forkTick=()=>{const r=rt;if(!r||!nav.on||!navigator.onLine||fkBusy||!r.pts
 const jvFetch=async a=>{if(a.osmT)return;a.osmT=1;const r=rt;
  const at=al=>{const i=Math.min(rt.pts.length-2,idxAt(Math.max(0,al)));return{p:rt.pts[i],b:bearing(rt.pts[Math.max(0,i-1)],rt.pts[i+1])}};
  const pre=at(a.off-120),post=at(a.off+150),ah=(()=>{const d=270,b=pre.b*Math.PI/180;return{lat:pre.p.lat+Math.cos(b)*d/111320,lng:pre.p.lng+Math.sin(b)*d/(111320*Math.cos(pre.p.lat*Math.PI/180))}})();
- const hosts=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+ const hosts=ovpHosts();
  const q=`[out:json][timeout:15];(way(around:40,${pre.p.lat.toFixed(5)},${pre.p.lng.toFixed(5)})[highway];way(around:40,${post.p.lat.toFixed(5)},${post.p.lng.toFixed(5)})[highway];way(around:40,${ah.lat.toFixed(5)},${ah.lng.toFixed(5)})[highway];node(around:300,${at(a.off).p.lat.toFixed(5)},${at(a.off).p.lng.toFixed(5)})["highway"="motorway_junction"][ref];);out tags geom;`;
- let d=null;for(let k=0;k<3&&!d;k++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);const res=await fetch(hosts[k],{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok)d=await res.json().catch(()=>null)}catch{}}
+ let d=null;for(let k=0;k<hosts.length&&!d;k++){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);const res=await fetch(hosts[k],{method:'POST',signal:ac.signal,body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});clearTimeout(tm);if(res.ok){const j=await res.json().catch(()=>null);if(ovpOk(j)){d=j;ovpGood(hosts[k])}}}catch{}}
  if(!d){setTimeout(()=>{a.osmT=0},20000);return}if(r!==rt)return;
  if(!a.exitNo){const mp=at(a.off).p;let bj=null,bd=1e9;(d.elements||[]).forEach(e=>{if(e.type!=='node'||e.tags?.highway!=='motorway_junction'||!e.tags.ref)return;const dd=hav(mp,{lat:e.lat,lng:e.lon});if(dd<bd){bd=dd;bj=e}});if(bj&&bd<300)a.exitNo=String(bj.tags.ref).split(';')[0].trim()}
  const pick=P=>{let best=null,bs=1e9;(d.elements||[]).forEach(w=>{const g=(w.geometry||[]).map(x=>({lat:x.lat,lng:x.lon}));if(!/^(motorway|trunk|primary|secondary)(_link)?$/.test(w.tags?.highway||''))return;
@@ -2865,7 +2870,7 @@ const poiRow=(k,v)=>v?`<div><b>${esc(k)}</b>${v}</div>`:'';
 /* serviços e cartões do posto/parque (OpenStreetMap à volta do ponto) */
 const CARDS={dkv:'DKV',uta:'UTA',as24:'AS24',eurowag:'Eurowag',e100:'E100',ids:'IDS',shell:'Shell Card',bp:'BP Card',esso:'Esso Card',total:'TotalEnergies',tankpool:'Tankpool24',routex:'Routex',circle_k:'Circle K',road_king:'Road King',morgan_fuels:'Morgan'};
 const poiSvc=async(d,pos)=>{try{const q=`[out:json][timeout:10];nwr(around:200,${pos.lat.toFixed(5)},${pos.lng.toFixed(5)})[~"^(amenity|highway|shop)$"~"^(fuel|parking|rest_area|services|toilets|shower|restaurant|fast_food|cafe)$"];out tags center;`;
- const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!res.ok||poiCur!==d)return;const j=await res.json();
+ const j=await ovp(q,15000);if(!j||poiCur!==d)return;
  const T={};let wc=0,sh=0,food=0;(j.elements||[]).forEach(e=>{const t=e.tags||{};Object.assign(T,t);if(t.amenity==='toilets'||t.toilets==='yes')wc=1;if(t.amenity==='shower'||t.shower==='yes')sh=1;if(/restaurant|fast_food|cafe/.test(t.amenity||''))food=1});
  const sv=[wc&&'🚻 WC',sh&&'🚿 Duche',T['fuel:adblue']==='yes'&&'AdBlue',T['fuel:HGV_diesel']==='yes'&&'Bomba pesados',food&&'🍴 Comida',T.supervised==='yes'&&'Vigiado',T['capacity:hgv']&&`${T['capacity:hgv']} lugares camião`,T.fee==='no'&&'Grátis',T.fee==='yes'&&'Pago'].filter(Boolean);
  const cd=Object.keys(T).map(k=>(k.match(/^payment:(.+)$/)||[])[1]).filter(k=>CARDS[k]&&T['payment:'+k]==='yes').map(k=>CARDS[k]);if(Object.entries(T).some(([k,v])=>/snap/i.test(k)&&/yes/.test(v)||/^(operator|brand|network|name)$/.test(k)&&/\bsnap\b/i.test(v))&&!cd.includes('SNAP'))cd.push('SNAP');
@@ -3779,7 +3784,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-16T08:20:00Z';const BUILD='2026-12-16a',VER='v8.4';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-16T09:01:00Z';const BUILD='2026-12-16b',VER='v8.4';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
