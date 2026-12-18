@@ -371,6 +371,34 @@ dialog input,dialog select{font:16px Figtree,sans-serif;padding:9px 11px;border:
 .toast{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:12px 18px;z-index:6;display:none;font-weight:700;max-width:min(420px,80%)}
 @media (max-width:900px) and (orientation:portrait){.app{flex-direction:column}.side{width:auto;height:40vh;border-left:0}.alerts{display:none}.man,.man.hasX,.then{width:calc(100% - 32px);max-width:none}.dock{left:160px;bottom:12px}.spd{width:80px;height:80px}.spd b{font-size:32px}}
 .micw{position:relative;display:block;flex:1;min-width:0}.micw>input{padding-right:48px!important;box-sizing:border-box}.micw:has(>input[style*="none"]){display:none}.dmic{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--mute,#667);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;z-index:2}.dmic.on{background:#e5322d;color:#fff;animation:dmp 1s infinite}@keyframes dmp{50%{box-shadow:0 0 0 8px rgba(229,50,45,.25)}}
+/* v8.6: movimento suave e igual em toda a app (inspirado em transitions.dev). Curto e discreto: é um ecrã de condução */
+:root{--ez:cubic-bezier(.2,.8,.2,1)}
+dialog{opacity:0;transform:translateY(14px) scale(.97);transition:opacity .2s var(--ez),transform .26s var(--ez),overlay .26s allow-discrete,display .26s allow-discrete}
+dialog[open]{opacity:1;transform:none}
+@starting-style{dialog[open]{opacity:0;transform:translateY(14px) scale(.97)}}
+dialog::backdrop{background:#05070a00;transition:background .22s ease,overlay .26s allow-discrete,display .26s allow-discrete}
+dialog[open]::backdrop{background:#05070acc}
+@starting-style{dialog[open]::backdrop{background:#05070a00}}
+.setD.tabbed .sbox.cur{animation:fxTab .24s var(--ez)}
+@keyframes fxTab{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.man,.then{animation:fxBox .28s var(--ez)}
+@keyframes fxBox{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.alerts .aNew{animation:fxAlIn .38s var(--ez)}
+@keyframes fxAlIn{from{opacity:0;transform:translateX(-24px) scale(.96)}to{opacity:1;transform:none}}
+.alerts .aGone{pointer-events:none;z-index:1;animation:fxAlOut .36s ease forwards}
+@keyframes fxAlOut{to{opacity:0;transform:translateX(-30px) scale(.94)}}
+.toast.tIn{animation:fxTIn .3s var(--ez)}
+.toast.tOut{animation:fxTOut .22s ease forwards}
+@keyframes fxTIn{from{opacity:0;transform:translate(-50%,-10px) scale(.95)}to{opacity:1;transform:translateX(-50%)}}
+@keyframes fxTOut{to{opacity:0;transform:translate(-50%,-6px) scale(.97)}}
+.toast.tOk,.toast.tErr{align-items:center;gap:10px}
+.toast.tOk::before,.toast.tErr::before{content:'';flex:none;width:26px;height:26px;border-radius:50%;background:#16a34a no-repeat center/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='16' stroke-dashoffset='16'%3E%3Canimate attributeName='stroke-dashoffset' to='0' dur='.35s' begin='.12s' fill='freeze'/%3E%3C/path%3E%3C/svg%3E");animation:fxPop .4s cubic-bezier(.3,1.6,.5,1)}
+.toast.tErr::before{background:#dc2626 no-repeat center/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3.5v5.5' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='12.3' r='1.4' fill='%23fff'/%3E%3C/svg%3E")}
+.toast.tErr.tIn{animation:fxTIn .3s var(--ez),fxShake .42s .18s ease}
+@keyframes fxPop{from{transform:scale(0)}to{transform:none}}
+@keyframes fxShake{20%{translate:-7px 0}40%{translate:6px 0}60%{translate:-4px 0}80%{translate:2px 0}}
+.fxShake{animation:fxShake .42s ease}
+@media(prefers-reduced-motion:reduce){dialog,dialog::backdrop{transition:none}.setD.tabbed .sbox.cur,.man,.then,.alerts .aNew,.toast.tIn,.toast.tErr.tIn,.toast.tOk::before,.toast.tErr::before,.fxShake{animation:none}.alerts .aGone{display:none}}
 </style>
 </head>
 <body>
@@ -813,7 +841,15 @@ const noESign=L=>{if(!Array.isArray(L))return L;const rn=L.filter(x=>x?.routeNum
 const noERoute=r=>{try{(r.acts||[]).forEach(a=>{a.instruction=noE(a.instruction);a.road=noE(a.road);if(a.sign)a.sign=noESign(a.sign);if(isE(a.next)){const o=(String(a.road||'').match(/\b(?!E[- ]?\d)[A-Z]{1,4}[- ]?\d{1,4}\b/)||[])[0];if(o)a.next=o}});
  const sp=r.spans||[];for(let i=0;i<sp.length;i++){const x=sp[i];if(isE(x.road)){const a=(r.acts||[]).filter(q=>q.idx<=x.idx).pop();const o=(String(a?.road||'').match(/\b(?!E[- ]?\d)[A-Z]{1,4}[- ]?\d{1,4}\b/)||[])[0];if(o)x.road=o}}}catch{}return r};
 const short=t=>noE(t||'').replace(/\s*Desloque-se.*$/,'').replace(/\.$/,'');
-const toast=t=>{$('toast').onclick=null;$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').style.display='none',5000)};
+/* v8.6: toast(texto, 'ok' | 'err'): entra e sai com movimento suave; 'ok' mostra um visto verde, 'err' um ! vermelho e treme de leve */
+const fxRe=(e,c)=>{e.classList.remove(c);void e.offsetWidth;e.classList.add(c)};
+const toast=(t,k)=>{const e=$('toast');e.onclick=null;e.textContent=t;e.classList.remove('tOut','tOk','tErr');if(k==='ok')e.classList.add('tOk');else if(k==='err')e.classList.add('tErr');e.style.display=k?'flex':'block';fxRe(e,'tIn');
+ if(k==='err'){const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))fxRe(a,'fxShake')}
+ clearTimeout(toast.h);toast.h=setTimeout(()=>{e.classList.remove('tIn');e.classList.add('tOut');toast.h=setTimeout(()=>{e.style.display='none';e.classList.remove('tOut','tIn')},230)},5000)};
+/* v8.6: hora de chegada, tempo, distância e condução restante "rodam" para o valor novo em vez de saltarem (no máximo uma vez a cada 8 s por número) */
+try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&Element.prototype.animate)['eta','dur','dist','left'].forEach(id=>{const el=$(id);if(!el)return;let last=el.textContent,t0=0;
+ new MutationObserver(()=>{const v=el.textContent;if(v===last)return;const was=last;last=v;const n=Date.now();if(was==='–'||/^--/.test(was)||v==='–'||n-t0<8000)return;t0=n;
+  const b=el.querySelector('b')||el;b.style.display=b===el?b.style.display:'inline-block';b.animate([{transform:'translateY(45%)',opacity:0},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'})}).observe(el,{childList:true,characterData:true,subtree:true})})}catch{}
 const tick=()=>$('clock').textContent=clock(new Date());setInterval(tick,10000);tick();
 
 /* voz */
@@ -1807,7 +1843,7 @@ $('elKeySave').onclick=async()=>{const v=$('elKeyIn').value.trim()||elKey;elVoic
  $('setDlg').addEventListener('toggle',()=>{if($('setDlg').open)load()});window.gvLoad=load;load()}
 $('elDel').onclick=()=>{elKey='';store.set('gKey','');elShow();$('elMsg').textContent='';toast('Voz natural desligada')};
 $('elTest').onclick=()=>say('Daqui a quinhentos metros, saia à direita. Destino à vista, bom trabalho, motorista!');
-$('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
+$('aiTest').onclick=()=>{if(!aiKey){toast('Guarde primeiro a chave','err');return}$('setDlg').close();command('Olá! Diz-me numa frase o que consegues fazer.')};
 $('sLite').checked=liteOn;$('sLite').onchange=e=>{liteOn=e.target.checked;store.set('lite',liteOn);toast('A aplicar…');setTimeout(()=>location.reload(),600)};
 $('vehCol').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;if(b.dataset.c==='pick'){const w=$('vehWheel');w.hidden=!w.hidden;if(!w.hidden)vwInit();return}$('vehWheel').hidden=true;vehC=b.dataset.c;store.set('vehC',vehC);vehApply();toast('Cor do ícone: '+b.textContent)};
 /* roda de cores: o ângulo dá o tom, a distância ao centro dá a intensidade; o brilho fica na barra ao lado */
@@ -1905,7 +1941,7 @@ $('stops').addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.da
  const t=x.c==='d-radar'||x.c==='d-zone'?'cam':x.c==='d-jam'||x.c==='d-work'?'inc':(x.park||x.fuel)?'place':null;if(t)openPoi({t,o:rt.fuel.find(f=>f.id===x.id)||x,list:1})});
 /* lista completa de manobras: abre no menu, em "Ver informação da rota" */
 const openInfo=()=>{
- if(!rt){toast('Calcule primeiro uma rota');return}
+ if(!rt){toast('Calcule primeiro uma rota','err');return}
  const along=nav.along||0,rem=remTime(along);
  $('infoSum').textContent=`${km(rt.dist-along)} · ${hm(rem)} · chega às ${clockL(new Date(Date.now()+rem*1000))}`;
  $('infoList').innerHTML=rt.acts.filter(a=>a.instruction&&a.off+5>=along).map(a=>`<div class="ins"><svg viewBox="0 0 64 64">${arrow(a)}</svg><div>${esc(short(a.instruction))}${a.length>1000?`<span>Depois siga ${esc(km(a.length))}</span>`:''}</div><span class="k">${esc(km(Math.max(0,a.off-along)))}</span></div>`).join('');
@@ -1962,7 +1998,7 @@ const alerts=(delay)=>{
  if(nx)al=`<div class="card alert no big" data-goa="${nx.along}"><span class="ic">${esc(nx.i)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+(delay>60?al:'');
  rt.notices.filter(x=>noticeTxt(x)).slice(0,1).forEach(n=>al+=`<div class="card alert no big" data-go="nt"${n.i!=null?` data-goi="${n.i}"`:''}><span class="ic">!</span><div><strong>Aviso da rota</strong><em>${esc(noticeTxt(n))}</em></div></div>`);
  try{al=fzCard()+wxCards()+al}catch{}try{al=tollCard()+al}catch{}if(regionTick.n)al+=regCard();
- $('alerts').innerHTML=al;alerts.delay=delay;alerts.t=Date.now();try{cardSay(delay,nx)}catch{}try{alRot(false)}catch{}
+ try{alSwap(al)}catch{$('alerts').innerHTML=al}alerts.delay=delay;alerts.t=Date.now();try{cardSay(delay,nx)}catch{}try{alRot(false)}catch{}
 };
 /* tocar num aviso (esquerda) ou num item da lista (direita) leva o mapa até lá; "Recentrar" volta ao camião */
 const mapGo=pos=>{if(!pos)return;if(nav.on){follow=false;$('center').hidden=false}
@@ -1991,7 +2027,16 @@ const boxB=(e,wr)=>{if(!e||getComputedStyle(e).display==='none'||!e.offsetWidth)
 const jvBot=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),j=boxB($('jv'),wr);return j?j.b+12:(parseFloat(W.style.getPropertyValue('--sgH'))||0)+16};
 /* avisos da esquerda: no máximo 5 (ou os que couberem acima da velocidade). Se houver mais, rodam como uma roleta:
    a cada 4 s o de cima sai e entra um novo por baixo, a subir */
-const alRot=step=>{const al=$('alerts');if(!al)return;const cs=[...al.children];cs.forEach(c=>{c.style.display='';c.style.order='';c.classList.remove('rin')});if(!cs.length)return;
+/* v8.6: avisos novos entram a deslizar e os que acabam saem a desvanecer (cópia fantasma que some em 0,36 s) */
+const alKey=c=>c.className.replace(/\b(rin|aNew|aGone)\b/g,'').trim()+'|'+Object.values(c.dataset).join(',')+'|'+(c.querySelector('.ic')?.textContent||'')+'|'+(c.querySelector('strong')?.textContent||'').replace(/[\d.,:]+\s*(km|m|mi|yd|min|h)?/g,'');
+const alSwap=html=>{const al=$('alerts'),ar=al.getBoundingClientRect(),z=uiZ(),old=new Map(),was=new Set(),cs=[...al.children].filter(c=>!c.classList.contains('aGone'));
+ const vis=!document.body.classList.contains('alHide')&&ar.width>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ cs.forEach(c=>{const k=alKey(c);was.add(k);if(vis&&c.offsetHeight)old.set(k,{c,r:c.getBoundingClientRect()})});
+ al.innerHTML=html;const now=new Set();
+ [...al.children].forEach(c=>{const k=alKey(c);now.add(k);if(vis&&!was.has(k))c.classList.add('aNew')});
+ old.forEach((o,k)=>{if(now.has(k))return;const g=o.c.cloneNode(true);g.classList.remove('rin','aNew');g.classList.add('aGone');g.removeAttribute('id');
+  Object.assign(g.style,{position:'absolute',left:(o.r.left-ar.left)/z+'px',top:(o.r.top-ar.top)/z+'px',width:o.r.width/z+'px',margin:'0',display:'',order:''});al.appendChild(g);setTimeout(()=>g.remove(),400)})};
+const alRot=step=>{const al=$('alerts');if(!al)return;const cs=[...al.children].filter(c=>!c.classList.contains('aGone'));cs.forEach(c=>{c.style.display='';c.style.order='';c.classList.remove('rin')});if(!cs.length)return;
  let V=0;const top=al.getBoundingClientRect().top;let h=0;for(const c of cs){const ch=c.getBoundingClientRect().height+7;if(V>=5||top+h+ch-7>(alRot.lim||1e9))break;h+=ch;V++}V=Math.max(1,V);
  if(cs.length<=V){alRot.i=0;clearInterval(alRot.t);alRot.t=null;return}
  if(step)alRot.i=((alRot.i||0)+1)%cs.length;const i0=(alRot.i||0)%cs.length;
@@ -2621,7 +2666,7 @@ const lyClamp=(g,prev)=>{const wr=document.querySelector('.mapw').getBoundingCli
    if(!opts.length)break;[mx,my]=opts[0]}
   c.dx=Math.round((c.dx||0)+mx);c.dy=Math.round((c.dy||0)+my);lyApply()}
  if(prev){Object.assign(c,prev);lyApply();toast('Aí não cabe: ficaria por cima de outra coisa ou fora do ecrã')}return false};
-const lyClose=()=>{document.querySelector('.mapw').classList.remove('lyEdit');['man','jv'].forEach(i=>{$(i).classList.remove('lyDemo');if($(i).dataset.demo){delete $(i).dataset.demo;if(i==='jv')$(i).innerHTML='';else{$('manD').textContent='';$('manT').textContent=''}}});layPut();toast('Ecrã guardado')};
+const lyClose=()=>{document.querySelector('.mapw').classList.remove('lyEdit');['man','jv'].forEach(i=>{$(i).classList.remove('lyDemo');if($(i).dataset.demo){delete $(i).dataset.demo;if(i==='jv')$(i).innerHTML='';else{$('manD').textContent='';$('manT').textContent=''}}});layPut();toast('Ecrã guardado','ok')};
 const lyReset=()=>{lay={};lySave();lyChips();toast('Ecrã original reposto')};
 const lySide=d=>{const c=lay.side=lay.side||{};c.w=Math.max(200,Math.min(420,(c.w||280)+d));lySave()};$('lySideM').onclick=()=>lySide(-20);$('lySideP').onclick=()=>lySide(20);
 $('arrPark').onclick=()=>parkNear();$('arrNo').onclick=()=>$('arrAsk').classList.remove('on');
@@ -2759,7 +2804,7 @@ const renderFriends=()=>{
  $('frShare').onchange=e=>setShare(e.target.checked);
  $('frOut').onclick=async()=>{await setShare(false);fb.auth.signOut()};
  $('frAdd').onclick=async()=>{const c=$('frCode').value.trim().toUpperCase();if(c.length!==6)return toast('O código tem 6 letras');
-  try{const d=await fb.db.collection('codes').doc(c).get();if(!d.exists)return toast('Código não encontrado');const o=d.data().uid;if(o===me.uid)return toast('Esse é o seu código');
+  try{const d=await fb.db.collection('codes').doc(c).get();if(!d.exists)return toast('Código não encontrado','err');const o=d.data().uid;if(o===me.uid)return toast('Esse é o seu código');
    await fb.db.collection('friendships').doc(pairId(me.uid,o)).set({members:[me.uid,o].sort(),status:'pending',by:me.uid,t:Date.now()});toast('Pedido enviado a '+d.data().name)}catch(e){toast('Não consegui: '+e.message)}};
  B.onclick=async e=>{const ok=e.target.dataset.ok,del=e.target.dataset.del;
   try{if(ok)await fb.db.collection('friendships').doc(ok).update({status:'accepted'});if(del)await fb.db.collection('friendships').doc(del).delete()}catch(er){toast(er.message)}};
@@ -2848,7 +2893,7 @@ const savePin=x=>{const d=$('svDlg');let cat=poiCat(x.nm);if(cat==='pass')cat='o
   const old=myPois.find(m=>hav({lat:m.lat,lng:m.lng},x.pos)<15);
   if(old){old.nm=nm;old.cat=cat}else myPois.push({id:Date.now().toString(36),nm,lat:x.pos.lat,lng:x.pos.lng,cat});
   if(!poisShow){poisShow=true;store.set('poisShow',true)}
-  store.set('myPois',myPois);showPois();showRecent();drawMine();omPois();if(rt)loadFuel(rt);toast(old?'Ponto atualizado':'Localização guardada')};
+  store.set('myPois',myPois);showPois();showRecent();drawMine();omPois();if(rt)loadFuel(rt);toast(old?'Ponto atualizado':'Localização guardada','ok')};
  d.showModal();setTimeout(()=>$('svNm').focus(),50)};
 /* caminho feito pelo motorista: quando foi por outro lado (estradas nacionais, etc.) e chegou ao destino, fica guardado neste aparelho.
    Da próxima vez, da mesma origem (até 5 km) para o mesmo destino (até 500 m), pergunta se quer repetir. Os pontos vão à HERE como pontos de passagem "sem paragem" */
@@ -2925,7 +2970,7 @@ const bestParks=()=>{
   .filter(x=>x.ok).map(x=>({...x,score:x.score+(x.good?10:0)})).sort((a,b)=>b.score-a.score);
 };
 const openParks=()=>{
- if(!rt){toast('Calcule primeiro uma rota');return}
+ if(!rt){toast('Calcule primeiro uma rota','err');return}
  const tl=driveLeft(),list=bestParks();
  $('parkSum').textContent=`Tem ${hm(tl)} de condução. ${list.length?`${list.length} parques de camiões ao alcance, os guardados primeiro.`:'Nenhum parque de camiões ao alcance nesta rota.'}`;
  const now=Date.now();
@@ -2982,7 +3027,7 @@ let wxLast=null;const wxTick=()=>{const on=nav.on&&($('jv').style.display==='blo
 /* fica mais 20 s depois de passar a saída, para dar tempo de carregar */
 $('wxBtn').onclick=()=>{const L=wxLast;if(!L)return;const a=L.a,p=nav.pos||lastGps;
  wx.push({t:new Date().toISOString(),ver:VER,pos:p?{lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6)}:null,dist:L.dist,road:L.road,act:{action:a.action,direction:a.direction,instruction:a.instruction,exitNo:a.exitNo,next:a.next,road:a.road,sign:a.sign},osm:a.osm||null,sgn:a.sgn||null,jv:L.jv,sg:L.sg});
- if(wx.length>60)wx=wx.slice(-60);store.set('wrongEx',wx);wxShow();toast('Guardado: saída errada nº '+wx.length);say('Guardado.')};
+ if(wx.length>60)wx=wx.slice(-60);store.set('wrongEx',wx);wxShow();toast('Guardado: saída errada nº '+wx.length,'ok');say('Guardado.')};
 $('wxExp').onclick=async()=>{if(!wx.length){toast('Ainda não há saídas erradas guardadas');return}const txt=JSON.stringify(wx,null,1),f=new File([txt],'saidas-erradas.json',{type:'application/json'});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Saídas erradas EuroRoute'});return}}catch(e){if(e&&e.name==='AbortError')return}
  const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download='saidas-erradas.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
@@ -2995,7 +3040,7 @@ const stopNav=()=>{try{omap?.setPadding({left:0,right:0,top:0,bottom:0})}catch{}
 };
 $('start').onclick=()=>startNav(false);
 $('sim').onclick=()=>startNav(true);
-$('mSim').onclick=()=>{if(!rt){toast('Calcule primeiro uma rota');return}$('setDlg').close();if(!nav.on)startNav(true)};
+$('mSim').onclick=()=>{if(!rt){toast('Calcule primeiro uma rota','err');return}$('setDlg').close();if(!nav.on)startNav(true)};
 $('stop').onclick=()=>{delRoute(true);say('Navegação terminada.');toast('Navegação terminada')};
 /* botão vermelho "Apagar rota" ao lado de Iniciar: aparece e desaparece com o Iniciar */
 $('clrRt').onclick=()=>{delRoute(true);toast('Rota apagada')};
@@ -3258,7 +3303,7 @@ const openS=(k,forWhat)=>{try{kbLog('abrir '+k)}catch{}sKind=k;sFor=forWhat||'to
 $('sBack').onclick=()=>{$('sDlg').close();if(sFor==='wp')openWps();else openNR()};
 $('sForm').addEventListener('submit',async e=>{e.preventDefault();if(e.submitter?.value===''){$('sDlg').close();return}clearTimeout(sT);if(!sItems[0])await sSearch();if(sItems[0])pickS(0)});
 $('sTop').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){sCat=c;[...$('chips').children].forEach(b=>b.classList.toggle('on',b.dataset.c===c));sSearch()}
- if(e.target.id==='saveRoute'){const nm=($('rName').value.trim()||routeName()).slice(0,60);savedRoutes=[{nm,from:$('from').value,dest:{position:dest.position,address:{label:dest.address.label}},wps:wps.map(w=>({pos:w.pos,nm:w.nm})),t:Date.now()},...savedRoutes.filter(r=>r.nm!==nm)].slice(0,30);store.set('routes',savedRoutes);toast('Rota guardada: '+nm);sSearch()}
+ if(e.target.id==='saveRoute'){const nm=($('rName').value.trim()||routeName()).slice(0,60);savedRoutes=[{nm,from:$('from').value,dest:{position:dest.position,address:{label:dest.address.label}},wps:wps.map(w=>({pos:w.pos,nm:w.nm})),t:Date.now()},...savedRoutes.filter(r=>r.nm!==nm)].slice(0,30);store.set('routes',savedRoutes);toast('Rota guardada: '+nm,'ok');sSearch()}
  if(e.target.id==='useGps'){$('from').value='A minha localização';pinFrom=null;fromShow();$('sDlg').close();openNR()}});
 $('sIn').addEventListener('input',()=>{clearTimeout(sT);sT=setTimeout(sSearch,sKind==='addr'||sKind==='online'?350:80)});
 const sRender=()=>{$('sList').innerHTML=sItems.length?sItems.map((x,i)=>x.hdr?`<div class="sHdr">${esc(x.hdr)}</div>`:`<div data-i="${i}">${x.del?`<button type="button" class="k sdel" data-del="${i}" title="Apagar" style="border:0;background:none;color:var(--red);font-size:18px;cursor:pointer">✕</button>`:''}${x.k?`<span class="k">${esc(x.k)}</span>`:''}${esc(x.nm)}<span>${esc(x.sub||'')}</span></div>`).join(''):`<div style="cursor:default;color:var(--mute)">${esc(sRender.empty||'Nada encontrado.')}</div>`};
@@ -3318,7 +3363,7 @@ const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.
  try{const r=await api(`https://browse.search.hereapi.com/v1/browse?at=${p.lat},${p.lng}&categories=700-7900-0131,700-7900-0132&limit=10&lang=pt-PT`);
   const mine=[...favs.map(f=>({nm:f.nm,pos:f.pos})),...myPois.filter(m=>m.cat==='park').map(m=>({nm:m.nm,pos:{lat:m.lat,lng:m.lng}}))].map(x=>({...x,d:hav(p,x.pos)})).filter(x=>x.d<30000);
   const all=[...mine,...(r.items||[]).map(x=>({nm:ptNm(x.title),pos:x.position,d:x.distance??hav(p,x.position)}))].sort((a,b)=>a.d-b.d);const b=all[0];
-  if(!b){toast('Não encontrei parques de camiões perto');say('Não encontrei parques de camiões perto.');return}
+  if(!b){toast('Não encontrei parques de camiões perto','err');say('Não encontrei parques de camiões perto.');return}
   toast(`Parque mais próximo: ${b.nm} (${km(b.d)})`);$('from').value='A minha localização';pinFrom=null;await goPlace(b.pos,b.nm);if(rt)startNav(false)}catch(e){toast(e.message)}};
 const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;setTimeout(()=>{try{drawAmb();drawMine()}catch{}},0);dest=null;via=null;memVia=null;wps=[];renderWps();clearTrip();
  if(routeGrp){map.removeObject(routeGrp);routeGrp=null}if(routeLn){try{routeProv.getRootGroup().removeObject(routeLn)}catch{}routeLn=null}if(poiGrp){map.removeObject(poiGrp);poiGrp=null}omRoute();
@@ -3328,7 +3373,7 @@ const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;setTimeo
  pinDest=null;$('to').value='';$('restrBox').innerHTML='';restrShow.k=null;$('noOvt').classList.remove('on');ovtShow.on=false;$('roadNm').classList.remove('on');if(pinMk){map.removeObject(pinMk);pinMk=null}try{omPois()}catch{}
  if(quiet!==true)toast('Rota apagada')};
 /* desvios e alternativas */
-const openAlts=async()=>{if(!rt||!dest){toast('Calcule primeiro uma rota');return}$('altSum').textContent='A procurar outras rotas…';$('altList').innerHTML='';$('altDlg').showModal();
+const openAlts=async()=>{if(!rt||!dest){toast('Calcule primeiro uma rota','err');return}$('altSum').textContent='A procurar outras rotas…';$('altList').innerHTML='';$('altDlg').showModal();
  try{const from=nav.on?nav.pos:origin.position,list=await fetchRoute(from,nav.on?nav.pos?.head:null,3);const cur=remTime(nav.along||0);openAlts.list=list;
   $('altSum').textContent=list.length>1?`${list.length} rotas possíveis para o seu camião. Toque numa para a usar.`:'Não há outra rota razoável para este camião.';
   $('altList').innerHTML=list.map((r,i)=>{const d=Math.round((r.dur-cur)/60),roads=[...new Set(r.spans.map(s=>s.road).filter(Boolean))].slice(0,4).join(', ');
@@ -3336,7 +3381,7 @@ const openAlts=async()=>{if(!rt||!dest){toast('Calcule primeiro uma rota');retur
  catch(e){$('altSum').textContent=e.message}};
 $('altList').onclick=e=>{const i=e.target.closest('[data-a]')?.dataset.a;if(i==null)return;const r=openAlts.list[+i];$('altDlg').close();if(!nav.on)origin={...origin};adopt(r);toast('Rota alternativa escolhida')};
 /* trânsito */
-const openTraffic=()=>{if(!rt){toast('Calcule primeiro uma rota');return}const d=alerts.delay||0,list=rt.inc.filter(x=>x.along>(nav.along||0));
+const openTraffic=()=>{if(!rt){toast('Calcule primeiro uma rota','err');return}const d=alerts.delay||0,list=rt.inc.filter(x=>x.along>(nav.along||0));
  $('trSum').textContent=(d>60?`O trânsito acrescenta ${Math.round(d/60)} min à viagem (já incluído na hora de chegada).`:'Trânsito normal na rota.')+` ${list.length} aviso${list.length===1?'':'s'} à frente.`;
  $('trList').innerHTML=list.map(x=>`<div class="mrow" data-ti="${rt.inc.indexOf(x)}" style="cursor:pointer"><div><b>${esc(x.nm)}</b><br><span>${esc(x.sub||'')}</span></div><span>${esc(km(x.along-(nav.along||0)))}</span></div>`).join('')||'<div class="empty">Sem avisos à frente.</div>';$('trDlg').showModal()};
 $('trList').onclick=e=>{const i=e.target.closest('[data-ti]')?.dataset.ti;if(i==null)return;$('trDlg').close();openPoi({t:'inc',o:rt.inc[+i]})};
@@ -3622,7 +3667,7 @@ const musPoll=async()=>{const p=musProv();if(!p||$('musBox').hidden||document.hi
 const musSet=()=>{const on=store.get('musOn',false);$('musBox').hidden=!on;if($('musOn'))$('musOn').checked=on;clearInterval(MUS.t);if(on){musPoll();MUS.t=setInterval(musPoll,5000)}
  if($('musSt'))$('musSt').textContent=MUSP.native.ok()?'A usar o leitor do aparelho.':spTok()?'Spotify ligado neste aparelho.':spCid()?'Client ID guardado. Toque em "Ligar ao Spotify".':'Falta o Client ID do Spotify (veja como obter, em baixo).';
  if($('musRedir'))$('musRedir').textContent=spRedir();musDraw();$('roadNm').classList.toggle('on',!!$('roadNm').textContent&&nav.on&&!on);try{roadFit()}catch{}};
-const musCidAsk=()=>{const v=keyClean(prompt('Cole aqui o Client ID da sua app do Spotify:',spCid())||'');if(v){store.set('spCid',v);toast('Client ID guardado');musSet()}};
+const musCidAsk=()=>{const v=keyClean(prompt('Cole aqui o Client ID da sua app do Spotify:',spCid())||'');if(v){store.set('spCid',v);toast('Client ID guardado','ok');musSet()}};
 $('musBox').addEventListener('click',async e=>{const c=e.target.closest('[data-m]')?.dataset.m;if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;
  if(!musProv()){try{$('setDlg').showModal();setTab('sg-mus')}catch{}return}if(!c||MUS.busy)return;MUS.busy=1;
  try{await musProv().cmd(c);if(c==='toggle'&&MUS.st)MUS.st.play=!MUS.st.play;musDraw();setTimeout(musPoll,700)}catch(er){toast(er.message)}finally{MUS.busy=0}});
@@ -3638,7 +3683,7 @@ $('errSend').onclick=async()=>{let t='';try{const L=JSON.parse(localStorage.getI
   '','Teste do mapa:',(window.__mapDiag||'(ainda não feito)'),'','Teclado (últimos eventos):',...(kbL.length?kbL:['(nenhum)']),'','Erros:',...(L.length?L.slice().reverse().map(x=>`${x.t.slice(5,16).replace('T',' ')} ${x.v} · ${x.m}${x.s?'\n  '+String(x.s).split('\n').slice(0,3).join('\n  '):''}`):['Sem erros.'])].join('\n')}catch(e){t='EuroRoute '+VER+'\n'+navigator.userAgent+'\nErros: '+(localStorage.getItem('er.errs')||'-')+'\n(falha ao juntar: '+(e?.message||e)+')'}
  $('errBox').hidden=false;$('errList').textContent=t;
  try{if(navigator.share){await navigator.share({title:'Erros EuroRoute',text:t});return}}catch(e){if(e?.name==='AbortError')return}
- try{await navigator.clipboard.writeText(t);toast('Texto dos erros copiado. Cole no WhatsApp ou num email.')}catch{$('errBox').hidden=false;$('errList').textContent=t;toast('Copie o texto que aparece em baixo, em “Diagnóstico”.')}};
+ try{await navigator.clipboard.writeText(t);toast('Texto dos erros copiado. Cole no WhatsApp ou num email.','ok')}catch{$('errBox').hidden=false;$('errList').textContent=t;toast('Copie o texto que aparece em baixo, em “Diagnóstico”.')}};
 $('fzDlg').addEventListener('pointerup',()=>fzSmall());$('alerts').addEventListener('click',e=>{if(e.target.closest('[data-fz]'))fzBig()});
 /* separadores das Configurações: um toque mostra só essa secção (menos coisas no ecrã) */
 const setTab=id=>{const d=$('setDlg');if(!$(id))id='sg-rota';d.classList.add('tabbed');d.querySelectorAll('.sbox').forEach(b=>b.classList.toggle('cur',b.id===id));d.querySelectorAll('#setNav button').forEach(b=>{const on=b.dataset.sg===id;b.classList.toggle('on',on);if(on)try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch{}});try{d.querySelector('.setG').scrollTop=0;$('setForm').scrollTop=0}catch{}store.set('setTab',id)};
@@ -3789,7 +3834,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-18T01:09:00Z';const BUILD='2026-12-17b',VER='v8.5';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-18T01:16:00Z';const BUILD='2026-12-18a',VER='v8.6';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
