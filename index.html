@@ -571,6 +571,11 @@ dialog[open]::backdrop{background:#05070acc}
  <div class="msg" id="poiMsg"></div>
  </div>
  <div class="sbox" id="sg-off"><h3 class="sh"><i class="sic">📴</i>Mapas sem rede</h3>
+ <p class="hint" style="margin:0 0 6px">Baixe cada país uma vez, com Wi-Fi. Fica tudo no tablet: o mapa, as rotas de camião calculadas sem internet e a camada camião (proibições, parques e postos). Deixe a app aberta até acabar.</p>
+ <div id="pkList"></div><p class="hint" id="pkSum" style="margin:6px 0 0"></p>
+ <div class="bar2" id="pkBar" hidden><i id="pkBarI"></i></div><div class="msg" id="pkMsg"></div>
+ <div class="row" style="margin-top:8px"><button class="btn ghost sm" type="button" id="pkImpBtn">Importar ficheiros</button><input class="file" type="file" id="pkFile" multiple accept=".pmtiles,.erg,.gz,application/octet-stream,application/gzip"></div>
+ <div hidden>
  <p id="omSum">Mapas de países guardados no tablet. Quando não há rede, o GPS mostra estes mapas.</p>
  <div id="omList"></div>
  <p class="hint" style="margin:8px 0 4px">Baixar mapa de um país (OpenStreetMap). Use Wi-Fi e deixe a app aberta até acabar:</p><div class="chips" id="omDl" style="padding:0 0 6px"></div><div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="omImpBtn">Importar mapa (.pmtiles)</button><input class="file" type="file" id="omFile" accept=".pmtiles,application/octet-stream"></div>
@@ -583,6 +588,7 @@ dialog[open]::backdrop{background:#05070acc}
  <p class="hint" style="margin:0 0 6px">Proibições e limites para camiões (altura, peso, largura, comprimento, eixo), parques, áreas de serviço e postos, do OpenStreetMap, guardados no tablet. Com esta camada os sinais de proibição e os parques aparecem também sem rede, e mais depressa com rede.</p>
  <div id="camList"></div><p class="hint" style="margin:8px 0 4px">Baixar a camada de um país (use Wi-Fi):</p><div class="chips" id="camDl" style="padding:0 0 6px"></div>
  <div class="bar2" id="camBar" hidden><i id="camBarI"></i></div><div class="msg" id="camMsg"></div>
+ </div>
  <label class="chk"><input type="checkbox" id="sOffMode"><span><b>Modo sem rede</b><br>A app funciona como se não houvesse internet: mapa do tablet, rotas calculadas no tablet e pesquisa só nos mapas guardados. Trânsito, pesquisa online, tempo, IA e voz natural ficam desligados. Útil com rede fraca ou para poupar dados.</span></label>
  <label class="chk"><input type="checkbox" id="sOmForce"><span><b>Usar o mapa do tablet sempre que houver mapa da zona</b><br>Com ou sem rede. A rota, o trânsito, os acidentes e as estradas cortadas continuam a vir da internet por cima. Onde não houver mapa guardado usa o mapa HERE.</span></label>
  </div>
@@ -1999,7 +2005,7 @@ const OM_CC={pt:'Portugal',es:'Espanha',fr:'França',gb:'Reino Unido',nl:'Holand
 const omRender=async()=>{const fs=await omFiles();let est='';try{const e=await navigator.storage.estimate();est=` Espaço livre no tablet: ${(Math.max(0,e.quota-e.usage)/1e9).toFixed(1)} GB.`}catch{}
  $('omSum').textContent=(fs.length?`${fs.length} mapa${fs.length>1?'s':''} guardado${fs.length>1?'s':''}.`:'Ainda não há mapas sem rede.')+est;
  $('omList').innerHTML=fs.map((f,i)=>`<div class="mrow"><div><b>${esc(OM_CC[f.n.replace(/\.pmtiles$/,'')]||f.n.replace(/\.pmtiles$/,''))}</b><br><span>${(f.size/1e6).toFixed(0)} MB</span></div><button class="btn ghost sm" type="button" data-omdel="${esc(f.n)}">Apagar</button></div>`).join('');
- $('sOmForce').checked=omForce;try{omDlRender()}catch{}try{rtRender();$('sOffMode').checked=offMode}catch{}};
+ $('sOmForce').checked=omForce;try{omDlRender()}catch{}try{rtRender();$('sOffMode').checked=offMode}catch{}try{pkRender()}catch{}};
 /* mapas por país, recortados do OpenStreetMap (Protomaps) pela ação "Mapas sem rede" do GitHub e guardados na release "mapas".
    Tenta baixar direto para o tablet; se o navegador não deixar, abre o link para baixar e depois usa-se "Importar mapa" */
 const OM_URL=c=>`https://github.com/alecioraimundijunior-netizen/euroroute/releases/download/mapas/${c}.pmtiles`;
@@ -2032,6 +2038,67 @@ const omImport=async file=>{if(!navigator.storage?.getDirectory){$('omMsg').text
   await w.close();$('omMsg').textContent=`Mapa guardado: ${name.replace(/\.pmtiles$/,'')} (${(file.size/1e6).toFixed(0)} MB).`;omWarm();omReady=null;if(omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}omRender();omUpdate()}
  catch(e){$('omMsg').textContent='Não consegui guardar o mapa: '+e.message}finally{setTimeout(()=>$('omBar').hidden=true,1500)}};
 $('omImpBtn').onclick=()=>$('omFile').click();$('omFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)omImport(f)};
+/* ===== Baixar país: um só botão por país traz o mapa, as rotas e a camada camião para o tablet.
+   Os ficheiros vêm de DATA_URL (guardados com CORS, para o Chrome deixar baixar direto). Se o navegador não deixar,
+   mostra os links para baixar à mão e um só "Importar ficheiros" que reconhece cada ficheiro sozinho. ===== */
+const DATA_URL='';// ex.: https://pub-xxxx.r2.dev (vazio = ficheiros só no GitHub, que o Chrome não deixa ler direto)
+const GH_REL='https://github.com/alecioraimundijunior-netizen/euroroute/releases/download/';
+const PK={map:{nm:'Mapa',url:c=>DATA_URL?`${DATA_URL}/mapas/${c}.pmtiles`:`${GH_REL}mapas/${c}.pmtiles`,dir:()=>omDir(),file:c=>c+'.pmtiles'},
+ rt:{nm:'Rotas',url:c=>DATA_URL?`${DATA_URL}/rotas/${c}.erg.gz`:`${GH_REL}rotas/${c}.erg.gz`,dir:()=>rtDir(),file:c=>c+'.erg'},
+ cam:{nm:'Camião',url:c=>DATA_URL?`${DATA_URL}/camiao/${c}.pmtiles`:`${GH_REL}camiao/${c}.pmtiles`,dir:()=>camDir(),file:c=>c+'.pmtiles'}};
+const PK_ORD=['cam','rt','map'];// primeiro os pequenos
+const pkHave=async()=>{const [m,r,k]=await Promise.all([omFiles(),rtFiles(),camFiles()]);const H={};const add=(L,t,re)=>L.forEach(f=>{const c=f.n.replace(re,'');(H[c]=H[c]||{})[t]=f.size});
+ add(m,'map',/\.pmtiles$/);add(r,'rt',/\.erg$/);add(k,'cam',/\.pmtiles$/);return H};
+const pkMB=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':Math.max(1,Math.round(b/1e6))+' MB';
+let pkBusy=null;
+const pkRender=async()=>{if(!$('pkList'))return;const H=await pkHave();let est='';try{const e=await navigator.storage.estimate();est=`Espaço livre para a app: ${pkMB(Math.max(0,e.quota-e.usage))}.`}catch{}
+ $('pkSum').textContent=est;
+ $('pkList').innerHTML=Object.entries(OM_CC).map(([c,n])=>{const h=H[c]||{},parts=PK_ORD.filter(t=>h[t]),all=parts.length===3,tot=parts.reduce((s,t)=>s+h[t],0);
+  const st=parts.length?PK_ORD.map(t=>(h[t]?'✓ ':'✗ ')+PK[t].nm).join(' · ')+' · '+pkMB(tot):'Não guardado';
+  return`<div class="mrow"><div><b>${esc(n)}</b><br><span>${esc(st)}</span></div><div class="row" style="gap:6px;margin:0">${pkBusy===c?'<span class="hint">a baixar…</span>':`<button class="btn sm ${all?'ghost':''}" type="button" data-pkdl="${c}">${all?'Atualizar':parts.length?'Completar':'Baixar'}</button>`}${parts.length&&pkBusy!==c?`<button class="btn ghost sm" type="button" data-pkdel="${c}">Apagar</button>`:''}</div></div>`}).join('');
+ try{$('sOffMode').checked=offMode;$('sOmForce').checked=omForce}catch{}};
+/* baixa uma parte para o tablet; devolve false se o navegador não deixar ler o ficheiro (bloqueio do site) */
+const pkPart=async(t,c,prog)=>{const P_=PK[t];let r;
+ try{r=await fetch(P_.url(c))}catch(e){return false}
+ if(!r.ok)throw new Error(r.status===404?'ainda não está pronto no servidor':'erro '+r.status);
+ const tot=+r.headers.get('content-length')||0;try{const e=await navigator.storage.estimate();if(tot&&e.quota-e.usage<tot*(t==='rt'?2.4:1.05))throw new Error(`falta espaço no tablet (precisa de ${pkMB(tot*(t==='rt'?2.3:1))})`)}catch(e){if(/espaço/.test(e.message))throw e}
+ const d=await P_.dir(),name=P_.file(c),fh=await d.getFileHandle(name+'.part',{create:true}),w=await fh.createWritable();let got=0;
+ const cnt=new TransformStream({transform(ch,ctl){got+=ch.byteLength;prog(got,tot);ctl.enqueue(ch)}});
+ try{let s=r.body.pipeThrough(cnt);if(t==='rt')s=s.pipeThrough(new DecompressionStream('gzip'));await s.pipeTo(w)}catch(e){try{await d.removeEntry(name+'.part')}catch{}throw e}
+ await pkCheck(t,await fh.getFile());await pkSwap(t,d,fh,name);return true};
+const pkCheck=async(t,f)=>{const h=String.fromCharCode(...new Uint8Array(await f.slice(0,7).arrayBuffer()));if(t==='rt'?!h.startsWith('ERG'):h!=='PMTiles')throw new Error('o ficheiro veio estragado')};
+const pkSwap=async(t,d,fh,name)=>{if(t==='rt'&&rtLoaded.has(name)){try{await rtCall({op:'unload',name})}catch{}rtLoaded.delete(name)}
+ if(t==='map'&&omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}
+ try{await d.removeEntry(name)}catch{}if(fh.move)await fh.move(name);else{const f=await fh.getFile(),o=await (await d.getFileHandle(name,{create:true})).createWritable();await o.write(f);await o.close();await d.removeEntry(name+'.part')}
+ await pkAfter(t,name)};
+const pkAfter=async(t,name)=>{if(t==='map'){omWarm();omReady=null;omUpdate()}else if(t==='rt'){try{const f=await (await (await rtDir()).getFileHandle(name)).getFile();rtMeta[name]={...(await rtHead(f)),size:f.size};store.set('rtMeta',rtMeta)}catch{}}else{await camLoad();camReset()}};
+const pkDownload=async c=>{const nm=OM_CC[c],msg=$('pkMsg');if(pkBusy)return;if(!navigator.onLine){msg.textContent='Sem rede. Ligue-se ao Wi-Fi para baixar.';return}
+ pkBusy=c;pkRender();$('pkBar').hidden=false;$('pkBarI').style.width='0%';try{await navigator.storage.persist?.()}catch{}try{nav.lock=nav.lock||await navigator.wakeLock?.request('screen')}catch{}
+ const H=(await pkHave())[c]||{},todo=H.map&&H.rt&&H.cam?PK_ORD:PK_ORD.filter(t=>!H[t]);let blocked=false;
+ try{for(const t of todo){const ok=await pkPart(t,c,(g,tot)=>{$('pkBarI').style.width=(tot?g/tot*100:0).toFixed(1)+'%';msg.textContent=`${nm}: a baixar ${PK[t].nm.toLowerCase()}… ${pkMB(g)}${tot?' de '+pkMB(tot):''}`});if(!ok){blocked=true;break}}
+  if(blocked)msg.innerHTML=`O navegador não deixou baixar direto. Baixe estes ficheiros (ficam nas Transferências):<br>${todo.map(t=>`<a href="${PK[t].url(c)}" target="_blank" rel="noopener">${esc(PK[t].nm)} de ${esc(nm)}</a>`).join(' · ')}<br>Quando acabarem, toque em “Importar ficheiros” e escolha-os todos de uma vez.`;
+  else msg.textContent=`${nm} guardado ✓ Mapa, rotas e camada camião já funcionam sem rede.`}
+ catch(e){msg.textContent=`Não consegui baixar ${nm}: ${e.message||e}. Tente outra vez com Wi-Fi.`}
+ finally{pkBusy=null;$('pkBar').hidden=true;pkRender()}};
+/* importar: aceita vários ficheiros de uma vez e descobre sozinho o país e o tipo (mapa, rotas ou camada camião) */
+const pkKind=async f=>{const b=new Uint8Array(await f.slice(0,7).arrayBuffer()),h=String.fromCharCode(...b);
+ if(b[0]===0x1f&&b[1]===0x8b)return'rtgz';if(h.startsWith('ERG'))return'rt';if(h!=='PMTiles')return null;
+ try{if(typeof pmtiles==='undefined')await loadJs2('vendor/pmtiles.js');const m=await new pmtiles.PMTiles(new pmtiles.FileSource(f)).getMetadata();const ids=(m?.vector_layers||[]).map(x=>x.id);if(ids.includes('restr')||ids.includes('poi')&&!ids.includes('earth'))return'cam'}catch{}
+ return f.size<150e6&&/cami|truck|cam/i.test(f.name)?'cam':'map'};
+const pkImport=async files=>{const msg=$('pkMsg'),out=[];$('pkBar').hidden=false;try{await navigator.storage.persist?.()}catch{}
+ for(const f of files){try{const m=f.name.toLowerCase().match(/(?:^|[^a-z])(pt|es|fr|gb|nl|be)(?:[^a-z]|$)/),c=m?m[1]:null;if(!c)throw new Error('não sei de que país é (o nome deve começar por pt, es, fr, gb, nl ou be)');
+   let k=await pkKind(f);if(!k)throw new Error('não é um ficheiro da EuroRoute');const t=k==='rtgz'?'rt':k;msg.textContent=`A guardar ${f.name}…`;
+   const d=await PK[t].dir(),name=PK[t].file(c),fh=await d.getFileHandle(name+'.part',{create:true}),w=await fh.createWritable();let got=0;
+   const cnt=new TransformStream({transform(ch,ctl){got+=ch.byteLength;$('pkBarI').style.width=(got/f.size*100).toFixed(1)+'%';ctl.enqueue(ch)}});
+   let s=f.stream().pipeThrough(cnt);if(k==='rtgz')s=s.pipeThrough(new DecompressionStream('gzip'));await s.pipeTo(w);
+   await pkCheck(t,await fh.getFile());await pkSwap(t,d,fh,name);out.push(`✓ ${PK[t].nm} de ${OM_CC[c]}`)}
+  catch(e){out.push(`✗ ${f.name}: ${e.message||e}`)}}
+ $('pkBar').hidden=true;msg.textContent=out.join(' · ');pkRender()};
+const pkDelete=async c=>{for(const t of PK_ORD){const d=await PK[t].dir(),name=PK[t].file(c);if(t==='rt'&&rtLoaded.has(name)){try{await rtCall({op:'unload',name})}catch{}rtLoaded.delete(name);delete rtMeta[name];store.set('rtMeta',rtMeta)}
+  if(t==='map'&&omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}try{await d.removeEntry(name)}catch{}}
+ omReady=null;omUpdate();try{await camLoad();camReset()}catch{}pkRender()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pkdl]');if(b){pkDownload(b.dataset.pkdl);return}const d=e.target.closest('[data-pkdel]');if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Tocar outra vez';return}pkDelete(d.dataset.pkdel)}});
+$('pkImpBtn').onclick=()=>$('pkFile').click();$('pkFile').onchange=e=>{const L=[...e.target.files];e.target.value='';if(L.length)pkImport(L)};
 $('omList').onclick=async e=>{const n=e.target.dataset.omdel;if(!n)return;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tocar outra vez';return}
  try{await (await omDir()).removeEntry(n)}catch{}omReady=null;if(omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}omRender();omUpdate()};
 const vSample=()=>{const v=voiceOn;voiceOn=true;say('Daqui a 500 metros, saia à direita em direção ao Porto.');voiceOn=v};
