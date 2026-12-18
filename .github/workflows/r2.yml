@@ -1,0 +1,69 @@
+# Copia os mapas, as rotas e a camada camião (releases "mapas", "rotas" e "camiao") para o Cloudflare R2,
+# de onde a app os baixa direto (o Chrome não deixa ler os ficheiros das releases do GitHub).
+# Precisa dos segredos do repositório R2_ACCOUNT_ID, R2_ACCESS_KEY_ID e R2_SECRET_ACCESS_KEY (e do balde "euroroute").
+name: Copiar para Cloudflare R2
+on:
+  workflow_dispatch:
+    inputs:
+      o_que:
+        description: 'O que copiar (rotas camiao mapas)'
+        default: 'camiao rotas mapas'
+  push:
+    branches: ['claude/**', 'main']
+    paths: ['tools/r2-copiar.txt']
+  workflow_run:
+    workflows: ['Rotas sem rede', 'Mapas sem rede', 'Camada camião']
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      RAW_ACC: ${{ secrets.R2_ACCOUNT_ID }}
+      B: euroroute
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Segredos do R2
+        run: |
+          [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ] || { echo "Faltam os segredos R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY"; exit 1; }
+          # o Account ID tem 32 letras/números (aceita também o endereço inteiro colado por engano)
+          ACC=$(printf '%s' "$RAW_ACC" | tr 'A-F' 'a-f' | grep -oE '[0-9a-f]{32}' | head -1)
+          [ -n "$ACC" ] || { echo "O segredo R2_ACCOUNT_ID não parece um Account ID (32 letras e números). Tem $(printf '%s' "$RAW_ACC" | wc -c) caracteres."; exit 1; }
+          echo "EP=https://$ACC.r2.cloudflarestorage.com" >> $GITHUB_ENV
+          echo "AWS_ACCESS_KEY_ID=$(printf '%s' "$AWS_ACCESS_KEY_ID" | tr -d '[:space:]')" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(printf '%s' "$AWS_SECRET_ACCESS_KEY" | tr -d '[:space:]')" >> $GITHUB_ENV
+      - name: Balde e CORS (para o Chrome deixar baixar)
+        run: |
+          aws s3api head-bucket --bucket $B --endpoint-url $EP 2>/dev/null || aws s3api create-bucket --bucket $B --endpoint-url $EP
+          cat > cors.json <<'J'
+          {"CORSRules":[{"AllowedOrigins":["*"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["*"],"ExposeHeaders":["Content-Length","ETag"],"MaxAgeSeconds":86400}]}
+          J
+          aws s3api put-bucket-cors --bucket $B --cors-configuration file://cors.json --endpoint-url $EP
+      - name: Copiar (um ficheiro de cada vez, para caber no disco)
+        run: |
+          O="${{ inputs.o_que }}"
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            case "${{ github.event.workflow_run.name }}" in "Rotas sem rede") O=rotas;; "Mapas sem rede") O=mapas;; *) O=camiao;; esac
+            [ "${{ github.event.workflow_run.conclusion }}" = "success" ] || { echo "a ação de origem falhou"; exit 0; }
+          fi
+          [ -z "$O" ] && O="$(cat tools/r2-copiar.txt 2>/dev/null | grep -oE '(camiao|rotas|mapas)' | tr '\n' ' ')"; [ -z "$O" ] && [ "$(cat tools/r2-copiar.txt)" != nada ] && O="camiao rotas mapas"
+          for rel in $O; do
+            for a in $(gh release view $rel -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
+              echo "== $rel/$a"; gh release download $rel -R "$GITHUB_REPOSITORY" -p "$a" -O "$a" --clobber
+              aws s3 cp "$a" "s3://$B/$rel/$a" --endpoint-url $EP --only-show-errors --content-type application/octet-stream
+              rm -f "$a"; echo "$rel/$a ✓" >> $GITHUB_STEP_SUMMARY
+            done
+          done
+      - name: Confirmar que o Chrome pode baixar (CORS no endereço público)
+        run: |
+          aws s3api get-bucket-cors --bucket $B --endpoint-url $EP || true
+          curl -s -D - -o /dev/null -X OPTIONS -H "Origin: https://alecioraimundijunior-netizen.github.io" -H "Access-Control-Request-Method: GET" "https://pub-9af78dca41fa4913a6939779eb982977.r2.dev/camiao/pt.pmtiles" | grep -iE '^HTTP|access-control'
+          for f in rotas/pt.erg.gz camiao/pt.pmtiles mapas/pt.pmtiles; do
+            echo "== $f"; curl -s -D - -o /dev/null -r 0-15 -H "Origin: https://alecioraimundijunior-netizen.github.io" "https://pub-9af78dca41fa4913a6939779eb982977.r2.dev/$f" | grep -iE '^HTTP|access-control|content-range|^vary'
+          done
