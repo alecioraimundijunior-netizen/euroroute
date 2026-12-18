@@ -19,6 +19,8 @@ O que já faz:
 - Limites de velocidade dos camiões: tabela gerada por `tools/limites/gerar_limites.py` a partir de [osm-legal-default-speeds](https://github.com/westnordost/osm-legal-default-speeds) (código BSD-3-Clause, © Tobias Zwick), que lê a página [Default speed limits](https://wiki.openstreetmap.org/wiki/Default_speed_limits) da wiki do OpenStreetMap (texto CC BY-SA 2.0). Para atualizar: baixar `demo/distribution/legal_default_speeds.json` desse projeto e correr o script.
 - Frases das manobras sem rede: texto próprio, com a forma das frases do [osrm-text-instructions](https://github.com/Project-OSRM/osrm-text-instructions) (BSD-2-Clause) como referência.
 - Camada camião: feita com o [Planetiler](https://github.com/onthegomap/planetiler) (Apache-2.0), esquema em `tools/camiao/camiao.yml`.
+- Ícones do mapa à escolha: [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT, © Paweł Kuna), [Maki](https://github.com/mapbox/maki) (CC0) e [Phosphor Icons](https://github.com/phosphor-icons/core) (MIT, © Phosphor Icons). Só os desenhos usados estão dentro do `index.html` (constante `ICS`).
+- Letra B612 (Airbus, [polarsys/b612](https://github.com/polarsys/b612), SIL OFL 1.1), carregada do Google Fonts.
 - Redes de estradas e mapas: © colaboradores do OpenStreetMap (ODbL).
 
 ## App Android (teste)
