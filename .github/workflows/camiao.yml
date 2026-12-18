@@ -1,0 +1,68 @@
+# Camada camião sem rede: proibições e limites para camiões, parques, áreas de serviço e postos, tirados do OpenStreetMap
+# de cada país (Geofabrik) com o Planetiler (tools/camiao/camiao.yml). Publica um .pmtiles por país na release "camiao".
+# No tablet: Configurações → Mapas sem rede → Camada camião.
+name: Camada camião
+on:
+  workflow_dispatch:
+    inputs:
+      paises:
+        description: 'Países (códigos separados por espaço: pt es fr gb nl be de it lu ch at)'
+        default: 'pt es fr gb nl be'
+  push:
+    branches: ['claude/**']
+    paths: ['tools/camiao/paises.txt']
+permissions:
+  contents: write
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    outputs:
+      paises: ${{ steps.p.outputs.paises }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          P="${{ inputs.paises }}"; [ -z "$P" ] && P="$(cat tools/camiao/paises.txt)"
+          echo "paises=$(printf '%s\n' $P | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
+  construir:
+    needs: lista
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        pais: ${{ fromJson(needs.lista.outputs.paises) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          curl -sfL --retry 5 -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+      - name: Baixar OpenStreetMap (Geofabrik) e ficar só com o que interessa
+        run: |
+          declare -A G=( [pt]=europe/portugal [es]=europe/spain [fr]=europe/france [gb]=europe/united-kingdom
+            [nl]=europe/netherlands [be]=europe/belgium [de]=europe/germany [it]=europe/italy
+            [lu]=europe/luxembourg [ch]=europe/switzerland [at]=europe/austria )
+          g=${G[${{ matrix.pais }}]}; [ -z "$g" ] && { echo "País desconhecido"; exit 1; }
+          curl -sfL --retry 8 --retry-delay 30 --retry-all-errors -o in.osm.pbf "https://download.geofabrik.de/$g-latest.osm.pbf"
+          osmium tags-filter in.osm.pbf \
+            w/hgv w/goods w/motor_vehicle=no w/maxheight w/maxweight w/maxweight:hgv w/maxweightrating w/maxweightrating:hgv \
+            w/maxwidth w/maxlength w/maxaxleload w/maxaxleload:hgv \
+            nwr/amenity=fuel,parking nwr/highway=services,rest_area -o f.osm.pbf
+          rm in.osm.pbf; ls -la f.osm.pbf
+      - name: Construir a camada
+        run: |
+          java -Xmx5g -jar planetiler.jar generate-custom --schema=tools/camiao/camiao.yml --osm_path=f.osm.pbf --output="${{ matrix.pais }}.pmtiles" --force
+          ls -la *.pmtiles
+          echo "${{ matrix.pais }}: $(( $(stat -c %s ${{ matrix.pais }}.pmtiles) / 1000000 )) MB" >> $GITHUB_STEP_SUMMARY
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view camiao -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create camiao -R "$GITHUB_REPOSITORY" -t "Camada camião" -n "Proibições para camiões, parques, áreas de serviço e postos do OpenStreetMap (© OpenStreetMap, ODbL; dados Geofabrik), feitos com o Planetiler, para o tablet sem rede." || true
+          gh release upload camiao "${{ matrix.pais }}.pmtiles" --clobber -R "$GITHUB_REPOSITORY"

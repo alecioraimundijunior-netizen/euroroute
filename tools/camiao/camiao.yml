@@ -1,0 +1,106 @@
+# EuroRoute: camada "camião" para o tablet, sem rede. Um ficheiro .pmtiles por país (ação "Camada camião" do GitHub, release "camiao").
+# Feito com o Planetiler (Apache-2.0) a partir do OpenStreetMap (© colaboradores do OpenStreetMap, ODbL).
+#   restr  estradas com proibição ou limite para camiões (altura, peso, largura, comprimento, peso por eixo, hgv=no…), com as etiquetas OSM tal e qual
+#   poi    postos de combustível, parques para camiões, áreas de serviço e de repouso
+# Uso: java -jar planetiler.jar generate-custom --schema=camiao.yml --osm_path=pais.osm.pbf --output=pais.pmtiles
+schema_name: EuroRoute camião
+schema_description: Proibições e limites para camiões, parques, áreas de serviço e postos (OpenStreetMap)
+attribution: <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>
+is_overlay: true
+args:
+  osm_path: pais.osm.pbf
+  minzoom: 9
+  maxzoom: 14
+sources:
+  osm:
+    type: osm
+    local_path: '${ args.osm_path }'
+definitions:
+  restr_tags: &restr_tags
+    - hgv
+    - goods
+    - motor_vehicle
+    - maxheight
+    - maxweight
+    - maxweight:hgv
+    - maxweightrating
+    - maxweightrating:hgv
+    - maxwidth
+    - maxlength
+    - maxaxleload
+    - maxaxleload:hgv
+    - hgv:conditional
+    - maxweight:conditional
+    - access:conditional
+    - motor_vehicle:conditional
+layers:
+  - id: restr
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 12
+        include_when:
+          __all__:
+            - highway: __any__
+            - hgv: [no, private, destination, delivery]
+              goods: no
+              motor_vehicle: no
+              maxheight: __any__
+              maxweight: __any__
+              maxweight:hgv: __any__
+              maxweightrating: __any__
+              maxweightrating:hgv: __any__
+              maxwidth: __any__
+              maxlength: __any__
+              maxaxleload: __any__
+              maxaxleload:hgv: __any__
+        exclude_when:
+          highway: [footway, cycleway, path, steps, pedestrian, bridleway, track, construction, proposed, platform, corridor, elevator]
+        attributes:
+          - key: highway
+          - key: hgv
+          - key: goods
+          - key: motor_vehicle
+          - key: maxheight
+          - key: maxweight
+          - key: maxweight:hgv
+          - key: maxweightrating
+          - key: maxweightrating:hgv
+          - key: maxwidth
+          - key: maxlength
+          - key: maxaxleload
+          - key: maxaxleload:hgv
+          - key: hgv:conditional
+          - key: maxweight:conditional
+          - key: access:conditional
+          - key: motor_vehicle:conditional
+  - id: poi
+    features:
+      - source: osm
+        geometry: centroid
+        min_zoom: 9
+        include_when:
+          amenity: [fuel, parking]
+          highway: [services, rest_area]
+        exclude_when:
+          __any__:
+            - __all__:
+                - amenity: parking
+                - hgv: ''
+            - __all__:
+                - amenity: parking
+                - hgv: [no, private]
+            - access: [private, no]
+        attributes:
+          - key: k
+            value: '${ match_value }'
+          - key: name
+          - key: brand
+          - key: operator
+          - key: hgv
+          - key: fee
+          - key: capacity:hgv
+          - key: fuel:HGV_diesel
+          - key: fuel:adblue
+          - key: fuel:diesel
+          - key: opening_hours
