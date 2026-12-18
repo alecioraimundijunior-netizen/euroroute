@@ -2282,6 +2282,8 @@ const forkScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1)
   /* só se a HERE já tem manobra nesta mesma divisão: a divisão do ramal logo depois de uma saída (muito comum em Inglaterra, 100–300 m depois) não pode ficar esquecida */
   if(r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-rs.al)<(a.action==='keep'?150:50))||add.some(a=>Math.abs(a.off-rs.al)<150))continue;
   const dir=df>0?'left':'right',o=out||{t:{}},dest=sp(o.t.destination).slice(0,2).join(' / '),ref=sp(o.t['destination:ref']||o.t.ref)[0]||'';
+  /* ramal de área de serviço não é caminho da rota: não manda "manter" para lá */
+  if(/services|aire d|área de servi|area di servizio|raststätte|rastplatz/i.test(dest))continue;
   const n=drop&&ln(out)>=2?ln(out):0,txt=fkTxt(dir,n,dest||ref);
   add.push({action:'keep',direction:dir,instruction:txt+'.',idx:ri,off:rs.al,sign:null,exitNo:'',next:ref,road:[ref,sp(o.t.name)[0]].filter(Boolean).join(' · '),fk:1,
    sgn:{dl:null,drl:null,takeDest:o.t.destination||'',takeRef:o.t['destination:ref']||'',otherDest:W.t.destination||'',otherRef:W.t['destination:ref']||W.t.ref||''}})}
