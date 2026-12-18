@@ -251,6 +251,24 @@ def main():
     uniq, inv, cnt = np.unique(refs, return_inverse=True, return_counts=True)
     isg = cnt[inv] >= 2
     isg[ws] = True; isg[we - 1] = True
+    # simplificar a geometria: tira pontos intermédios que se desviam menos de 1,5 m da linha entre os vizinhos
+    la_m = lat / 1e7 * 110540.0; lo_m = lon / 1e7 * 111320.0 * np.cos(np.radians(lat / 1e7))
+    keep_pt = np.ones(len(refs), bool)
+    for rnd in range(8):
+        ix = np.nonzero(keep_pt)[0]
+        j = np.arange(1, len(ix) - 1)
+        j = j[(j % 2) == (rnd % 2)]
+        j = j[~isg[ix[j]]]
+        p0, p1, p2 = ix[j - 1], ix[j], ix[j + 1]
+        ax, ay = lo_m[p0], la_m[p0]; bx, by = lo_m[p2], la_m[p2]; px, py = lo_m[p1], la_m[p1]
+        dx, dy = bx - ax, by - ay; L2 = dx * dx + dy * dy
+        t = np.clip(np.where(L2 > 0, ((px - ax) * dx + (py - ay) * dy) / np.where(L2 > 0, L2, 1), 0), 0, 1)
+        d = np.hypot(ax + t * dx - px, ay + t * dy - py)
+        rm = p1[d < 1.5]
+        keep_pt[rm] = False
+        if not len(rm):
+            break
+    log('pontos depois de simplificar:', int(keep_pt.sum()), 'de', len(refs))
     gpos = np.nonzero(isg)[0]
     wayof = np.searchsorted(ws, gpos, side='right') - 1
     # pares consecutivos de nós da rede dentro do mesmo troço OSM → um troço da rede
@@ -280,14 +298,43 @@ def main():
 
     # rumo no início (a → ponto seguinte) e no fim (ponto anterior → b)
     b0 = bearing(lat[a], lon[a], lat[a + 1], lon[a + 1])
-    b1 = bearing(lat[b - 1], lon[b - 1], lat[b], lon[b])
+    b1 = bearing(lat[b - 1], lon[b - 1], lat[b], lon[b])  # (pontos originais, antes de simplificar: rumo exato nas pontas)
 
-    # geometria intermédia: pontos a+1 .. b-1
-    gl = (b - a - 1)
+    # geometria intermédia: pontos a+1 .. b-1 que ficaram depois de simplificar, como diferenças em 1e-6 graus (int16)
+    kp = keep_pt.copy(); kp[isg] = False
+    kcum = np.concatenate([[0], np.cumsum(kp)])
+    gl = (kcum[b] - kcum[a + 1]).astype(np.int64)
     g0 = np.concatenate([[0], np.cumsum(gl)]).astype(np.int64)
     G = int(g0[-1])
-    idx = np.repeat(a + 1, gl) + (np.arange(G) - np.repeat(g0[:-1], gl))
-    glat = lat[idx].astype(np.int32); glon = lon[idx].astype(np.int32)
+    kidx = np.nonzero(kp)[0]
+    idx = kidx[kcum[a + 1][np.repeat(np.arange(E), gl)] + (np.arange(G) - np.repeat(g0[:-1], gl))]
+    qa_lat = np.round(lat[a] / 10).astype(np.int64); qa_lon = np.round(lon[a] / 10).astype(np.int64)
+    q_lat = np.round(lat[idx] / 10).astype(np.int64); q_lon = np.round(lon[idx] / 10).astype(np.int64)
+    first_of_edge = np.zeros(G, bool); first_of_edge[g0[:-1][gl > 0]] = True
+    prev_lat = np.where(first_of_edge, np.repeat(qa_lat, gl), np.concatenate([[0], q_lat[:-1]]))
+    prev_lon = np.where(first_of_edge, np.repeat(qa_lon, gl), np.concatenate([[0], q_lon[:-1]]))
+    dlat = q_lat - prev_lat; dlon = q_lon - prev_lon
+    big = (np.abs(dlat) > 32000) | (np.abs(dlon) > 32000)
+    if big.any():
+        # saltos maiores do que ~3,5 km entre pontos (ferries, retas longas): acrescenta pontos pelo meio
+        eofp = np.repeat(np.arange(E), gl)
+        LT, LN, GL = [], [], gl.copy()
+        out_lat = []; out_lon = []; out_e = []
+        for k in range(G):
+            if big[k]:
+                n = int(max(abs(dlat[k]), abs(dlon[k])) // 32000) + 1
+                for s_ in range(1, n):
+                    out_lat.append(int(prev_lat[k] + dlat[k] * s_ // n)); out_lon.append(int(prev_lon[k] + dlon[k] * s_ // n)); out_e.append(eofp[k])
+                GL[eofp[k]] += n - 1
+            out_lat.append(int(q_lat[k])); out_lon.append(int(q_lon[k])); out_e.append(eofp[k])
+        q_lat = np.array(out_lat, np.int64); q_lon = np.array(out_lon, np.int64); gl = GL
+        g0 = np.concatenate([[0], np.cumsum(gl)]).astype(np.int64); G = int(g0[-1])
+        first_of_edge = np.zeros(G, bool); first_of_edge[g0[:-1][gl > 0]] = True
+        prev_lat = np.where(first_of_edge, np.repeat(qa_lat, gl), np.concatenate([[0], q_lat[:-1]]))
+        prev_lon = np.where(first_of_edge, np.repeat(qa_lon, gl), np.concatenate([[0], q_lon[:-1]]))
+        dlat = q_lat - prev_lat; dlon = q_lon - prev_lon
+    assert np.abs(dlat).max(initial=0) < 32768 and np.abs(dlon).max(initial=0) < 32768
+    glat = dlat.astype(np.int16); glon = dlon.astype(np.int16)
     log('pontos de geometria:', G)
 
     wd = np.frombuffer(h.wdir, dtype=np.int8)[ew]
@@ -373,14 +420,14 @@ def main():
         ('spd', per_way(h.wspd, np.uint8), 'u8'), ('mw', per_way(h.wmw, np.uint8), 'u8'), ('mh', per_way(h.wmh, np.uint8), 'u8'),
         ('mwi', per_way(h.wmwi, np.uint8), 'u8'), ('ml', per_way(h.wml, np.uint8), 'u8'), ('max', per_way(h.wax, np.uint8), 'u8'),
         ('b0', b0, 'u8'), ('b1', b1, 'u8'), ('name', enm, 'u32'), ('ref', per_way(h.wref, np.uint32), 'u32'),
-        ('g0', g0.astype(np.uint32), 'u32'), ('glat', glat, 'i32'), ('glon', glon, 'i32'),
+        ('g0', g0.astype(np.uint32), 'u32'), ('glat', glat, 'i16'), ('glon', glon, 'i16'),
         ('rf', np.array(rf, np.uint32), 'u32'), ('rv', np.array(rv, np.uint32), 'u32'), ('rt', np.array(rt, np.uint32), 'u32'),
         ('rk', np.array(rk, np.uint8), 'u8'), ('pn', pn, 'u32'), ('po', po, 'f64'),
         ('slat', np.array(s_lat, np.int32), 'i32'), ('slon', np.array(s_lon, np.int32), 'i32'),
         ('sname', np.array(s_nm, np.uint32), 'u32'), ('skind', np.array(s_k, np.uint8), 'u8'),
         ('toff', toff, 'u32'), ('tdat', np.frombuffer(tdat, np.uint8), 'u8'),
     ]
-    hdr = {'v': 1, 'cc': cc, 'N': int(N), 'A': int(A), 'E': int(E), 'G': G,
+    hdr = {'v': 2, 'cc': cc, 'N': int(N), 'A': int(A), 'E': int(E), 'G': G,
            'bbox': [int(nlon.min()), int(nlat.min()), int(nlon.max()), int(nlat.max())],
            'built': time.strftime('%Y-%m-%d'), 'secs': {}}
     # posições: calculadas com um cabeçalho provisório de tamanho fixo (reservado)
