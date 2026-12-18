@@ -24,13 +24,19 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: auto
-      EP: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      RAW_ACC: ${{ secrets.R2_ACCOUNT_ID }}
       B: euroroute
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Segredos do R2
         run: |
           [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ] || { echo "Faltam os segredos R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY"; exit 1; }
+          # o Account ID tem 32 letras/números (aceita também o endereço inteiro colado por engano)
+          ACC=$(printf '%s' "$RAW_ACC" | tr 'A-F' 'a-f' | grep -oE '[0-9a-f]{32}' | head -1)
+          [ -n "$ACC" ] || { echo "O segredo R2_ACCOUNT_ID não parece um Account ID (32 letras e números). Tem $(printf '%s' "$RAW_ACC" | wc -c) caracteres."; exit 1; }
+          echo "EP=https://$ACC.r2.cloudflarestorage.com" >> $GITHUB_ENV
+          echo "AWS_ACCESS_KEY_ID=$(printf '%s' "$AWS_ACCESS_KEY_ID" | tr -d '[:space:]')" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(printf '%s' "$AWS_SECRET_ACCESS_KEY" | tr -d '[:space:]')" >> $GITHUB_ENV
       - name: Balde e CORS (para o Chrome deixar baixar)
         run: |
           aws s3api head-bucket --bucket $B --endpoint-url $EP 2>/dev/null || aws s3api create-bucket --bucket $B --endpoint-url $EP
