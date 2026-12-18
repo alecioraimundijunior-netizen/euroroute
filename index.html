@@ -2041,7 +2041,7 @@ $('omImpBtn').onclick=()=>$('omFile').click();$('omFile').onchange=e=>{const f=e
 /* ===== Baixar país: um só botão por país traz o mapa, as rotas e a camada camião para o tablet.
    Os ficheiros vêm de DATA_URL (guardados com CORS, para o Chrome deixar baixar direto). Se o navegador não deixar,
    mostra os links para baixar à mão e um só "Importar ficheiros" que reconhece cada ficheiro sozinho. ===== */
-const DATA_URL='';// ex.: https://pub-xxxx.r2.dev (vazio = ficheiros só no GitHub, que o Chrome não deixa ler direto)
+const DATA_URL='https://pub-9af78dca41fa4913a6939779eb982977.r2.dev';// ex.: https://pub-xxxx.r2.dev (vazio = ficheiros só no GitHub, que o Chrome não deixa ler direto)
 const GH_REL='https://github.com/alecioraimundijunior-netizen/euroroute/releases/download/';
 const PK={map:{nm:'Mapa',url:c=>DATA_URL?`${DATA_URL}/mapas/${c}.pmtiles`:`${GH_REL}mapas/${c}.pmtiles`,dir:()=>omDir(),file:c=>c+'.pmtiles'},
  rt:{nm:'Rotas',url:c=>DATA_URL?`${DATA_URL}/rotas/${c}.erg.gz`:`${GH_REL}rotas/${c}.erg.gz`,dir:()=>rtDir(),file:c=>c+'.erg'},
