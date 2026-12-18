@@ -1589,7 +1589,7 @@ const rtEnsure=async pts=>{const fs=await rtFiles();if(!fs.length)return 0;const
   if(b[0]<hi&&b[2]>lo&&b[1]<lb&&b[3]>la)need.push(f)}
  const want=new Set(need.map(f=>f.n));
  if(rtLoaded.size+need.filter(f=>!rtLoaded.has(f.n)).length>3)for(const n of [...rtLoaded.keys()])if(!want.has(n)){await rtCall({op:'unload',name:n});rtLoaded.delete(n)}
- for(const f of need)if(!rtLoaded.has(f.n)){const buf=await f.file.arrayBuffer();await rtCall({op:'load',name:f.n,buf},[buf]);rtLoaded.set(f.n,1)}
+ for(const f of need)if(!rtLoaded.has(f.n)){toast('A preparar as rotas sem rede ('+(RT_CC[f.n.replace(/\.erg$/,'')]||f.n)+')…');const buf=await f.file.arrayBuffer();await rtCall({op:'load',name:f.n,buf},[buf]);rtLoaded.set(f.n,1)}
  return need.length};
 const rtHas=async p=>{const fs=await rtFiles();return fs.some(f=>{const b=rtMeta[f.n]?.bbox;return!b||(p&&p.lng>=b[0]-.05&&p.lng<=b[2]+.05&&p.lat>=b[1]-.05&&p.lat<=b[3]+.05)})};
 /* "Modo sem rede": a app comporta-se como se não houvesse internet (poupa dados, evita esperar por uma rede fraca) */
