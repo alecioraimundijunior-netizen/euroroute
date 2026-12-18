@@ -1190,6 +1190,15 @@ const fetchRouteTT=async(from,head,alts)=>{
  if(!d.routes?.length)throw new Error('Não há rota possível para este camião entre estes pontos.');
  if(alts)return d.routes.map(x=>{const r=buildTT(x);r.stops=st;return r});
  const r=buildTT(d.routes[0]);r.stops=st;return r};
+/* "mantenha-se" numa saída pequena (área de serviço, saída sem número) em que a estrada continua com o mesmo número (A61 → A61):
+   não é manobra — passa a placa "siga em frente / não saia aqui", sem voz e sem caixa à esquerda. Serve para a HERE, a TomTom e as rotas sem rede */
+const keepPass=acts=>{const pass=[],rn=v=>String(v||'').replace(/[\s-]/g,'').toUpperCase();
+ for(let i=acts.length-1;i>0;i--){const a=acts[i];if(a.action!=='keep'||a.exitNo||(a.direction!=='left'&&a.direction!=='right'))continue;
+  let cur=a.cur;for(let k=i-1;!cur&&k>=0;k--)cur=acts[k].next;if(!cur||rn(cur)!==rn(a.next))continue;
+  const lab=a.sign||[],nm=lab.filter(x=>x.name).map(x=>x.name.value).slice(0,2).join(';');
+  pass.push({off:a.off,side:a.direction==='left'?'right':'left',ref:'',dest:'',dref:'',tdest:nm,tref:a.next,here:1});
+  const pr=acts[i-1];pr.length=(pr.length||0)+(a.length||0);pr.duration=(pr.duration||0)+(a.duration||0);acts.splice(i,1)}
+ return pass.reverse()};
 const buildTT=route=>{const ttTun=[];
  const pts=[],ends=[];(route.legs||[]).forEach(l=>{(l.points||[]).forEach(q=>pts.push({lat:q.latitude,lng:q.longitude}));ends.push(pts.length-1)});
  const n=pts.length,cum=[0];for(let i=1;i<n;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
@@ -1199,7 +1208,7 @@ const buildTT=route=>{const ttTun=[];
   acts.push({action:m[0],direction:dir,severity:m[2]||undefined,exit:x.roundaboutExitNumber||undefined,instruction:x.message||'',idx:Math.min(n-1,x.pointIndex||0),
    length:nx?Math.max(0,nx.routeOffsetInMeters-x.routeOffsetInMeters):0,duration:nx?Math.max(0,nx.travelTimeInSeconds-x.travelTimeInSeconds):0,
    sign:lab.length?lab:null,exitNo:x.exitNumber||((x.message||'').match(/sa[ií]da\s+(?:n\.?º\s*)?(\d{1,3}[A-Za-z]?)\b/i)||[])[1]||'',next:(x.roadNumbers||[])[0]||'',road:[(x.roadNumbers||[])[0],x.street].filter(Boolean).join(' · ')})});
- acts.forEach(a=>a.off=cum[a.idx]);
+ acts.forEach(a=>a.off=cum[a.idx]);const pass=keepPass(acts);
  /* por ponto: limite, país, estrada e trânsito → troços (spans) como os da HERE */
  const lim=new Array(n).fill(null),cc=new Array(n).fill(''),rd=new Array(n).fill(''),ts=new Array(n).fill(null),tolls=[],inc=[];
  acts.forEach((a,i)=>{const e=acts[i+1]?.idx??n;for(let j=a.idx;j<e;j++)rd[j]=a.next||rd[j]});
@@ -1213,7 +1222,7 @@ const buildTT=route=>{const ttTun=[];
    if(s.simpleCategory==='ROAD_CLOSURE'||s.magnitudeOfDelay>=2||(s.simpleCategory==='ROAD_WORK'&&len>=2000))inc.push({closed:s.simpleCategory==='ROAD_CLOSURE',along:cum[a],nm:t[0],sub:[dm>0&&`+${dm} min`,len>=200&&km(len),s.effectiveSpeedInKmh!=null&&`a ${Math.round(s.effectiveSpeedInKmh)} km/h`].filter(Boolean).join(' · '),c:t[1],i:t[2],pos:pts[a],crit:s.magnitudeOfDelay>=3?'major':'minor',id:'tt'+a+'_'+b})}});
  const spans=[];let pk='';for(let j=0;j<n;j++){const L=lim[j]??(spans.length?spans[spans.length-1].lim:null),k=[L,cc[j],rd[j],ts[j]].join('|');if(k!==pk){pk=k;spans.push({idx:j,lim:L,road:rd[j],cc:cc[j]||spans[spans.length-1]?.cc||'',ts:ts[j]??undefined,bs:ts[j]!=null?Math.max(L||0,22):undefined})}}
  const sm=route.summary||{},dur=sm.travelTimeInSeconds||0,base=sm.noTrafficTravelTimeInSeconds??Math.max(0,dur-(sm.trafficDelayInSeconds||0));
- return{pts,cum,acts,spans,notices:[],ends,toll:0,tollN:tolls.length,dur,base,dist:cum[n-1]||0,fuel:[],inc:[],ttInc:inc,cams:[],tt:1,tunnels:ttTun.filter(t=>t.b-t.a>=80)}};
+ return{pts,cum,acts,pass,spans,notices:[],ends,toll:0,tollN:tolls.length,dur,base,dist:cum[n-1]||0,fuel:[],inc:[],ttInc:inc,cams:[],tt:1,tunnels:ttTun.filter(t=>t.b-t.a>=80)}};
 const geocodeTT=async q=>{const c=herePos(),d=await ttApi(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?language=pt-PT&limit=1&lat=${c.lat}&lon=${c.lng}`);const x=d.results?.[0];if(!x)throw new Error('Não encontrei: '+q);
  return{position:{lat:x.position.lat,lng:x.position.lon},address:{label:x.poi?.name?x.poi.name+', '+(x.address?.freeformAddress||''):(x.address?.freeformAddress||q)},title:x.poi?.name||x.address?.freeformAddress}};
 const build=route=>{
@@ -1231,12 +1240,7 @@ const build=route=>{
  acts.forEach(a=>a.off=cum[Math.min(a.idx,pts.length-1)]);
  /* "mantenha-se à esquerda" da HERE numa saída pequena (a estrada continua com o mesmo número, ex.: A20 → A20, sem número de saída):
     não é manobra — passa a placa "siga em frente / não saia aqui", sem voz e sem caixa à esquerda */
- const pass=[],rn=v=>String(v||'').replace(/[\s-]/g,'').toUpperCase();
- for(let i=acts.length-1;i>0;i--){const a=acts[i];if(a.action!=='keep'||a.exitNo||!a.cur||rn(a.cur)!==rn(a.next)||(a.direction!=='left'&&a.direction!=='right'))continue;
-  const lab=a.sign||[],nm=lab.filter(x=>x.name).map(x=>x.name.value).slice(0,2).join(';');
-  pass.push({off:a.off,side:a.direction==='left'?'right':'left',ref:'',dest:'',dref:'',tdest:nm,tref:a.next,here:1});
-  const pr=acts[i-1];pr.length=(pr.length||0)+(a.length||0);pr.duration=(pr.duration||0)+(a.duration||0);acts.splice(i,1)}
- pass.reverse();
+ const pass=keepPass(acts);
  /* portagens: onde se paga (HERE tollCollectionLocations), posição ao longo da rota */
  const tollP=[];tollLoc.forEach(t=>{let bi=-1,bd=1e9;for(let i=0;i<pts.length-1;i++){const r=proj(t,pts[i],pts[i+1]);if(r.d<bd){bd=r.d;bi=i}}if(bi<0||bd>150)return;const al=cum[bi];if(tollP.some(x=>Math.abs(x.along-al)<300))return;tollP.push({along:al,nm:t.nm,v:t.v,cu:t.cu})});tollP.sort((a,b)=>a.along-b.along);
  return{pts,cum,acts,pass,spans,notices,ends,toll,tollN,tollP,dur,base,dist:cum[cum.length-1],fuel:[],inc:[],cams:[],tunnels:tunIv(tun,cum)};
@@ -1661,11 +1665,11 @@ const buildOff=(r,st)=>{const pts=r.pts.map(p=>({lat:p[0],lng:p[1]})),n=pts.leng
  r.per.forEach(s=>{const v=s.t>0?Math.max(1.4,s.L/s.t):10;for(let j=s.i0+1;j<=Math.min(n-1,s.i1);j++)tc[j]=tc[j-1]+(cum[j]-cum[j-1])/v});
  for(let j=1;j<n;j++)if(!tc[j]&&cum[j]>cum[j-1])tc[j]=tc[j-1]+(cum[j]-cum[j-1])/14;else if(tc[j]<tc[j-1])tc[j]=tc[j-1];
  const acts=r.acts.map(a=>({...a,idx:Math.min(n-1,a.idx),sign:a.sign||null,exitNo:a.exitNo||'',next:a.next||'',cur:'',road:a.road||''}));
- acts.forEach((a,i)=>{const nx=acts[i+1];a.off=cum[a.idx];a.length=nx?Math.max(0,cum[nx.idx]-cum[a.idx]):0;a.duration=nx?Math.max(0,tc[nx.idx]-tc[a.idx]):0;a.offset=a.idx});
+ acts.forEach((a,i)=>{const nx=acts[i+1];a.off=cum[a.idx];a.length=nx?Math.max(0,cum[nx.idx]-cum[a.idx]):0;a.duration=nx?Math.max(0,tc[nx.idx]-tc[a.idx]):0;a.offset=a.idx});const pass=keepPass(acts);
  const spans=[],tun=[];let pk='';r.per.forEach(s=>{const lim=s.lim?s.lim/3.6:null,k=[lim,s.cc,s.road,s.ty].join('|');if(k!==pk){pk=k;spans.push({idx:s.i0,lim:lim??(spans.length?spans[spans.length-1].lim:null),road:s.road,cc:s.cc,ty:s.ty||undefined})}
   if(s.tun){const L=tun[tun.length-1];if(L&&Math.abs(L.b-cum[s.i0])<5)L.b=cum[Math.min(n-1,s.i1)];else tun.push({a:cum[s.i0],b:cum[Math.min(n-1,s.i1)]})}});
  const tollN=r.per.filter((s,i)=>s.toll&&!(r.per[i-1]?.toll)).length;
- return{pts,cum,acts,spans,notices:[],ends:r.ends,toll:0,tollN,dur:tc[n-1],base:tc[n-1],dist:cum[n-1]||0,fuel:[],inc:[],cams:[],off:1,stops:st,tunnels:tun.filter(t=>t.b-t.a>=80)}};
+ return{pts,cum,acts,pass,spans,notices:[],ends:r.ends,toll:0,tollN,dur:tc[n-1],base:tc[n-1],dist:cum[n-1]||0,fuel:[],inc:[],cams:[],off:1,stops:st,tunnels:tun.filter(t=>t.b-t.a>=80)}};
 const fetchRouteOff=async(from,head,alts)=>{const st=stopList(from),pts=[from,...st.map(x=>x.pos),dest.position];
  if(!(await rtEnsure(pts)))throw new Error('Sem rede e sem mapas de rotas no tablet. Baixe-os em Configurações → Mapas sem rede (com Wi-Fi).');
  const p=P(),r=await rtCall({op:'route',from:{lat:from.lat,lng:from.lng},to:{lat:dest.position.lat,lng:dest.position.lng},vias:st.map(x=>({lat:x.pos.lat,lng:x.pos.lng})),head,
@@ -2496,6 +2500,9 @@ const forkScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1)
     const m=out||inc;(r.pass=r.pass||[]).push({off:rs.al,side:df>0?'right':'left',ref:jr,dest:W.t.destination||'',dref:W.t['destination:ref']||'',tdest:m.t.destination||'',tref:m.t['destination:ref']||m.t.ref||''})}continue}
   /* só se a HERE já tem manobra nesta mesma divisão: a divisão do ramal logo depois de uma saída (muito comum em Inglaterra, 100–300 m depois) não pode ficar esquecida */
   if(r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-rs.al)<(a.action==='keep'?150:50))||add.some(a=>Math.abs(a.off-rs.al)<150))continue;
+  /* sem saber por onde a rota segue não manda nada; e sair da autoestrada para um ramal é uma saída, que o serviço de rotas já avisa
+     (assim não aparece "mantenha-se" a mais numa área de serviço ou numa saída) */
+  if(!out||(major&&!onLink&&/_link$/.test(out.t.highway)))continue;
   const dir=df>0?'left':'right',o=out||{t:{}},dest=sp(o.t.destination).slice(0,2).join(' / '),ref=sp(o.t['destination:ref']||o.t.ref)[0]||'';
   /* ramal de área de serviço não é caminho da rota: não manda "manter" para lá */
   if(/services|aire d|área de servi|area di servizio|raststätte|rastplatz/i.test(dest))continue;
@@ -4122,7 +4129,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-18T09:44:00Z';const BUILD='2026-12-18i',VER='v8.12';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-18T11:26:00Z';const BUILD='2026-12-18k',VER='v8.21';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
