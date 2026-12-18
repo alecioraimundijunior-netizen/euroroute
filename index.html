@@ -2457,7 +2457,7 @@ const fkTxt=(dir,n,dest)=>{const pt=LANG==='pt',L=dir==='left';const side=pt?(L?
  const h=n>=2?(pt?`Siga pelas ${n} faixas da ${side}`:`Use the ${n} ${side} lanes`):(pt?`Mantenha-se à ${side}`:`Keep ${side}`);return h+(dest?(pt?' em direção a ':' toward ')+dest:'')};
 const forkScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1),i1=Math.min(P.length-1,idxAt(a1)+1);
  const smp=[];let last=-1e9;for(let i=i0;i<=i1;i++){if(C[i]-last>=60||i===i1){smp.push(P[i].lat.toFixed(5)+','+P[i].lng.toFixed(5));last=C[i]}}if(smp.length<2)return true;
- const q=`[out:json][timeout:20];(way(around:30,${smp.join(',')})[highway~"^(motorway|trunk|primary)(_link)?$"];node(around:40,${smp.join(',')})["highway"="motorway_junction"];node(around:40,${smp.join(',')})[barrier=toll_booth];way(around:40,${smp.join(',')})[barrier=toll_booth];);out tags geom;`;
+ const q=`[out:json][timeout:20];(way(around:30,${smp.join(',')})[highway~"^(motorway|trunk|primary)(_link)?$"];node(around:40,${smp.join(',')})["highway"="motorway_junction"];node(around:40,${smp.join(',')})[barrier=toll_booth];way(around:40,${smp.join(',')})[barrier=toll_booth];way(around:400,${smp.join(',')})[highway~"^(services|rest_area)$"];nwr(around:400,${smp.join(',')})[amenity=fuel];);out tags geom;`;
  let d=await ovp(q,20000);
  if(!d)return false;if(r!==rt)return true;
  /* distância de um ponto à rota (só no troço pedido) e onde fica ao longo dela */
@@ -2465,7 +2465,11 @@ const forkScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1)
  /* portagens do OpenStreetMap: a HERE só dá algumas (e a TomTom e as rotas sem rede nenhuma) — junta as que faltam para o aviso "Portagem daqui a…" */
  const tb=(d.elements||[]).filter(e=>e.tags?.barrier==='toll_booth').map(e=>{const g=e.geometry?.[0];return{lat:e.lat??g?.lat,lng:e.lon??g?.lon,nm:e.tags.name||''}}).filter(t=>t.lat!=null);
  tb.forEach(t=>{const x=rd(t);if(x.d>30||x.al<a0-100)return;r.tollP=r.tollP||[];if(r.tollP.some(y=>Math.abs(y.along-x.al)<700))return;r.tollP.push({along:x.al,nm:t.nm,v:null,cu:'EUR',osm:1});r.tollP.sort((a,b)=>a.along-b.along)});
- const ways=(d.elements||[]).filter(e=>e.type==='way'&&e.tags?.highway&&(e.geometry||[]).length>=2).map(e=>({t:e.tags||{},g:e.geometry.map(x=>({lat:x.lat,lng:x.lon}))}));
+ /* áreas de serviço, áreas de descanso e postos de combustível perto da rota: a entrada para lá não leva a placa "não saia aqui" */
+ const SVC=/services|aire d|área de servi|area de servi|area di servizio|raststätte|rastplatz|tankstelle|rest area|área de descanso|area de descanso|station[- ]service|gasolinera|bomba de gasolina/i;
+ const sa=(d.elements||[]).filter(e=>/^(services|rest_area)$/.test(e.tags?.highway||'')||e.tags?.amenity==='fuel').map(e=>e.geometry?e.geometry.map(x=>({lat:x.lat,lng:x.lon})):e.lat!=null?[{lat:e.lat,lng:e.lon}]:[]).filter(g=>g.length);
+ const nearSA=p=>!!p&&sa.some(g=>g.some((x,i)=>hav(x,p)<120||(i<g.length-1&&proj(p,x,g[i+1]).d<120)));
+ const ways=(d.elements||[]).filter(e=>e.type==='way'&&e.tags?.highway&&!/^(services|rest_area)$/.test(e.tags.highway)&&(e.geometry||[]).length>=2).map(e=>({t:e.tags||{},g:e.geometry.map(x=>({lat:x.lat,lng:x.lon}))}));
  const ow=w=>w.t.oneway!=='no'&&w.t.oneway!=='-1'&&(/motorway/.test(w.t.highway)||/_link$/.test(w.t.highway)||w.t.oneway==='yes');
  const at=(g,k,m)=>{let t=0;for(let i=k;i<g.length-1;i++){const s=hav(g[i],g[i+1]);if(t+s>=m){const f=(m-t)/s;return{lat:g[i].lat+(g[i+1].lat-g[i].lat)*f,lng:g[i].lng+(g[i+1].lng-g[i].lng)*f}}t+=s}return t>=25?g[g.length-1]:null};
  const back=(g,k,m)=>{const h=g.slice(0,k+1).reverse();return at(h,0,m)};
@@ -2501,7 +2505,8 @@ const forkScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1)
   /* (uma saída normal com faixa de desaceleração também perde 1 faixa: isso não é divisão, é saída — fica com a placa "não saia aqui") */
   /* saída normal por onde a rota NÃO sai: guardada para as placas "siga em frente / não saia aqui" */
   if(!onLink&&!major&&!drop){if(/^(motorway|trunk)_link$/.test(W.t.highway)&&/^(motorway|trunk)$/.test((inc||out).t.highway)&&!r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-rs.al)<300)&&!(r.pass||[]).some(x=>Math.abs(x.off-rs.al)<200)){
-    let jr='',jd=1e9;(d.elements||[]).forEach(e=>{if(e.type!=='node'||!e.tags?.ref)return;const dd=hav(s,{lat:e.lat,lng:e.lon});if(dd<jd){jd=dd;jr=String(e.tags.ref).split(';')[0].trim()}});if(jd>400)jr='';
+    let jr='',jd=1e9;(d.elements||[]).forEach(e=>{if(e.type!=='node'||!e.tags?.ref)return;const dd=hav(s,{lat:e.lat,lng:e.lon});if(dd<jd){jd=dd;jr=String(e.tags.ref).split(';')[0].trim()}});let jn='';(d.elements||[]).forEach(e=>{if(e.type==='node'&&e.tags?.highway==='motorway_junction'&&hav(s,{lat:e.lat,lng:e.lon})<400&&e.tags.name)jn=e.tags.name});if(jd>400)jr='';
+    if(SVC.test([W.t.destination,W.t.name,jn].join(' '))||(!jr&&(nearSA(fp)||nearSA(G[G.length-1]))))continue;
     const m=out||inc;(r.pass=r.pass||[]).push({off:rs.al,side:df>0?'right':'left',ln:ln(m),ref:jr,dest:W.t.destination||'',dref:W.t['destination:ref']||'',tdest:m.t.destination||'',tref:m.t['destination:ref']||m.t.ref||''})}continue}
   /* só se a HERE já tem manobra nesta mesma divisão: a divisão do ramal logo depois de uma saída (muito comum em Inglaterra, 100–300 m depois) não pode ficar esquecida */
   if(r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-rs.al)<(a.action==='keep'?150:50))||add.some(a=>Math.abs(a.off-rs.al)<150))continue;
@@ -4134,7 +4139,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-18T12:09:00Z';const BUILD='2026-12-18n',VER='v8.24';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-18T12:46:00Z';const BUILD='2026-12-18n',VER='v8.24';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
