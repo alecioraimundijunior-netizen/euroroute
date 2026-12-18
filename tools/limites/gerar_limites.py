@@ -30,6 +30,10 @@ TIPOS = {
     'm': ['rural motorroad', 'motorroad'],
     'w': ['rural motorway', 'motorway', 'Italy: Autostrada'],
 }
+# Correções confirmadas por motoristas (têm prioridade sobre a wiki). Valores do camião [v0..v5]; o limite geral fica o da wiki.
+# PT: pesados de mercadorias, com ou sem reboque/semirreboque: 50 nas localidades, 80 nas estradas nacionais e vias reservadas, 90 na autoestrada
+#     (a wiki do OpenStreetMap tinha 40/70/80 com reboque: corrigido pelo Alecio, motorista, a 18-12-2026)
+CORRIGIR = {'PT': {'u': 50, 'r': 80, '2': 80, 'd': 80, 'm': 80, 'w': 90}}
 FALLBACK = {'2': 'r', 'd': '2', 'm': 'd'}
 PERFIS = [(7.5, 0), (7.5, 1), (12, 0), (12, 1), (40, 0), (40, 1)]  # (peso bruto t, reboques)
 
@@ -116,6 +120,9 @@ def main():
                     f = FALLBACK[f]
                 if f in rows:
                     rows[ty] = rows[f]
+        for ty, v in CORRIGIR.get(cc, {}).items():
+            if ty in rows:
+                rows[ty] = [rows[ty][0]] + [v] * 6
         if rows:
             out[cc] = rows
     meta = d.get('meta', {})
