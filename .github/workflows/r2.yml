@@ -52,7 +52,7 @@ jobs:
             case "${{ github.event.workflow_run.name }}" in "Rotas sem rede") O=rotas;; "Mapas sem rede") O=mapas;; *) O=camiao;; esac
             [ "${{ github.event.workflow_run.conclusion }}" = "success" ] || { echo "a ação de origem falhou"; exit 0; }
           fi
-          [ -z "$O" ] && O="$(cat tools/r2-copiar.txt 2>/dev/null | grep -oE '(camiao|rotas|mapas)' | tr '\n' ' ')"; [ -z "$O" ] && O="camiao rotas mapas"
+          [ -z "$O" ] && O="$(cat tools/r2-copiar.txt 2>/dev/null | grep -oE '(camiao|rotas|mapas)' | tr '\n' ' ')"; [ -z "$O" ] && [ "$(cat tools/r2-copiar.txt)" != nada ] && O="camiao rotas mapas"
           for rel in $O; do
             for a in $(gh release view $rel -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
               echo "== $rel/$a"; gh release download $rel -R "$GITHUB_REPOSITORY" -p "$a" -O "$a" --clobber
@@ -62,6 +62,8 @@ jobs:
           done
       - name: Confirmar que o Chrome pode baixar (CORS no endereço público)
         run: |
+          aws s3api get-bucket-cors --bucket $B --endpoint-url $EP || true
+          curl -s -D - -o /dev/null -X OPTIONS -H "Origin: https://alecioraimundijunior-netizen.github.io" -H "Access-Control-Request-Method: GET" "https://pub-9af78dca41fa4913a6939779eb982977.r2.dev/camiao/pt.pmtiles" | grep -iE '^HTTP|access-control'
           for f in rotas/pt.erg.gz camiao/pt.pmtiles mapas/pt.pmtiles; do
-            echo "== $f"; curl -s -D - -o /dev/null -r 0-15 -H "Origin: https://alecioraimundijunior-netizen.github.io" "https://pub-9af78dca41fa4913a6939779eb982977.r2.dev/$f" | grep -iE '^HTTP|access-control-allow-origin|content-range'
+            echo "== $f"; curl -s -D - -o /dev/null -r 0-15 -H "Origin: https://alecioraimundijunior-netizen.github.io" "https://pub-9af78dca41fa4913a6939779eb982977.r2.dev/$f" | grep -iE '^HTTP|access-control|content-range|^vary'
           done
