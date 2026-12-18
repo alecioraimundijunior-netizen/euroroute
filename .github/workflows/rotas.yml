@@ -1,0 +1,62 @@
+# Rotas sem rede: transforma o OpenStreetMap de cada país (Geofabrik) numa rede de estradas compacta (.erg.gz)
+# que a app baixa para o tablet e usa para calcular rotas de camião quando não há internet.
+# Publica na release "rotas". No tablet: Configurações → Mapas sem rede → Rotas sem rede.
+name: Rotas sem rede
+on:
+  workflow_dispatch:
+    inputs:
+      paises:
+        description: 'Países (códigos separados por espaço: pt es fr gb nl be de it lu ch at)'
+        default: 'pt es fr gb nl be'
+  push:
+    branches: ['claude/**']
+    paths: ['tools/rotas/paises.txt']
+permissions:
+  contents: write
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    outputs:
+      paises: ${{ steps.p.outputs.paises }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          P="${{ inputs.paises }}"; [ -z "$P" ] && P="$(cat tools/rotas/paises.txt)"
+          echo "paises=$(printf '%s\n' $P | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
+  construir:
+    needs: lista
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        pais: ${{ fromJson(needs.lista.outputs.paises) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install -q osmium numpy
+      - name: Baixar OpenStreetMap (Geofabrik)
+        run: |
+          declare -A G=( [pt]=europe/portugal [es]=europe/spain [fr]=europe/france [gb]=europe/united-kingdom
+            [nl]=europe/netherlands [be]=europe/belgium [de]=europe/germany [it]=europe/italy
+            [lu]=europe/luxembourg [ch]=europe/switzerland [at]=europe/austria )
+          g=${G[${{ matrix.pais }}]}; [ -z "$g" ] && { echo "País desconhecido"; exit 1; }
+          curl -sfL --retry 8 --retry-delay 30 --retry-all-errors -o in.osm.pbf "https://download.geofabrik.de/$g-latest.osm.pbf"
+          ls -la in.osm.pbf
+          osmium tags-filter in.osm.pbf w/highway w/route=ferry n/place n/highway=motorway_junction r/type=restriction -o roads.osm.pbf
+          rm in.osm.pbf; ls -la roads.osm.pbf
+      - name: Construir a rede
+        run: |
+          python3 tools/rotas/build_graph.py roads.osm.pbf "${{ matrix.pais }}.erg" "${{ matrix.pais }}"
+          gzip -9 "${{ matrix.pais }}.erg"; ls -la *.erg.gz
+          echo "${{ matrix.pais }}: $(( $(stat -c %s ${{ matrix.pais }}.erg.gz) / 1000000 )) MB" >> $GITHUB_STEP_SUMMARY
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view rotas -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create rotas -R "$GITHUB_REPOSITORY" -t "Rotas sem rede" -n "Redes de estradas OpenStreetMap (© OpenStreetMap, ODbL; dados Geofabrik) para calcular rotas sem internet na app." || true
+          gh release upload rotas "${{ matrix.pais }}.erg.gz" --clobber -R "$GITHUB_REPOSITORY"

@@ -1,0 +1,248 @@
+/* EuroRoute: rotas de camião sem rede, calculadas no tablet.
+   Corre num Web Worker para não parar o mapa. Usa as redes de estradas .erg (uma por país, feitas do
+   OpenStreetMap por tools/rotas/build_graph.py) que a app guarda no tablet.
+   Mensagens: {id,op:'load',name,buf} · {id,op:'unload',name} · {id,op:'route',...} · {id,op:'search',q,near} · {id,op:'info'} */
+'use strict';
+const G=[];// redes carregadas
+const F_TOLL=1,F_TUNNEL=2,F_FERRY=4,F_ROUND=8,F_LINK=16,F_DEST=32,F_NOHGV=64;
+const TYP=[85,75,65,55,45,35,25,12];// velocidade típica de um camião por classe (km/h)
+const LINK=[50,45,40,35,30,30,25,12];
+const CELL=0.02;// quadrícula do índice (graus)
+const td=new TextDecoder();
+
+function parse(name,buf){
+ const dv=new DataView(buf);if(String.fromCharCode(...new Uint8Array(buf,0,4))!=='ERG1')throw new Error('Ficheiro de rotas inválido');
+ const hl=dv.getUint32(4,true),h=JSON.parse(td.decode(new Uint8Array(buf,8,hl)));
+ const g={name,cc:h.cc,h,N:h.N,A:h.A,E:h.E,bbox:h.bbox.map(v=>v/1e7),lhd:/^(GB|IE|MT|CY)$/.test(h.cc)};
+ const C={i32:Int32Array,u32:Uint32Array,u8:Uint8Array,f64:Float64Array,i16:Int16Array};if(h.v!==3)throw new Error('Mapa de rotas antigo: baixe-o outra vez');
+ for(const [k,[o,n,t]] of Object.entries(h.secs))g[k]=new C[t](buf,o,n);
+ // nó de partida de cada arco (para refazer o caminho)
+ // proibições de viragem: chave "troço de entrada|nó" → lista
+ g.rest=new Map();for(let i=0;i<g.rf.length;i++){const k=g.rf[i]*4294967296+g.rv[i];let L=g.rest.get(k);if(!L)g.rest.set(k,L=[]);L.push([g.rt[i],g.rk[i]])}
+ // nós sem saída (possível ligação a outro país)
+ g.junc=new Map();for(let i=0;i<g.jn.length;i++)g.junc.set(g.jn[i],g.jr[i]);
+ g.portal=new Set(g.pn);g.twin=new Map();
+ index(g);return g}
+
+function txt(g,i){if(!i)return'';return td.decode(g.tdat.subarray(g.toff[i],g.toff[i+1]))}
+
+// índice espacial: cada troço fica nas quadrículas por onde passam os seus pontos
+function index(g){
+ const x0=g.bbox[0],y0=g.bbox[1],nx=Math.ceil((g.bbox[2]-x0)/CELL)+1,ny=Math.ceil((g.bbox[3]-y0)/CELL)+1;g.ix={x0,y0,nx,ny};
+ const cellOf=(la,lo)=>Math.min(ny-1,Math.max(0,Math.floor((la/1e7-y0)/CELL)))*nx+Math.min(nx-1,Math.max(0,Math.floor((lo/1e7-x0)/CELL)));
+ const tmpC=[],tmpE=[];// pares (quadrícula, troço)
+ const ea=new Uint32Array(g.E),eb=new Uint32Array(g.E);// pontas de cada troço
+ for(let n=0;n<g.N;n++)for(let a=g.first[n];a<g.first[n+1];a++){const e=g.edge[a],id=e&0x7fffffff;if(e>>>31){eb[id]=n;ea[id]=g.head[a]}else{ea[id]=n;eb[id]=g.head[a]}}
+ g.ea=ea;g.eb=eb;
+ // duas passagens (contar, depois preencher) para não gastar memória com uma lista temporária
+ const cnt=new Uint32Array(nx*ny+1);
+ const walk=fn=>{for(let e=0;e<g.E;e++){let last=-1;const add=c=>{if(c!==last){fn(c,e);last=c}};const A=g.ea[e];let x=Math.round(g.lat[A]/10),y=Math.round(g.lon[A]/10);
+  add(cellOf(g.lat[A],g.lon[A]));for(let k=g.g0[e];k<g.g0[e+1];k++){x+=g.glat[k];y+=g.glon[k];add(cellOf(x*10,y*10))}add(cellOf(g.lat[g.eb[e]],g.lon[g.eb[e]]))}};
+ walk(c=>cnt[c+1]++);
+ for(let i=1;i<cnt.length;i++)cnt[i]+=cnt[i-1];
+ const pos=cnt.slice(0,nx*ny),list=new Uint32Array(cnt[nx*ny]);walk((c,e)=>{list[pos[c]++]=e});
+ g.ix.start=cnt;g.ix.list=list;g.ix.cellOf=cellOf}
+
+// pontos de um troço no sentido a→b, em graus
+function geom(g,e,rev){const A=g.ea[e],out=[[g.lat[A]/1e7,g.lon[A]/1e7]];let x=Math.round(g.lat[A]/10),y=Math.round(g.lon[A]/10);for(let k=g.g0[e];k<g.g0[e+1];k++){x+=g.glat[k];y+=g.glon[k];out.push([x/1e6,y/1e6])}out.push([g.lat[g.eb[e]]/1e7,g.lon[g.eb[e]]/1e7]);if(rev)out.reverse();return out}
+
+const R=6371008.8,rad=Math.PI/180;
+function hav(a,b,c,d){const p=(c-a)*rad,q=(d-b)*rad,s=Math.sin(p/2)**2+Math.cos(a*rad)*Math.cos(c*rad)*Math.sin(q/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(s)))}
+// projeção num segmento (aproximação plana local): devolve [distância m, t 0-1]
+function proj(la,lo,a,b){const kx=Math.cos(la*rad)*111320,ky=110540,ax=(a[1]-lo)*kx,ay=(a[0]-la)*ky,bx=(b[1]-lo)*kx,by=(b[0]-la)*ky,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;let t=L?-(ax*dx+ay*dy)/L:0;t=Math.max(0,Math.min(1,t));const x=ax+t*dx,y=ay+t*dy;return[Math.sqrt(x*x+y*y),t]}
+
+// troço mais próximo de um ponto, que o camião possa usar
+function snap(la,lo,ok,maxD=800){let best=null;
+ for(let gi=0;gi<G.length;gi++){const g=G[gi],b=g.bbox;if(la<b[1]-.05||la>b[3]+.05||lo<b[0]-.05||lo>b[2]+.05)continue;
+  const ix=g.ix,cx=Math.floor((lo-ix.x0)/CELL),cy=Math.floor((la-ix.y0)/CELL),seen=new Set();
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=cx+dx,Y=cy+dy;if(X<0||Y<0||X>=ix.nx||Y>=ix.ny)continue;const c=Y*ix.nx+X;
+   for(let k=ix.start[c];k<ix.start[c+1];k++){const e=ix.list[k];if(seen.has(e))continue;seen.add(e);if(!ok(g,e))continue;
+    const P=geom(g,e,false);let acc=0;const tot=g.len[e]/10;let segL=[];for(let i=0;i<P.length-1;i++)segL.push(hav(P[i][0],P[i][1],P[i+1][0],P[i+1][1]));const sum=segL.reduce((s,x)=>s+x,0)||1;
+    for(let i=0;i<P.length-1;i++){const [d,t]=proj(la,lo,P[i],P[i+1]);if(d<maxD&&(!best||d<best.d))best={g:gi,e,d,f:(acc+t*segL[i])/sum,pt:[P[i][0]+(P[i+1][0]-P[i][0])*t,P[i][1]+(P[i+1][1]-P[i][1])*t],seg:i,brg:brgOf(P[i],P[i+1])};acc+=segL[i]}}}}
+ return best}
+function brgOf(a,b){const y=Math.sin((b[1]-a[1])*rad)*Math.cos(b[0]*rad),x=Math.cos(a[0]*rad)*Math.sin(b[0]*rad)-Math.sin(a[0]*rad)*Math.cos(b[0]*rad)*Math.cos((b[1]-a[1])*rad);return(Math.atan2(y,x)/rad+360)%360}
+
+// liga nós sem saída de um país ao mesmo ponto na rede do país vizinho (mesmas coordenadas)
+function linkPortals(){for(let i=0;i<G.length;i++){const g=G[i];g.twin.clear();
+ for(let j=0;j<G.length;j++){if(i===j)continue;const h=G[j],b=h.bbox;
+  for(const n of g.pn){const la=g.lat[n]/1e7,lo=g.lon[n]/1e7;if(la<b[1]||la>b[3]||lo<b[0]||lo>b[2])continue;
+   const c=h.ix.cellOf(g.lat[n],g.lon[n]);for(let k=h.ix.start[c];k<h.ix.start[c+1];k++){const e=h.ix.list[k];
+    for(const m of [h.ea[e],h.eb[e]])if(h.lat[m]===g.lat[n]&&h.lon[m]===g.lon[n]){let L=g.twin.get(n);if(!L)g.twin.set(n,L=[]);if(!L.some(x=>x[0]===j&&x[1]===m))L.push([j,m])}}}}}}
+
+// ===== cálculo da rota =====
+class Heap{constructor(){this.k=new Float64Array(1<<16);this.v=new Float64Array(1<<16);this.n=0}
+ push(k,v){if(this.n===this.k.length){const a=new Float64Array(this.n*2);a.set(this.k);this.k=a;const b=new Float64Array(this.n*2);b.set(this.v);this.v=b}
+  let i=this.n++;const K=this.k,V=this.v;while(i>0){const p=(i-1)>>1;if(K[p]<=k)break;K[i]=K[p];V[i]=V[p];i=p}K[i]=k;V[i]=v}
+ pop(){const K=this.k,V=this.v,top=V[0];this.topK=K[0];const n=--this.n;if(n>0){const k=K[n],v=V[n];let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&K[c+1]<K[c])c++;if(K[c]>=k)break;K[i]=K[c];V[i]=V[c];i=c}K[i]=k;V[i]=v}return top}}
+
+const SH=2**28;// estado = rede × 2^28 + arco
+function route(o){
+ const p=o.prof||{},W=+p.w||40,Hh=+p.h||4,Wi=+p.wi||2.55,Ln=+p.l||16.5,heavy=W>3.5,cap=o.cap||90,av=o.avoid||{},lhd=!!o.lhd;
+ const usable=(g,e)=>{const f=g.flags[e];if(heavy&&(f&F_NOHGV))return false;if(g.mw[e]&&g.mw[e]/2<W-.05)return false;if(g.mh[e]&&g.mh[e]/10<Hh-.005)return false;
+  if(g.mwi[e]&&g.mwi[e]/10<Wi-.005)return false;if(g.ml[e]&&g.ml[e]/10<Ln-.05)return false;if(av.ferry&&(f&F_FERRY))return false;return true};
+ const usableDest=(g,e)=>usable(g,e)||!!(g.flags[e]&(F_NOHGV));// no destino deixa entrar em ruas "só pesados com destino"
+ const pts=[o.from,...(o.vias||[]),o.to];
+ const legs=[];let head=o.head;
+ for(let i=0;i<pts.length-1;i++){
+  const a=snap(pts[i].lat,pts[i].lng,usable,i===0?1500:800),b=snap(pts[i+1].lat,pts[i+1].lng,usable,1500);
+  if(!a)throw new Error(i===0?'A partida fica fora dos mapas de rotas guardados no tablet.':'Um ponto de passagem fica fora dos mapas de rotas guardados.');
+  if(!b)throw new Error(snap(pts[i+1].lat,pts[i+1].lng,()=>true,1500)?'O destino fica numa rua proibida para este camião (peso, altura, largura ou comprimento).':'O destino fica fora dos mapas de rotas guardados no tablet.');
+  let r=null;for(const prune of [true,false]){r=search(a,b,{usable,cap,av,lhd,head:i===0?head:null,prune});if(r)break}
+  if(!r)throw new Error('Não há rota possível sem rede para este camião entre estes pontos.');
+  legs.push(r);head=null}
+ return assemble(legs,o)}
+
+function cost(g,e,cap,av){const f=g.flags[e],L=g.len[e]/10;
+ if(f&F_FERRY)return L/(15/3.6)+1800;
+ let v=(f&F_LINK)?LINK[g.cls[e]]:TYP[g.cls[e]];const s=g.spd[e];if(s)v=Math.min(v,s*.95);v=Math.max(5,Math.min(v,cap));
+ let t=L/(v/3.6);if(f&F_DEST)t=t*3+120;if(av.toll&&(f&F_TOLL))t*=6;if(av.tunnel&&(f&F_TUNNEL))t*=8;return t}
+const ang=(bin,bout)=>((bout-bin+384)%256)-128;// -128..127 (direita > 0)
+function turnCost(d,lhd){const a=Math.abs(d)*1.40625;const right=lhd?d<0:d>0;if(a<25)return 0;if(a<50)return 3;if(a<130)return right?8:16;return right?35:50}
+
+function search(A,B,cfg){
+ const {usable,cap,av,lhd,prune}=cfg;
+ const gs=new Set([A.g,B.g]);// redes em jogo: as duas pontas + as que ficam entre elas
+ const lo=Math.min(A.pt[1],B.pt[1])-.5,hi=Math.max(A.pt[1],B.pt[1])+.5,la0=Math.min(A.pt[0],B.pt[0])-.5,la1=Math.max(A.pt[0],B.pt[0])+.5;
+ G.forEach((g,i)=>{const b=g.bbox;if(b[0]<hi&&b[2]>lo&&b[1]<la1&&b[3]>la0)gs.add(i)});
+ const D=new Map(),PR=new Map(),PG=new Map();gs.forEach(i=>{D.set(i,new Float32Array(G[i].A).fill(Infinity));PR.set(i,new Int32Array(G[i].A).fill(-1));PG.set(i,new Uint8Array(G[i].A))});
+ const setP=(gi,a,s)=>{if(s<0){PR.get(gi)[a]=s;return}const g2=Math.floor(s/SH);PR.get(gi)[a]=s-g2*SH;PG.get(gi)[a]=g2};
+ const getP=(gi,a)=>{const v=PR.get(gi)[a];return v<0?v:PG.get(gi)[a]*SH+v};
+ const heap=new Heap(),tla=B.pt[0],tlo=B.pt[1],VMAX=Math.min(cap,90)/3.6;
+ const hx=(g,n)=>hav(g.lat[n]/1e7,g.lon[n]/1e7,tla,tlo)/VMAX;
+ const near=(g,n)=>{const la=g.lat[n]/1e7,lo2=g.lon[n]/1e7;return hav(la,lo2,A.pt[0],A.pt[1])<12000||hav(la,lo2,tla,tlo)<12000};
+ // partida: entra no troço onde está o camião, num sentido ou no outro
+ const ga=G[A.g];
+ // arcos do troço A: procurar nos dois nós
+ const arcsOfEdge=(g,e)=>{const r=[];for(const n of [g.ea[e],g.eb[e]])for(let a=g.first[n];a<g.first[n+1];a++)if((g.edge[a]&0x7fffffff)===e)r.push(a);return r};
+ // custo de um arco que sai do nó n do troço e no sentido rev (fração já percorrida)
+ for(const a of arcsOfEdge(ga,A.e)){const rev=ga.edge[a]>>>31,frac=rev?A.f:1-A.f,c=cost(ga,A.e,cap,av)*frac;
+  let pen=0;if(cfg.head!=null&&!isNaN(cfg.head)){const eb=rev?(A.brg+180)%360:A.brg,dd=Math.abs(((eb-cfg.head)+540)%360-180);if(dd>100)pen=90}
+  const k=c+pen;const d=D.get(A.g);if(k<d[a]){d[a]=k;setP(A.g,a,-2);heap.push(k+hx(ga,ga.head[a]),A.g*SH+a)}}
+ const gb=G[B.g],endArcs=new Map();for(const a of arcsOfEdge(gb,B.e)){const rev=gb.edge[a]>>>31;endArcs.set(a,rev?1-B.f:B.f)}// fração do troço B até ao destino, entrando pelo início do arco
+ let best=Infinity,bestS=-1,bestDirect=false;
+ // mesmo troço, à frente
+ if(A.g===B.g&&A.e===B.e){for(const a of arcsOfEdge(ga,A.e)){const rev=ga.edge[a]>>>31,fa=rev?1-A.f:A.f,fb=rev?1-B.f:B.f;if(fb>=fa){const c=cost(ga,A.e,cap,av)*(fb-fa);if(c<best){best=c;bestS=A.g*SH+a;bestDirect=true}}}}
+ let pops=0;
+ while(heap.n){const s=heap.pop(),kk=heap.topK;const gi=Math.floor(s/SH),a=s-gi*SH,g=G[gi],d=D.get(gi),k=d[a];
+  if(kk-hx(g,g.head[a])>k+1e-3)continue;// entrada velha
+  if(k+hx(g,g.head[a])>=best)break;
+  if(++pops>6e6)break;
+  const n=g.head[a],ein=g.edge[a]&0x7fffffff,rin=g.edge[a]>>>31,bin=rin?(g.b0[ein]+128)&255:g.b1[ein];
+  // nós seguintes (no próprio país e, se for fronteira, no vizinho)
+  const nodes=[[gi,n]];if(g.portal.has(n)){const tw=g.twin.get(n);if(tw)for(const x of tw)if(gs.has(x[0]))nodes.push(x)}
+  const rl=g.rest.get(ein*4294967296+n);let only=null;if(rl){only=rl.filter(x=>x[1]===1).map(x=>x[0]);if(!only.length)only=null}
+  for(const [hj,m] of nodes){const h=G[hj],dh=D.get(hj);const deg=h.first[m+1]-h.first[m];
+   for(let b=h.first[m];b<h.first[m+1];b++){const e=h.edge[b]&0x7fffffff,rv=h.edge[b]>>>31;
+    if(hj===gi&&e===ein&&deg>1)continue;// meia-volta só em becos
+    if(hj===gi&&rl){if(only&&!only.includes(e))continue;if(rl.some(x=>x[1]===0&&x[0]===e))continue}
+    const isEnd=hj===B.g&&endArcs.has(b);
+    if(!usable(h,e))continue;
+    if(prune&&h.cls[e]>=5&&!(h.flags[e]&F_ROUND)&&!near(h,h.head[b])&&!near(h,m))continue;
+    const bout=rv?(h.b1[e]+128)&255:h.b0[e];let tc=deg>2||hj!==gi?turnCost(ang(bin,bout),h.lhd):0;if(hj===gi&&e===ein)tc=60;
+    const c=cost(h,e,cap,av);
+    if(isEnd){const t=k+tc+c*endArcs.get(b);if(t<best){best=t;bestS=hj*SH+b;bestDirect=false;if(k+tc+c<dh[b]){dh[b]=k+tc+c;setP(hj,b,s)}}}
+    const nk=k+tc+c;if(nk<dh[b]){dh[b]=nk;setP(hj,b,s);heap.push(nk+hx(h,h.head[b]),hj*SH+b)}}}}
+ if(bestS<0)return null;
+ // refazer o caminho
+ const path=[];let s=bestS;
+ if(!bestDirect){let guard=0;path.push(s);for(;;){const gi=Math.floor(s/SH),a=s-gi*SH,pv=getP(gi,a);if(pv<0)break;s=pv;path.push(s);if(++guard>5e6)break}path.reverse()}
+ else path.push(s);
+ return{path,A,B,time:best,direct:bestDirect}}
+
+// junta os troços num percurso com pontos, instruções e atributos
+function assemble(legs,o){
+ const pts=[],segs=[];// segs: {i0 (índice do 1.º ponto), g, e, rev}
+ const push=(p)=>{const L=pts[pts.length-1];if(L&&Math.abs(L[0]-p[0])<1e-7&&Math.abs(L[1]-p[1])<1e-7)return;pts.push(p)};
+ const ends=[];
+ for(const lg of legs){const {path,A,B}=lg;
+  path.forEach((s,j)=>{const gi=Math.floor(s/SH),a=s-gi*SH,g=G[gi],e=g.edge[a]&0x7fffffff,rev=g.edge[a]>>>31;let P=geom(g,e,!!rev);
+   // corta o primeiro troço no ponto de partida e o último no destino
+   const cut=(P,snapS,fromStart)=>{const n=P.length;const i=rev?(n-2-snapS.seg):snapS.seg;return fromStart?[snapS.pt,...P.slice(i+1)]:[...P.slice(0,i+1),snapS.pt]};
+   if(j===0&&gi===A.g&&e===A.e)P=cut(P,A,true);
+   if(j===path.length-1&&gi===B.g&&e===B.e){if(lg.direct||(j===0&&gi===A.g&&e===A.e)){const P2=geom(g,e,!!rev),n=P2.length,ia=rev?n-2-A.seg:A.seg,ib=rev?n-2-B.seg:B.seg;P=[A.pt,...P2.slice(ia+1,ib+1),B.pt]}else P=cut(P,B,false)}
+   segs.push({i0:Math.max(0,pts.length-1),g:gi,e,rev});P.forEach(push)});
+  ends.push(pts.length-1)}
+ // atributos por ponto e instruções
+ const acts=[];const nm=sg=>{const g=G[sg.g];return{name:txt(g,g.name[sg.e]),ref:nref(txt(g,g.ref[sg.e])),cls:g.cls[sg.e],fl:g.flags[sg.e],cc:g.cc}};
+ const info=segs.map(nm);
+ acts.push({action:'depart',idx:0,road:info[0]?road(info[0]):''});
+ for(let k=1;k<segs.length;k++){const p=segs[k-1],q=segs[k],gp=G[p.g],gq=G[q.g],ip=info[k-1],iq=info[k];
+  const bin=p.rev?(gp.b0[p.e]+128)&255:gp.b1[p.e],bout=q.rev?(gq.b1[q.e]+128)&255:gq.b0[q.e],d=ang(bin,bout),deg=gq.first[(q.rev?gq.eb:gq.ea)[q.e]+1]-gq.first[(q.rev?gq.eb:gq.ea)[q.e]];
+  const node=q.rev?gq.eb[q.e]:gq.ea[q.e];
+  const idx=q.i0;const A=Math.abs(d)*1.40625,dir=d>0?'right':'left';
+  // rotunda: avisa à entrada e conta as saídas até sair
+  if((iq.fl&F_ROUND)&&!(ip.fl&F_ROUND)){let n=0,j=k,exitK=-1;for(;j<segs.length;j++){const s=segs[j],gs=G[s.g];if(!(gs.flags[s.e]&F_ROUND)){exitK=j;break}
+    // saídas neste nó (fim do troço da rotunda): arcos que saem para fora da rotunda
+    const nn=s.rev?gs.ea[s.e]:gs.eb[s.e];let ex=0;for(let b=gs.first[nn];b<gs.first[nn+1];b++){const e2=gs.edge[b]&0x7fffffff;if(!(gs.flags[e2]&F_ROUND)&&!(e2===s.e))ex++}if(ex)n++}
+   if(exitK<0)continue;const to=info[exitK];
+   acts.push({action:'roundaboutExit',direction:'right',exit:n||undefined,idx,road:road(to),next:to.ref||'',instruction:rbI(n,to)});k=exitK;continue}
+  if(ip.fl&F_ROUND)continue;
+  // escolha neste nó?
+  let alt=0;for(let b=gq.first[node];b<gq.first[node+1];b++){const e2=gq.edge[b]&0x7fffffff;if(e2!==p.e&&e2!==q.e)alt++}
+  const sameRoad=(ip.ref&&ip.ref===iq.ref)||(!ip.ref&&!iq.ref&&ip.name&&ip.name===iq.name);
+  if((iq.fl&F_FERRY)&&!(ip.fl&F_FERRY)){acts.push({action:'continue',direction:'middle',idx,road:road(iq),instruction:'Apanhe o ferry'+(iq.name&&iq.name!=='Ferry'?' '+iq.name:'')+'.'});continue}
+  if(!alt&&A<100)continue;
+  const hiP=ip.cls<=1&&!(ip.fl&F_LINK),hiQ=iq.cls<=1&&!(iq.fl&F_LINK);
+  if(hiP&&(iq.fl&F_LINK)&&alt){const jr=gq.junc.get(node),exitNo=jr?txt(gq,jr):(/^\d{1,3}[A-Z]?$/.test(iq.ref)?iq.ref:'');
+   let dst='';for(let j=k;j<Math.min(segs.length,k+6)&&!dst;j++){const sj=segs[j],gj=G[sj.g];if(!(gj.flags[sj.e]&F_LINK))break;dst=txt(gj,gj.dst[sj.e])}
+   const lab=dst?nref(dst).split(/\s*\/\s*/).filter(Boolean).slice(0,4):[];const to=lab.length?' para '+lab.join(' / '):towards(iq,segs,info,k);
+   acts.push({action:'exit',direction:dir,idx,road:road(iq),next:(lab.find(x=>/^[A-Z]{1,3}[- ]?\d/.test(x))||'').replace(/^([A-Z]{1,3})[- ]/,'$1'),exitNo,
+    sign:lab.length?lab.map(x=>/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?$/.test(x)?{routeNumber:{value:nref(x)}}:{name:{value:x}}):null,
+    instruction:exitNo?`Saia na saída ${exitNo}${to}.`:`Saia à ${pd(dir)}${to}.`});continue}
+  if((ip.fl&F_LINK)&&hiQ){if(alt&&A>=12)acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:`Mantenha-se à ${pd(dir)} para ${road(iq)||'a autoestrada'}.`});else acts.push({action:'ramp',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:`Entre na ${road(iq)||'autoestrada'}.`,silentish:1});continue}
+  if(!alt)continue;
+  if(A<25){if(!sameRoad&&(iq.ref||iq.name)&&(ip.ref!==iq.ref)&&iq.cls<=4&&lasts(segs,info,k,1000))acts.push({action:'continue',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:`Continue pela ${road(iq)}.`});
+   else if(alt&&A>=8&&!(sameRoad&&hiQ)&&!rejoin(segs,info,k,ip)&&forkLike(gq,node,p.e,q.e,bin))acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:`Mantenha-se à ${pd(dir)}${iq.ref||iq.name?' para '+road(iq):''}.`});continue}
+  if(A>=160){acts.push({action:'uTurn',direction:dir,idx,road:road(iq),instruction:'Faça inversão de marcha.'});continue}
+  const sev=A<50?'light':A<130?'quite':'heavy';
+  acts.push({action:'turn',direction:dir,severity:sev,idx,road:road(iq),next:iq.ref||'',instruction:`${sev==='light'?'Vire ligeiramente':sev==='heavy'?'Vire apertado':'Vire'} à ${pd(dir)}${iq.ref||iq.name?(iq.cls<=4&&iq.ref?' para a ':' para ')+road(iq):''}.`})}
+ acts.push({action:'arrive',idx:pts.length-1,instruction:'Chegou ao destino.'});
+ // por ponto: limite, país, estrada, portagem, túnel
+ const per=[];segs.forEach((s,k)=>{const g=G[s.g],e=s.e,i1=k+1<segs.length?segs[k+1].i0:pts.length-1;const L=g.len[e]/10;per.push({i0:s.i0,i1,t:cost(g,e,o.cap||90,{}),L,lim:g.spd[e]||0,cc:g.cc,road:road(info[k]),toll:!!(g.flags[e]&F_TOLL),tun:!!(g.flags[e]&F_TUNNEL)})});
+ return{pts,acts,per,ends}}
+const nref=r=>r.replace(/\b([A-Z]{1,3})[ -](\d{1,4}[A-Z]?)\b/g,'$1$2');
+function road(i){const ref=nref(i.ref||'');return ref&&i.name&&i.cls>=3?i.name+' ('+ref+')':ref||i.name||''}
+function rejoin(segs,info,k,ip){if(!ip.ref&&!ip.name)return false;let L=0;for(let j=k;j<segs.length;j++){const i=info[j];if(j>k&&((ip.ref&&i.ref===ip.ref)||(!ip.ref&&i.name===ip.name)))return true;L+=G[segs[j].g].len[segs[j].e]/10;if(L>800)return false}return false}
+function lasts(segs,info,k,m){const r=road(info[k]);let L=0;for(let j=k;j<segs.length&&road(info[j])===r;j++){const g=G[segs[j].g];L+=g.len[segs[j].e]/10;if(L>=m)return true}return false}
+function pd(d){return d==='right'?'direita':'esquerda'}
+function rbI(n,to){const r=road(to);return(n&&n<=8?`Na rotunda, saia na ${n}.ª saída`:'Na rotunda, siga')+(r?' para '+r:'')+'.'}
+function towards(iq,segs,info,k){for(let j=k;j<Math.min(segs.length,k+12);j++){const i=info[j];if(!(i.fl&F_LINK)&&(i.ref||i.name))return' para '+road(i)}return iq.name?' para '+iq.name:''}
+function forkLike(g,node,ein,eout,bin){let n=0;for(let b=g.first[node];b<g.first[node+1];b++){const e=g.edge[b]&0x7fffffff;if(e===ein)continue;const rv=g.edge[b]>>>31,bo=rv?(g.b1[e]+128)&255:g.b0[e];if(Math.abs(ang(bin,bo))*1.40625<40)n++}return n>=2}
+
+// ===== pesquisa sem rede: localidades e ruas =====
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+function search2(q,near){const Q=norm(q);if(Q.length<2)return[];const words=Q.split(' ');const out=[];
+ for(let gi=0;gi<G.length;gi++){const g=G[gi];if(!g.sNorm){g.sNorm=new Array(g.sname.length);}
+  const places=[];// para "rua X, cidade"
+  for(let i=0;i<g.sname.length;i++){let s=g.sNorm[i];if(s==null)s=g.sNorm[i]=norm(txt(g,g.sname[i]));
+   let sc=0,all=true,used=0;for(const w of words){if((' '+s).includes(' '+w)){used++;sc+=w.length}else all=false}
+   if(!used)continue;const k=g.skind[i];const la=g.slat[i]/1e7,lo=g.slon[i]/1e7;
+   if(all&&s===Q)sc+=20;else if(all&&s.startsWith(Q))sc+=10;
+   if(k!==9&&used)places.push({i,used,la,lo,k,s});
+   if(!all)continue;
+   sc+=[12,9,6,4,2,0,0,0,0,3][k];if(near)sc-=Math.min(15,hav(la,lo,near.lat,near.lng)/40000);
+   out.push({sc,title:txt(g,g.sname[i]),kind:k,lat:la,lng:lo,cc:g.cc})}
+  // "rua das flores porto": rua com parte das palavras perto de uma localidade com as restantes
+  if(words.length>1&&places.length){const SW=new Set(['de','da','do','dos','das','e','la','le','el','les','del']),GEN=new Set(['rua','avenida','av','estrada','travessa','largo','praca','calle','rue','road','street','zona','industrial','de','da','do','dos','das']);
+   const pl=places.filter(p=>p.k<=4&&p.s.split(' ').every(w=>w.length<2||SW.has(w)||words.includes(w))).sort((a,b)=>a.k-b.k).slice(0,20);
+   for(const p of pl){const pw=new Set(p.s.split(' '));const rest=words.filter(w=>!pw.has(w));if(!rest.some(w=>w.length>=3&&!GEN.has(w)))continue;
+    for(let i=0;i<g.sname.length;i++){if(g.skind[i]!==9)continue;const s=' '+g.sNorm[i];if(!rest.every(w=>s.includes(' '+w)))continue;const la=g.slat[i]/1e7,lo=g.slon[i]/1e7;const d=hav(la,lo,p.la,p.lo);if(d>(p.k<=1?12000:4000))continue;
+     out.push({sc:12+rest.join('').length+p.s.length+[8,6,3,2,1][p.k]-d/2000,title:txt(g,g.sname[i])+', '+txt(g,g.sname[p.i]),kind:9,lat:la,lng:lo,cc:g.cc})}}}}
+ out.sort((a,b)=>b.sc-a.sc);const seen=new Set(),res=[];for(const x of out){const k=x.title+'|'+Math.round(x.lat*20)+'|'+Math.round(x.lng*20);if(seen.has(k))continue;seen.add(k);res.push(x);if(res.length>=12)break}
+ // ruas: junta o nome da localidade mais próxima
+ res.forEach(x=>{if(x.kind!==9||x.title.includes(', '))return;let best=null,bd=8000;for(const g of G){for(let i=0;i<g.skind.length;i++){const k=g.skind[i];if(k>2)continue;const d=hav(x.lat,x.lng,g.slat[i]/1e7,g.slon[i]/1e7)*(k===0?.5:k===1?.8:1);if(d<bd){bd=d;best=txt(g,g.sname[i])}}}if(best)x.title+=', '+best});
+ return res}
+
+// nome da estrada num ponto (sem rede): o troço mais próximo
+function where(la,lo){const s=snap(la,lo,()=>true,60);if(!s)return null;const g=G[s.g];return{name:txt(g,g.name[s.e]),ref:txt(g,g.ref[s.e]),lim:g.spd[s.e]||0,cc:g.cc,d:s.d}}
+
+self.onmessage=e=>{const m=e.data;let r,err;
+ try{
+  if(m.op==='load'){const i=G.findIndex(g=>g.name===m.name);const g=parse(m.name,m.buf);if(i>=0)G[i]=g;else G.push(g);linkPortals();r={name:m.name,cc:g.cc,N:g.N,E:g.E,built:g.h.built,bbox:g.bbox}}
+  else if(m.op==='unload'){const i=G.findIndex(g=>g.name===m.name);if(i>=0)G.splice(i,1);linkPortals();r=true}
+  else if(m.op==='route'){const t=Date.now();r=route(m);r.ms=Date.now()-t}
+  else if(m.op==='search')r=search2(m.q,m.near);
+  else if(m.op==='where')r=where(m.lat,m.lng);
+  else if(m.op==='info')r=G.map(g=>({name:g.name,cc:g.cc,built:g.h.built,bbox:g.bbox}));
+ }catch(x){err=x.message||String(x)}
+ self.postMessage({id:m.id,r,err})};

@@ -575,6 +575,11 @@ dialog[open]::backdrop{background:#05070acc}
  <div id="omList"></div>
  <p class="hint" style="margin:8px 0 4px">Baixar mapa de um país (OpenStreetMap). Use Wi-Fi e deixe a app aberta até acabar:</p><div class="chips" id="omDl" style="padding:0 0 6px"></div><div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="omImpBtn">Importar mapa (.pmtiles)</button><input class="file" type="file" id="omFile" accept=".pmtiles,application/octet-stream"></div>
  <div class="bar2" id="omBar" hidden><i id="omBarI"></i></div><div class="msg" id="omMsg"></div>
+ <h3 class="sh" style="margin-top:14px"><i class="sic">🧭</i>Rotas sem rede</h3>
+ <p class="hint" style="margin:0 0 6px">Sem internet, a rota de camião é calculada no próprio tablet com estes mapas de estradas (OpenStreetMap): respeita peso, altura, largura e comprimento quando a estrada tem essa informação, e as proibições de virar. Sem trânsito, acidentes nem pesquisa online. Quando a rede volta, a app passa sozinha para a rota da HERE.</p>
+ <div id="rtList"></div><p class="hint" style="margin:8px 0 4px">Baixar rotas de um país (use Wi-Fi):</p><div class="chips" id="rtDl" style="padding:0 0 6px"></div>
+ <div class="bar2" id="rtBar" hidden><i id="rtBarI"></i></div><div class="msg" id="rtMsg"></div>
+ <label class="chk"><input type="checkbox" id="sOffMode"><span><b>Modo sem rede</b><br>A app funciona como se não houvesse internet: mapa do tablet, rotas calculadas no tablet e pesquisa só nos mapas guardados. Trânsito, pesquisa online, tempo, IA e voz natural ficam desligados. Útil com rede fraca ou para poupar dados.</span></label>
  <label class="chk"><input type="checkbox" id="sOmForce"><span><b>Usar o mapa do tablet sempre que houver mapa da zona</b><br>Com ou sem rede. A rota, o trânsito, os acidentes e as estradas cortadas continuam a vir da internet por cima. Onde não houver mapa guardado usa o mapa HERE.</span></label>
  </div>
  <div class="sbox" id="sg-src"><h3 class="sh"><i class="sic">🌐</i>Fontes de dados</h3>
@@ -1086,10 +1091,11 @@ let autoWant=null;const autoNight=()=>{if(!store.get('autoNight',true))return;co
 setInterval(autoNight,60000);setTimeout(autoNight,3000);
 
 /* HERE */
-const api=async url=>{let r;try{r=await fetch(url+'&apiKey='+encodeURIComponent(key))}catch{throw new Error('Sem ligação à internet. Tente quando houver rede.')}const d=await r.json().catch(()=>({}));
+const api=async url=>{let r;try{r=await fetch(url+'&apiKey='+encodeURIComponent(key),/router\.hereapi/.test(url)&&AbortSignal.timeout?{signal:AbortSignal.timeout(25000)}:undefined)}catch{throw new Error('Sem ligação à internet. Tente quando houver rede.')}const d=await r.json().catch(()=>({}));
  if(r.status===429)throw new Error('A HERE recusou: limite de pedidos da chave esgotado. Tente mais tarde.');if(r.status===401||r.status===403){const why=String(d.error_description||d.title||'');if(/limit|quota|plan|exceed/i.test(why))throw new Error('A HERE recusou: limite da chave esgotado ('+why.slice(0,80)+').');throw new Error('A chave HERE foi recusada. Mude-a em Configurações → Outros → Mudar chave HERE.')}
  if(!r.ok)throw new Error(d.title||'Erro da HERE');return d};
-const geocode=async q=>{if(useTT())return geocodeTT(q);const d=await api(`https://geocode.search.hereapi.com/v1/geocode?q=${encodeURIComponent(q)}&lang=pt-PT&limit=1`);if(!d.items?.length)throw new Error('Não encontrei: '+q);return d.items[0]};
+const geocode=async q=>{if(offNow()){const L=await findOff(q,herePos()).catch(()=>[]);if(!L.length)throw new Error('Sem rede: não encontrei '+q+' nos mapas do tablet.');return{position:L[0].pos,address:{label:L[0].nm},title:L[0].nm}}
+ if(useTT())return geocodeTT(q);const d=await api(`https://geocode.search.hereapi.com/v1/geocode?q=${encodeURIComponent(q)}&lang=pt-PT&limit=1`);if(!d.items?.length)throw new Error('Não encontrei: '+q);return d.items[0]};
 const here=()=>new Promise((res,rej)=>{
  const last=()=>{try{const g=JSON.parse(localStorage.getItem('er.lastGps')||'null');return g&&Date.now()-(g.t||0)<30*60e3?g:null}catch{return null}};
  if(!navigator.geolocation){const g=last();return g?res(g):rej(new Error('Este aparelho não tem GPS no navegador.'))}
@@ -1098,7 +1104,10 @@ const here=()=>new Promise((res,rej)=>{
   {enableHighAccuracy:true,timeout:10000,maximumAge:120000})});
 /* túneis da rota (HERE: atributo "tunnel" de cada troço; TomTom: secção TUNNEL) em metros desde a partida */
 const tunIv=(tun,cum)=>{const out=[];let cur=null;tun.forEach(x=>{const al=cum[Math.min(x.i,cum.length-1)];if(x.t&&!cur){cur={a:al,b:null};out.push(cur)}else if(!x.t&&cur){cur.b=al;cur=null}});if(cur)cur.b=cum[cum.length-1];return out.filter(t=>t.b-t.a>=80)};
-const fetchRoute=async(from,head,alts)=>{
+/* sem rede (ou com o "Modo sem rede"), a rota é calculada no tablet; se a HERE/TomTom não responder por falta de rede, também */
+const fetchRoute=async(from,head,alts)=>{if(offNow()&&await rtHas(from))return fetchRouteOff(from,head,alts);
+ try{return await fetchRouteNet(from,head,alts)}catch(e){if(/Sem ligação/.test(e.message)&&await rtHas(from))return fetchRouteOff(from,head,alts);throw e}};
+const fetchRouteNet=async(from,head,alts)=>{
  if(useTT())return fetchRouteTT(from,head,alts);
  const p=P();const o=`${from.lat},${from.lng}`+(head!=null&&!isNaN(head)?`;course=${Math.round(head)}`:'');
  const q=new URLSearchParams({transportMode:'truck',origin:o,destination:`${dest.position.lat},${dest.position.lng}`,
@@ -1560,7 +1569,7 @@ const restoreTrip=()=>{const tr=store.get('trip',null);if(!tr)return;if(Date.now
 /* rede: aviso quando cai, recalcula quando volta */
 const netShow=()=>{$('net').hidden=navigator.onLine};
 addEventListener('offline',()=>{netShow();toast('Sem rede. A navegação continua com a rota guardada.')});
-addEventListener('online',()=>{netShow();toast('Rede de volta');if(nav.on&&nav.needRe){nav.needRe=0;nav.warned.offline=0;say('Rede de volta. A recalcular.');plan(nav.pos,'desvio')}else if(rt&&dest)plan(nav.on?nav.pos:null,'trafego')});
+addEventListener('online',()=>{netShow();toast('Rede de volta');if(rt?.off&&dest){nav.needRe=0;nav.warned.offline=0;plan(nav.on?nav.pos:null,'trafego')}else if(nav.on&&nav.needRe){nav.needRe=0;nav.warned.offline=0;say('Rede de volta. A recalcular.');plan(nav.pos,'desvio')}else if(rt&&dest)plan(nav.on?nav.pos:null,'trafego')});
 
 /* mapas sem rede: ficheiros PMTiles (OpenStreetMap, esquema Protomaps) guardados no tablet (OPFS) e desenhados com MapLibre */
 /* rede fraca: se os mosaicos do mapa HERE demoram muito ou falham, passa para o mapa do tablet (se houver) até a rede melhorar */
@@ -1576,6 +1585,74 @@ let ttVec=store.get('ttVec',true),omSrc='';let ttVecBad=0;const ttVecOn=()=>!!(m
 let omap=null,omOn=false,omForce=store.get('omForce',true),omArch=[],omTruck=null,omReady=null;
 const omDir=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle('maps',{create:true});
 const omFiles=async()=>{const out=[];try{for await(const [n,h] of (await omDir()).entries())if(h.kind==='file'&&n.endsWith('.pmtiles')){const f=await h.getFile();out.push({n,size:f.size,file:f})}}catch{}return out};
+/* ===== Rotas sem rede: calculadas no próprio tablet (rotas-worker.js) com as redes de estradas OpenStreetMap
+   de cada país (.erg), guardadas no tablet. Usadas quando não há rede, quando a HERE não responde, ou sempre
+   com o "Modo sem rede" ligado. Sem trânsito, sem acidentes, sem pesquisa online. ===== */
+const RT_CC={pt:'Portugal',es:'Espanha',fr:'França',gb:'Reino Unido',nl:'Holanda',be:'Bélgica'};
+const RT_URL=c=>`https://github.com/alecioraimundijunior-netizen/euroroute/releases/download/rotas/${c}.erg.gz`;
+const rtDir=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle('rotas',{create:true});
+const rtFiles=async()=>{const out=[];try{for await(const [n,h] of (await rtDir()).entries())if(h.kind==='file'&&n.endsWith('.erg')){const f=await h.getFile();out.push({n,size:f.size,file:f})}}catch{}return out};
+/* caixa de cada rede (para só carregar as que fazem falta: cada país ocupa memória) */
+let rtMeta=store.get('rtMeta',{});
+const rtHead=async f=>{const b=await f.slice(0,8200).arrayBuffer(),dv=new DataView(b);const h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,8,dv.getUint32(4,true))));return{bbox:h.bbox.map(v=>v/1e7),built:h.built,cc:h.cc}};
+let rtW=null,rtSeq=0;const rtCb=new Map(),rtLoaded=new Map();
+const rtCall=(m,tr)=>new Promise((ok,ko)=>{if(!rtW){rtW=new Worker('rotas-worker.js');rtW.onmessage=e=>{const c=rtCb.get(e.data.id);if(!c)return;rtCb.delete(e.data.id);e.data.err?c[1](new Error(e.data.err)):c[0](e.data.r)};
+  rtW.onerror=e=>{try{erLog(new Error('Rotas sem rede: '+(e.message||'o motor parou')))}catch{}rtCb.forEach(c=>c[1](new Error('O motor de rotas sem rede parou.')));rtCb.clear();rtW=null;rtLoaded.clear()}}
+ const id=++rtSeq;rtCb.set(id,[ok,ko]);rtW.postMessage({...m,id},tr||[])});
+/* carrega as redes cujas caixas tocam nos pontos pedidos (com margem); descarrega as outras se forem mais de 3 */
+const rtEnsure=async pts=>{const fs=await rtFiles();if(!fs.length)return 0;const need=[];
+ for(const f of fs){let m=rtMeta[f.n];if(!m||m.size!==f.size){try{m={...(await rtHead(f.file)),size:f.size};rtMeta[f.n]=m;store.set('rtMeta',rtMeta)}catch{continue}}
+  const b=m.bbox,lo=Math.min(...pts.map(p=>p.lng))-.3,hi=Math.max(...pts.map(p=>p.lng))+.3,la=Math.min(...pts.map(p=>p.lat))-.3,lb=Math.max(...pts.map(p=>p.lat))+.3;
+  if(b[0]<hi&&b[2]>lo&&b[1]<lb&&b[3]>la)need.push(f)}
+ const want=new Set(need.map(f=>f.n));
+ if(rtLoaded.size+need.filter(f=>!rtLoaded.has(f.n)).length>3)for(const n of [...rtLoaded.keys()])if(!want.has(n)){await rtCall({op:'unload',name:n});rtLoaded.delete(n)}
+ for(const f of need)if(!rtLoaded.has(f.n)){toast('A preparar as rotas sem rede ('+(RT_CC[f.n.replace(/\.erg$/,'')]||f.n)+')…');const buf=await f.file.arrayBuffer();await rtCall({op:'load',name:f.n,buf},[buf]);rtLoaded.set(f.n,1)}
+ return need.length};
+const rtHas=async p=>{const fs=await rtFiles();return fs.some(f=>{const b=rtMeta[f.n]?.bbox;return!b||(p&&p.lng>=b[0]-.05&&p.lng<=b[2]+.05&&p.lat>=b[1]-.05&&p.lat<=b[3]+.05)})};
+/* "Modo sem rede": a app comporta-se como se não houvesse internet (poupa dados, evita esperar por uma rede fraca) */
+let offMode=store.get('offMode',false);
+/* no Modo sem rede nada vai à internet (só a própria app, que está guardada no tablet) */
+{const f0=window.fetch.bind(window);window.fetch=(u,o)=>{try{if(offMode){const url=new URL(typeof u==='string'?u:u.url,location.href);if(url.origin!==location.origin)return Promise.reject(new TypeError('Modo sem rede'))}}catch{}return f0(u,o)}}
+try{const d=Object.getOwnPropertyDescriptor(Navigator.prototype,'onLine');if(d&&d.get)Object.defineProperty(navigator,'onLine',{configurable:true,get(){return !offMode&&d.get.call(navigator)}})}catch{}
+const setOffMode=v=>{offMode=!!v;store.set('offMode',offMode);try{if($('sOffMode'))$('sOffMode').checked=offMode}catch{}dispatchEvent(new Event(offMode?'offline':'online'))};
+const offNow=()=>!navigator.onLine;
+/* percurso do motor → mesmo formato das rotas da HERE */
+const buildOff=(r,st)=>{const pts=r.pts.map(p=>({lat:p[0],lng:p[1]})),n=pts.length,cum=[0];for(let i=1;i<n;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
+ const tc=new Float64Array(n);// tempo acumulado em cada ponto
+ r.per.forEach(s=>{const v=s.t>0?Math.max(1.4,s.L/s.t):10;for(let j=s.i0+1;j<=Math.min(n-1,s.i1);j++)tc[j]=tc[j-1]+(cum[j]-cum[j-1])/v});
+ for(let j=1;j<n;j++)if(!tc[j]&&cum[j]>cum[j-1])tc[j]=tc[j-1]+(cum[j]-cum[j-1])/14;else if(tc[j]<tc[j-1])tc[j]=tc[j-1];
+ const acts=r.acts.map(a=>({...a,idx:Math.min(n-1,a.idx),sign:a.sign||null,exitNo:a.exitNo||'',next:a.next||'',cur:'',road:a.road||''}));
+ acts.forEach((a,i)=>{const nx=acts[i+1];a.off=cum[a.idx];a.length=nx?Math.max(0,cum[nx.idx]-cum[a.idx]):0;a.duration=nx?Math.max(0,tc[nx.idx]-tc[a.idx]):0;a.offset=a.idx});
+ const spans=[],tun=[];let pk='';r.per.forEach(s=>{const lim=s.lim?s.lim/3.6:null,k=[lim,s.cc,s.road].join('|');if(k!==pk){pk=k;spans.push({idx:s.i0,lim:lim??(spans.length?spans[spans.length-1].lim:null),road:s.road,cc:s.cc})}
+  if(s.tun){const L=tun[tun.length-1];if(L&&Math.abs(L.b-cum[s.i0])<5)L.b=cum[Math.min(n-1,s.i1)];else tun.push({a:cum[s.i0],b:cum[Math.min(n-1,s.i1)]})}});
+ const tollN=r.per.filter((s,i)=>s.toll&&!(r.per[i-1]?.toll)).length;
+ return{pts,cum,acts,spans,notices:[],ends:r.ends,toll:0,tollN,dur:tc[n-1],base:tc[n-1],dist:cum[n-1]||0,fuel:[],inc:[],cams:[],off:1,stops:st,tunnels:tun.filter(t=>t.b-t.a>=80)}};
+const fetchRouteOff=async(from,head,alts)=>{const st=stopList(from),pts=[from,...st.map(x=>x.pos),dest.position];
+ if(!(await rtEnsure(pts)))throw new Error('Sem rede e sem mapas de rotas no tablet. Baixe-os em Configurações → Mapas sem rede (com Wi-Fi).');
+ const p=P(),r=await rtCall({op:'route',from:{lat:from.lat,lng:from.lng},to:{lat:dest.position.lat,lng:dest.position.lng},vias:st.map(x=>({lat:x.pos.lat,lng:x.pos.lng})),head,
+  prof:{w:+p.w,h:+p.h,wi:+p.wi,l:+p.l,a:+p.a},cap:truckCap(),avoid:{toll:noToll,ferry:!!avoidX.ferry,tunnel:!!avoidX.tunnel}});
+ const out=buildOff(r,st);if(!fetchRouteOff.told||Date.now()-fetchRouteOff.told>600000){fetchRouteOff.told=Date.now();toast('Rota sem rede (calculada no tablet, sem trânsito)')}
+ return alts?[out]:out};
+/* pesquisa sem rede: localidades e ruas das redes guardadas */
+const findOff=async(q,c)=>{if(!(await rtEnsure([c])))return[];const L=await rtCall({op:'search',q,near:c});
+ const K=['Cidade','Vila','Aldeia','Bairro','Lugar',,,,,'Rua'];return L.map(x=>({nm:x.title,sub:(K[x.kind]||'')+' · sem rede',pos:{lat:x.lat,lng:x.lng},k:c?km(hav(c,{lat:x.lat,lng:x.lng})):'',src:'off'}))};
+/* baixar a rede de um país (comprimida no servidor; descomprime enquanto baixa) */
+const rtDownload=async c=>{const nm=RT_CC[c],msg=$('rtMsg');if(!navigator.onLine){msg.textContent='Sem rede. Ligue-se ao Wi-Fi para baixar.';return}
+ $('rtBar').hidden=false;$('rtBarI').style.width='0%';msg.textContent=`A baixar as rotas de ${nm}…`;let r;
+ try{r=await fetch(RT_URL(c));if(!r.ok)throw new Error(r.status===404?'ainda não está pronto':'erro '+r.status)}catch(e){msg.textContent='Não deu para baixar: '+e.message;$('rtBar').hidden=true;return}
+ const tot=+r.headers.get('content-length')||0;let got=0;
+ const prog=new TransformStream({transform(ch,ctl){got+=ch.byteLength;if(tot)$('rtBarI').style.width=Math.round(got/tot*100)+'%';msg.textContent=`A baixar as rotas de ${nm}… ${(got/1e6).toFixed(0)}${tot?' de '+(tot/1e6).toFixed(0):''} MB`;ctl.enqueue(ch)}});
+ try{const d=await rtDir(),tmp=await d.getFileHandle(c+'.erg.part',{create:true}),w=await tmp.createWritable();
+  await r.body.pipeThrough(prog).pipeThrough(new DecompressionStream('gzip')).pipeTo(w);
+  const f=await tmp.getFile(),h=await rtHead(f);// confirma que o ficheiro está bom
+  try{await d.removeEntry(c+'.erg')}catch{}if(tmp.move)await tmp.move(c+'.erg');else{const w2=await (await d.getFileHandle(c+'.erg',{create:true})).createWritable();await w2.write(f);await w2.close();await d.removeEntry(c+'.erg.part')}
+  rtMeta[c+'.erg']={...h,size:f.size};store.set('rtMeta',rtMeta);if(rtLoaded.has(c+'.erg')){rtLoaded.delete(c+'.erg')}
+  msg.textContent=`Rotas de ${nm} guardadas ✓ (${(f.size/1e6).toFixed(0)} MB, dados de ${h.built}).`}
+ catch(e){msg.textContent='Falhou: '+(e.message||e)+(/quota/i.test(String(e))?' (falta espaço no tablet)':'');try{await (await rtDir()).removeEntry(c+'.erg.part')}catch{}}
+ $('rtBar').hidden=true;rtRender()};
+const rtRender=async()=>{const fs=await rtFiles(),have=new Set(fs.map(f=>f.n));if(!$('rtList'))return;
+ $('rtList').innerHTML=fs.map(f=>`<div class="mrow"><div><b>${esc(RT_CC[f.n.replace(/\.erg$/,'')]||f.n)}</b><br><span>${(f.size/1e6).toFixed(0)} MB${rtMeta[f.n]?.built?' · dados de '+esc(rtMeta[f.n].built):''}</span></div><button class="btn ghost sm" type="button" data-rtdel="${esc(f.n)}">Apagar</button></div>`).join('');
+ $('rtDl').innerHTML=Object.entries(RT_CC).map(([c,n])=>`<button type="button" data-rtdl="${c}" class="${have.has(c+'.erg')?'on':''}">${have.has(c+'.erg')?'✓ ':'⬇ '}${esc(n)}</button>`).join('')};
 const loadJs2=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`))return res();const e=document.createElement('script');e.src=src;e.onload=res;e.onerror=()=>rej(new Error('Falta '+src));document.head.appendChild(e)});
 const VEND=['vendor/maplibre-gl.js','vendor/pmtiles.js','vendor/basemaps.js'];
 const omWarm=()=>{['vendor/maplibre-gl.css',...VEND,...['light','dark'].flatMap(t=>[t+'.json',t+'.png',t+'@2x.json',t+'@2x.png'].map(x=>'vendor/sprites/'+x)),...['Noto Sans Regular','Noto Sans Medium','Noto Sans Italic'].flatMap(f=>['0-255','256-511','512-767','768-1023','1024-1279','7680-7935','8192-8447'].map(r=>`vendor/fonts/${f}/${r}.pbf`))].forEach(u=>fetch(u).catch(()=>{}))};
@@ -1820,7 +1897,7 @@ const OM_CC={pt:'Portugal',es:'Espanha',fr:'França',gb:'Reino Unido',nl:'Holand
 const omRender=async()=>{const fs=await omFiles();let est='';try{const e=await navigator.storage.estimate();est=` Espaço livre no tablet: ${(Math.max(0,e.quota-e.usage)/1e9).toFixed(1)} GB.`}catch{}
  $('omSum').textContent=(fs.length?`${fs.length} mapa${fs.length>1?'s':''} guardado${fs.length>1?'s':''}.`:'Ainda não há mapas sem rede.')+est;
  $('omList').innerHTML=fs.map((f,i)=>`<div class="mrow"><div><b>${esc(OM_CC[f.n.replace(/\.pmtiles$/,'')]||f.n.replace(/\.pmtiles$/,''))}</b><br><span>${(f.size/1e6).toFixed(0)} MB</span></div><button class="btn ghost sm" type="button" data-omdel="${esc(f.n)}">Apagar</button></div>`).join('');
- $('sOmForce').checked=omForce;try{omDlRender()}catch{}};
+ $('sOmForce').checked=omForce;try{omDlRender()}catch{}try{rtRender();$('sOffMode').checked=offMode}catch{}};
 /* mapas por país, recortados do OpenStreetMap (Protomaps) pela ação "Mapas sem rede" do GitHub e guardados na release "mapas".
    Tenta baixar direto para o tablet; se o navegador não deixar, abre o link para baixar e depois usa-se "Importar mapa" */
 const OM_URL=c=>`https://github.com/alecioraimundijunior-netizen/euroroute/releases/download/mapas/${c}.pmtiles`;
@@ -1839,6 +1916,11 @@ const omDownload=async c=>{const nm=OM_CC[c];if(!navigator.onLine){$('omMsg').te
  catch(e){try{await w?.abort()}catch{}try{await (await omDir()).removeEntry(c+'.pmtiles.part')}catch{}$('omMsg').textContent=`Não consegui baixar o mapa de ${nm}: ${e.message}. Tente outra vez com Wi-Fi.`}
  finally{setTimeout(()=>$('omBar').hidden=true,1500)}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-omdl]');if(b)omDownload(b.dataset.omdl)});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-rtdl]');if(b)return rtDownload(b.dataset.rtdl);const d=e.target.closest('[data-rtdel]');if(d){const n=d.dataset.rtdel;try{if(rtLoaded.has(n)){await rtCall({op:'unload',name:n});rtLoaded.delete(n)}await (await rtDir()).removeEntry(n)}catch{}delete rtMeta[n];store.set('rtMeta',rtMeta);rtRender()}});
+$('sOffMode').onchange=e=>{setOffMode(e.target.checked);toast(offMode?'Modo sem rede ligado':'Modo sem rede desligado')};
+/* prepara já a rede do país onde está o camião, para a primeira rota sem rede ser rápida */
+setTimeout(async()=>{try{const g=lastGps||JSON.parse(localStorage.getItem('er.lastGps')||'null');if(g&&(offNow()||offMode))await rtEnsure([g])}catch{}},6000);
+addEventListener('offline',()=>{const g=nav.pos||lastGps;if(g)rtEnsure([g]).catch(()=>{})});
 const omImport=async file=>{if(!navigator.storage?.getDirectory){$('omMsg').textContent='Este navegador não deixa guardar mapas. Use o Chrome.';return}
  $('omBar').hidden=false;$('omMsg').textContent='A guardar '+file.name+'…';
  try{await navigator.storage.persist?.();let name=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/(\.pmtiles)?$/,'.pmtiles');{const m=name.match(/^(pt|es|fr|gb|nl|be)([-_. (0-9)]*)\.pmtiles$/);if(m)name=m[1]+'.pmtiles'}
@@ -1974,7 +2056,7 @@ const panel=(along,force)=>{
  const tShort=sec=>{const m=Math.max(0,Math.round(sec/60));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')},r0=remTime(along);
  const rows=items.slice(0,25).map(x=>({km:km(Math.max(0,x.along-along)),t:x.along>along?tShort(r0-remTime(Math.min(x.along,rt.dist))):'',nm:x.nm,sub:x.sub,c:x.c,i:x.i,hl:x.hl,src:x,col:x.viaX||!x.pos||x.good==null?null:poiCol(x)}));
  rows.unshift({km:'',nm:nav.on?'Você está aqui':'Partida',sub:nav.on?(spanAt(nav.i)?.road||''):origin?.label||'',c:'',i:'▲'});
- if(rows.length===1)rows.push({km:'',nm:'Sem perigos nem avisos',sub:'A procurar postos e avisos ao longo da rota',c:'',i:''});
+ if(rows.length===1)rows.push(rt.off&&!navigator.onLine?{km:'',nm:'Rota sem rede',sub:'Sem trânsito, acidentes nem postos (precisam de internet)',c:'',i:''}:{km:'',nm:'Sem perigos nem avisos',sub:'A procurar postos e avisos ao longo da rota',c:'',i:''});
  rows.push({km:km(left),t:tShort(rem),nm:dest.address.label,sub:'Chegada '+clockL(arr),c:'d-end',i:'●'});
  panel.rows=rows;$('stops').innerHTML=rows.map((s,k)=>`<div class="st ${s.hl?'hl':''}" data-k="${k}" ${s.src&&(s.src.pos||s.src.viaX)?'style="cursor:pointer"':''}><span class="km">${esc(s.km)}${s.t?`<small>${esc(s.t)}</small>`:''}</span><span class="dot ${s.c||''}${s.i==='🚧'?' dW':''}"${s.col?` style="background:${s.col===MINEC?'linear-gradient(#ffe08a,#e3a81b 55%,#b07a06)':s.col}!important;color:${s.col===MINEC?MINET:'#fff'}!important"`:''}>${icH(s.i)}</span><span class="nm">${esc(s.nm)}<span>${esc(s.sub)}</span></span></div>`).join('');
 };
@@ -2035,7 +2117,7 @@ const RPT={maxGrossWeight:['peso máx.',v=>(v/1000).toLocaleString('pt-PT')+' t'
 const noticeTxt=n=>{if(!n)return'';let t=NOTPT[n.code];if(t===undefined){const c=String(n.code||'');t=/^violated/i.test(c)?(/restriction|zone|truck|vehicle/i.test(c)?'A rota passa numa estrada ou zona com restrição para camiões. Confirme os sinais.':'A rota não cumpre uma das opções escolhidas. Confirme o caminho.'):'Há um aviso nesta rota. Confirme o caminho.'}if(!t)return'';
  try{const r=(n.details||[]).map(d=>d.restriction||d).filter(Boolean)[0];if(r){const xs=Object.entries(RPT).filter(([k])=>r[k]!=null).map(([k,[l,f]])=>l+' '+f(r[k]));if(xs.length)t+=' ('+xs.join(', ')+')'}}catch{}return t};
 const alerts=(delay)=>{
- let al=delay>60?`<div class="card alert tr big" data-go="tr"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já contado na hora de chegada</em></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong></div></div>`;
+ let al=delay>60?`<div class="card alert tr big" data-go="tr"><span class="ic">!</span><div><strong>Trânsito · +${Math.round(delay/60)} min</strong><em>Já contado na hora de chegada</em></div></div>`:(rt?.off?`<div class="card alert tr ok"><span class="ic">–</span><div><strong>Sem trânsito</strong></div></div>`:`<div class="card alert tr ok"><span class="ic">✓</span><div><strong>Trânsito normal</strong></div></div>`);
  const nx=rt.inc.find(x=>x.along>nav.along&&x.along-nav.along<15000&&!x.closed);
  if(!nx){const jz=(()=>{try{return jamZones(rt).find(z=>z.end>nav.along&&z.along-nav.along<15000)}catch{return null}})();if(jz){const d=jz.along-nav.along,ln=jz.end-Math.max(jz.along,nav.along);al=`<div class="card alert no big" data-goa="${jz.along}"><span class="ic">!</span><div><strong>Trânsito parado</strong><em>${esc(d>100?'a '+km(d)+' · ':'agora · ')}${esc(km(ln))} de fila</em></div></div>`+(delay>60?al:'')}}
  if(nx)al=`<div class="card alert no big" data-goa="${nx.along}"><span class="ic${nx.i==='🚧'?' dW':''}">${icH(nx.i,18)}</span><div><strong>${esc(nx.nm)} a ${esc(km(nx.along-nav.along))}</strong><em>${esc(nx.sub)}</em></div></div>`+(delay>60?al:'');
@@ -2139,6 +2221,8 @@ const plan=async(from,why)=>{
  if(nav.busy)return;nav.busy=true;$('msg').textContent='';$('go').disabled=true;
  try{
   const nr=await fetchRoute(from||origin.position,from?.head);
+  if(why==='trafego'&&rt&&nr.off)return;
+  if(why==='trafego'&&rt?.off){adopt(nr);toast('Rede de volta: rota com trânsito em tempo real');return}
   if(why==='trafego'&&rt){const rem=remTime(nav.along),gain=rem-nr.dur;
    if(gain<180){mergeTraffic(nr);alerts(nr.dur-nr.base);loadInc(rt);if(rt.camsFail){rt.camsFail=false;loadCams(rt)}else if(rt.ovtFail){rt.ovtFail=0;loadOvt(rt,q=>ovp(q).then(d=>d||{elements:[],fail:1}))}return}
    /* rota mais rápida: não troca sozinha, pergunta. Se disser não, não volta a perguntar durante 10 min, salvo se a nova poupar pelo menos mais 3 min */
@@ -2463,7 +2547,7 @@ const onPos=p=>{
  for(let i=lo;i<hi;i++){const r=proj(p,pts[i],pts[i+1]);if(r.d<best.d)best={d:r.d,i,t:r.t}}
  nav.offD=best.d;const now=Date.now(),dt=nav.last?(now-nav.last)/1000:0;nav.last=now;
  if(nav.sim){if(p.speed>1.5&&dt<10)driven+=dt*nav.mult}else logMotion(p.speed,now);
- if(!nav.sim&&best.d>60&&(p.speed||0)>1.5){nav.off++;if(nav.off>=3&&!nav.busy&&!navigator.onLine){nav.off=0;nav.needRe=1;if(!nav.warned.offline){nav.warned.offline=1;say('Sem rede. Volte à rota. Recalculo assim que houver rede.');toast('Sem rede: volte à rota. Recalculo quando a rede voltar.')}}
+ if(!nav.sim&&best.d>60&&(p.speed||0)>1.5){nav.off++;if(nav.off>=3&&!nav.busy&&!navigator.onLine&&rtLoaded.size){nav.off=0;nav.needRe=1;say(T('A recalcular.'));plan(nav.pos,'desvio')}else if(nav.off>=3&&!nav.busy&&!navigator.onLine){nav.off=0;nav.needRe=1;if(!nav.warned.offline){nav.warned.offline=1;say('Sem rede. Volte à rota. Recalculo assim que houver rede.');toast('Sem rede: volte à rota. Recalculo quando a rede voltar.')}}
  if(nav.off>=3&&!nav.busy){nav.off=0;say('A recalcular.');toast('Saiu da rota. A recalcular…');if(nav.tk)nav.tk.dev++;plan(p,'desvio')}}else nav.off=0;
  nav.i=best.i;nav.along=rt.cum[best.i]+best.t*(rt.cum[best.i+1]-rt.cum[best.i]);if(p.est&&p.al!=null){nav.along=p.al;nav.i=Math.max(0,Math.min(rt.cum.length-2,idxAt(p.al)))}try{omDone()}catch{}
  if(!nav.sim&&!p.est){if(nav.tk&&(p.speed||0)>2){const T=nav.tk.pts,l=T[T.length-1];if(!l||hav(l,p)>=300){T.push({lat:+p.lat.toFixed(5),lng:+p.lng.toFixed(5),h:p.head!=null&&!isNaN(p.head)?Math.round(p.head):null});if(T.length>4000)T.shift()}}
@@ -3415,6 +3499,7 @@ const sRender=()=>{$('sList').innerHTML=sItems.length?sItems.map((x,i)=>x.hdr?`<
 /* pesquisa de moradas E empresas pelo nome: junta HERE (sugestões + empresas), TomTom (se houver chave) e OpenStreetMap (Photon).
    "Tafe - Alumínios" também procura "Tafe Alumínios"; os resultados com todas as palavras no nome vêm primeiro */
 const findPlaces=async(q,c,addr=true)=>{const q2=q.replace(/\s*[-–—|/]\s*/g,' ').replace(/\s+/g,' ').trim(),E=encodeURIComponent(q2),out=[];
+ if(offNow())return findOff(q2,c).catch(()=>[]);
  const add=(nm,sub,pos,k,src)=>{if(!pos||pos.lat==null||!nm)return;if(out.some(o=>hav(o.pos,pos)<120&&norm(o.nm).slice(0,8)===norm(nm).slice(0,8)))return;out.push({nm,sub:sub||'',pos,k:k||'',src})};
  const dk=p=>c?km(hav(c,p)):'';
  const jobs=[api(`https://discover.search.hereapi.com/v1/discover?q=${E}&at=${c.lat},${c.lng}&lang=pt-PT&limit=12`).then(d=>(d.items||[]).forEach(x=>add(ptNm(x.title),x.address?.label!==x.title?x.address?.label:(x.categories?.[0]?.name||''),x.position,x.distance!=null?km(x.distance):'','here')))];
@@ -3939,7 +4024,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-18T08:07:00Z';const BUILD='2026-12-18g',VER='v8.10';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-18T08:45:00Z';const BUILD='2026-12-18h',VER='v8.11';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);

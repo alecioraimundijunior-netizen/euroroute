@@ -9,4 +9,5 @@ O que já faz:
 - navegação ao vivo: segue a posição, instruções por voz em português, recalcula sozinho se sair da rota ou se houver uma rota mais rápida
 - velocidade atual e limite para pesados
 - faixa da viagem com postos, parques de camiões e perigos (obras, acidentes, veículos na berma)
+- sem rede: mapa do tablet (Configurações → Mapas sem rede) e rotas de camião calculadas no próprio tablet com as redes de estradas OpenStreetMap de cada país (ação "Rotas sem rede" do GitHub, release `rotas`); "Modo sem rede" desliga tudo o que vai à internet
 - perfis de camião guardados, modo noite, modo "Simular viagem" para testar sem conduzir
