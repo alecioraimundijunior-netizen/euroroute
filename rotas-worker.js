@@ -9,6 +9,45 @@ const TYP=[85,75,65,55,45,35,25,12];// velocidade típica de um camião por clas
 const LINK=[50,45,40,35,30,30,25,12];
 const CELL=0.02;// quadrícula do índice (graus)
 const td=new TextDecoder();
+/* limite legal dos camiões por país e tipo de estrada (mesma tabela da app: tools/limites/limites-pesados.json). Linha: [limite geral, 6 do camião] */
+const HGVL={"PT":{"l":[20,20,20,20,20,20,20],"u":[50,50,40,50,40,50,40],"r":[90,80,70,80,70,80,70],"m":[100,80,70,80,70,80,70],"w":[120,90,80,90,80,90,80],"2":[90,80,70,80,70,80,70],"d":[90,80,70,80,70,80,70]},"ES":{"l":[20,20,20,20,20,20,20],"u":[50,50,50,50,50,50,50],"r":[90,80,80,80,80,80,80],"w":[120,90,90,90,90,90,90],"2":[90,80,80,80,80,80,80],"d":[90,80,80,80,80,80,80],"m":[90,80,80,80,80,80,80]},"FR":{"l":[20,20,20,20,20,20,20],"u":[50,50,50,50,50,50,50],"r":[80,80,80,80,80,80,60],"2":[90,90,90,90,90,80,60],"d":[110,90,90,90,90,80,80],"w":[130,90,90,90,90,90,90],"m":[110,90,90,90,90,80,80]},"GB":{"u":[48,48,48,48,48,48,48],"r":[97,80,80,80,80,80,80],"d":[113,97,97,97,97,97,97],"w":[113,113,97,97,97,97,97],"2":[97,80,80,80,80,80,80],"m":[113,97,97,97,97,97,97]},"NL":{"l":[15,15,15,15,15,15,15],"u":[50,50,50,50,50,50,50],"r":[80,80,80,80,80,80,80],"m":[100,80,80,80,80,80,80],"w":[130,80,80,80,80,80,80],"2":[80,80,80,80,80,80,80],"d":[80,80,80,80,80,80,80]},"BE":{"l":[20,20,20,20,20,20,20],"u":[50,50,50,50,50,50,50],"r":[90,90,90,90,90,90,90],"2":[90,90,90,90,90,90,90],"d":[120,90,90,90,90,90,90],"w":[120,90,90,90,90,90,90],"m":[120,90,90,90,90,90,90]},"DE":{"l":[7,7,7,7,7,7,7],"u":[50,50,50,50,50,50,50],"r":[100,80,80,60,60,60,60],"2":[999,80,80,60,60,60,60],"d":[999,80,80,60,60,60,60],"w":[999,80,80,80,80,80,80],"m":[999,80,80,60,60,60,60]},"IT":{"u":[50,50,50,50,50,50,50],"r":[90,80,70,80,70,70,70],"d":[110,80,70,80,70,70,70],"w":[130,100,80,100,80,80,80],"2":[90,80,70,80,70,70,70],"m":[110,80,70,80,70,70,70]},"LU":{"l":[20,20,20,20,20,20,20],"u":[50,50,50,50,50,50,50],"r":[90,90,75,75,75,75,75],"w":[130,130,90,90,90,75,75],"2":[90,90,75,75,75,75,75],"d":[90,90,75,75,75,75,75],"m":[90,90,75,75,75,75,75]},"CH":{"l":[20,20,20,20,20,20,20],"u":[50,50,50,50,50,50,50],"r":[80,80,80,80,80,80,80],"m":[100,80,80,80,80,80,80],"w":[120,80,80,80,80,80,80],"2":[80,80,80,80,80,80,80],"d":[80,80,80,80,80,80,80]},"AT":{"l":[7,7,7,7,7,7,7],"u":[50,50,50,50,50,50,50],"r":[100,70,70,70,70,70,70],"m":[100,80,80,80,80,80,80],"w":[130,80,80,80,80,80,80],"2":[100,70,70,70,70,70,70],"d":[100,70,70,70,70,70,70]},"IE":{"u":[50,50,50,50,50,50,50],"r":[80,80,80,80,80,80,80],"w":[120,80,80,80,80,80,80],"2":[80,80,80,80,80,80,80],"d":[80,80,80,80,80,80,80],"m":[80,80,80,80,80,80,80]},"PL":{"l":[20,20,20,20,20,20,20],"u":[50,50,50,50,50,50,50],"r":[90,70,70,70,70,70,70],"d":[100,80,80,80,80,80,80],"w":[140,80,80,80,80,80,80],"2":[90,70,70,70,70,70,70],"m":[100,80,80,80,80,80,80]},"CZ":{"l":[20,20,20,20,20,20,20],"u":[50,50,50,50,50,50,50],"r":[90,80,80,80,80,80,80],"m":[110,80,80,80,80,80,80],"w":[130,80,80,80,80,80,80],"2":[90,80,80,80,80,80,80],"d":[90,80,80,80,80,80,80]},"DK":{"l":[15,15,15,15,15,15,15],"u":[50,50,50,50,50,50,50],"r":[80,80,80,80,80,80,80],"m":[80,80,80,80,80,80,80],"w":[130,80,80,80,80,80,80],"2":[80,80,80,80,80,80,80],"d":[80,80,80,80,80,80,80]},"SE":{"l":[7,7,7,7,7,7,7],"u":[50,50,50,50,50,50,50],"r":[70,70,70,70,70,70,70],"w":[110,90,80,90,80,90,80],"2":[70,70,70,70,70,70,70],"d":[70,70,70,70,70,70,70],"m":[70,70,70,70,70,70,70]},"RO":{"l":[20,20,20,20,20,20,20],"u":[50,50,50,50,50,50,50],"r":[90,80,70,70,60,70,60],"w":[130,110,100,90,80,90,80],"2":[90,80,70,70,60,70,60],"d":[90,80,70,70,60,70,60],"m":[90,80,70,70,60,70,60]}};
+let PROF={w:40,t:1};
+/* frases das manobras nas línguas da app (pt, en, es, ro, uk). Texto próprio, com a forma das frases do
+   osrm-text-instructions (BSD-2) como referência. to/r: destino ou estrada, já escritos; d: 'left' ou 'right' */
+let LG='pt';
+const ORD_EN=['','1st','2nd','3rd','4th','5th','6th','7th','8th'],ORD_RO=['','prima','a doua','a treia','a patra','a cincea','a șasea','a șaptea','a opta'];
+const PH={
+ pt:{d:{left:'à esquerda',right:'à direita'},tw:' para ',mw:'a autoestrada',mw2:'autoestrada',
+  exitNo:(n,to)=>`Saia na saída ${n}${to}.`,exitSide:(d,to)=>`Saia ${d}${to}.`,keep:(d,to)=>`Mantenha-se ${d}${to}.`,enter:r=>`Entre na ${r}.`,cont:r=>`Continue pela ${r}.`,
+  ferry:n=>'Apanhe o ferry'+(n?' '+n:'')+'.',uturn:'Faça inversão de marcha.',turn:(v,d,to)=>`${v==='light'?'Vire ligeiramente':v==='heavy'?'Vire apertado':'Vire'} ${d}${to}.`,
+  rb:(n,to)=>(n?`Na rotunda, saia na ${n}.ª saída`:'Na rotunda, siga')+to+'.',arrive:'Chegou ao destino.'},
+ en:{d:{left:'left',right:'right'},tw:' towards ',mw:'the motorway',mw2:'the motorway',
+  exitNo:(n,to)=>`Take exit ${n}${to}.`,exitSide:(d,to)=>`Take the exit on the ${d}${to}.`,keep:(d,to)=>`Keep ${d}${to}.`,enter:r=>`Join ${r}.`,cont:r=>`Continue on ${r}.`,
+  ferry:n=>'Take the ferry'+(n?' '+n:'')+'.',uturn:'Make a U-turn.',turn:(v,d,to)=>`${v==='light'?'Turn slightly':v==='heavy'?'Turn sharply':'Turn'} ${d}${to.replace(' towards ',' onto ')}.`,
+  rb:(n,to)=>(n?`At the roundabout, take the ${ORD_EN[n]} exit`:'At the roundabout, continue')+to.replace(' towards ',' onto ')+'.',arrive:'You have arrived at your destination.'},
+ es:{d:{left:'a la izquierda',right:'a la derecha'},tw:' hacia ',mw:'la autopista',mw2:'la autopista',
+  exitNo:(n,to)=>`Toma la salida ${n}${to}.`,exitSide:(d,to)=>`Toma la salida ${d}${to}.`,keep:(d,to)=>`Mantente ${d}${to}.`,enter:r=>`Incorpórate a ${r}.`,cont:r=>`Continúa por ${r}.`,
+  ferry:n=>'Toma el ferry'+(n?' '+n:'')+'.',uturn:'Cambia de sentido.',turn:(v,d,to)=>`${v==='light'?'Gira ligeramente':v==='heavy'?'Gira bruscamente':'Gira'} ${d}${to}.`,
+  rb:(n,to)=>(n?`En la rotonda, toma la ${n}.ª salida`:'En la rotonda, continúa')+to+'.',arrive:'Has llegado a tu destino.'},
+ ro:{d:{left:'la stânga',right:'la dreapta'},tw:' spre ',mw:'autostradă',mw2:'autostradă',
+  exitNo:(n,to)=>`Luați ieșirea ${n}${to}.`,exitSide:(d,to)=>`Ieșiți ${d}${to}.`,keep:(d,to)=>`Țineți ${d}${to}.`,enter:r=>`Intrați pe ${r}.`,cont:r=>`Continuați pe ${r}.`,
+  ferry:n=>'Urcați pe feribot'+(n?' '+n:'')+'.',uturn:'Întoarceți.',turn:(v,d,to)=>`${v==='light'?'Virați ușor':v==='heavy'?'Virați strâns':'Virați'} ${d}${to}.`,
+  rb:(n,to)=>(n?`La sensul giratoriu, luați ${ORD_RO[n]} ieșire`:'La sensul giratoriu, continuați')+to+'.',arrive:'Ați ajuns la destinație.'},
+ uk:{d:{left:'ліворуч',right:'праворуч'},tw:' у напрямку ',mw:'автомагістраль',mw2:'автомагістраль',
+  exitNo:(n,to)=>`Оберіть з'їзд ${n}${to}.`,exitSide:(d,to)=>`З'їжджайте ${d}${to}.`,keep:(d,to)=>`Тримайтеся ${d}${to}.`,enter:r=>`Виїжджайте на ${r}.`,cont:r=>`Продовжуйте рух по ${r}.`,
+  ferry:n=>'Сядьте на пором'+(n?' '+n:'')+'.',uturn:'Розверніться.',turn:(v,d,to)=>`${v==='light'?'Плавно поверніть':v==='heavy'?'Різко поверніть':'Поверніть'} ${d}${to.replace(' у напрямку ',' на ')}.`,
+  rb:(n,to)=>(n?`На кільці оберіть ${n}-й з'їзд`:'На кільці рухайтеся прямо')+to.replace(' у напрямку ',' на ')+'.',arrive:'Ви прибули до місця призначення.'}};
+const ph=()=>PH[LG]||PH.pt,pd=d=>ph().d[d]||d,tw=x=>x?ph().tw+x:'';
+// limite do camião (km/h) com o limite da estrada L (ou 0) num tipo de estrada (ou nada): só baixa, nunca sobe
+function hgvLim(L,cc,ty){const w=+PROF.w||0;if(w<=3.5||!HGVL[cc])return L||0;const R=HGVL[cc],k=1+(w>12?4:w>7.5?2:0)+((+PROF.t||0)>0?1:0);let row=ty&&R[ty];
+ if(!row){if(!L)return 0;let b=null;for(const r of Object.values(R))if(r[0]>=L-1&&(!b||r[0]<b[0]||(r[0]===b[0]&&r[k]>b[k])))b=r;row=b||R.w}
+ if(!row)return L||0;const v=row[k];if(!L)return v<999?v:0;return v<row[0]?Math.min(L,v):L}
+const tyOf=(g,e)=>g.cls[e]===0?'w':undefined;// autoestrada e os seus ramais
+// limite do camião em cada troço, calculado uma vez por rede e por perfil (peso e reboque)
+function truckLims(g){const key=(+PROF.w>12?2:+PROF.w>7.5?1:+PROF.w>3.5?0:-1)+'|'+((+PROF.t||0)>0?1:0);if(g.tlKey===key)return g.tl;
+ const tl=g.tl&&g.tl.length===g.E?g.tl:new Uint8Array(g.E),memo=new Map();
+ for(let e=0;e<g.E;e++){const L=g.spd[e],ty=tyOf(g,e),mk=L*2+(ty?1:0);let v=memo.get(mk);if(v===undefined){v=Math.min(255,hgvLim(L,g.cc,ty));memo.set(mk,v)}tl[e]=v}
+ g.tl=tl;g.tlKey=key;return tl}
 
 function parse(name,buf){
  const dv=new DataView(buf);if(String.fromCharCode(...new Uint8Array(buf,0,4))!=='ERG1')throw new Error('Ficheiro de rotas inválido');
@@ -77,7 +116,7 @@ class Heap{constructor(){this.k=new Float64Array(1<<16);this.v=new Float64Array(
 
 const SH=2**28;// estado = rede × 2^28 + arco
 function route(o){
- const p=o.prof||{},W=+p.w||40,Hh=+p.h||4,Wi=+p.wi||2.55,Ln=+p.l||16.5,heavy=W>3.5,cap=o.cap||90,av=o.avoid||{},lhd=!!o.lhd;
+ const p=o.prof||{};PROF={w:+p.w||40,t:+p.t||0};LG=PH[o.lang]?o.lang:'pt';G.forEach(truckLims);const W=+p.w||40,Hh=+p.h||4,Wi=+p.wi||2.55,Ln=+p.l||16.5,heavy=W>3.5,cap=o.cap||90,av=o.avoid||{},lhd=!!o.lhd;
  const usable=(g,e)=>{const f=g.flags[e];if(heavy&&(f&F_NOHGV))return false;if(g.mw[e]&&g.mw[e]/2<W-.05)return false;if(g.mh[e]&&g.mh[e]/10<Hh-.005)return false;
   if(g.mwi[e]&&g.mwi[e]/10<Wi-.005)return false;if(g.ml[e]&&g.ml[e]/10<Ln-.05)return false;if(av.ferry&&(f&F_FERRY))return false;return true};
  const usableDest=(g,e)=>usable(g,e)||!!(g.flags[e]&(F_NOHGV));// no destino deixa entrar em ruas "só pesados com destino"
@@ -94,7 +133,7 @@ function route(o){
 
 function cost(g,e,cap,av){const f=g.flags[e],L=g.len[e]/10;
  if(f&F_FERRY)return L/(15/3.6)+1800;
- let v=(f&F_LINK)?LINK[g.cls[e]]:TYP[g.cls[e]];const s=g.spd[e];if(s)v=Math.min(v,s*.95);v=Math.max(5,Math.min(v,cap));
+ let v=(f&F_LINK)?LINK[g.cls[e]]:TYP[g.cls[e]];const s=g.tl?g.tl[e]:g.spd[e];if(s)v=Math.min(v,s*.95);v=Math.max(5,Math.min(v,cap));
  let t=L/(v/3.6);if(f&F_DEST)t=t*3+120;if(av.toll&&(f&F_TOLL))t*=6;if(av.tunnel&&(f&F_TUNNEL))t*=8;return t}
 const ang=(bin,bout)=>((bout-bin+384)%256)-128;// -128..127 (direita > 0)
 function turnCost(d,lhd){const a=Math.abs(d)*1.40625;const right=lhd?d<0:d>0;if(a<25)return 0;if(a<50)return 3;if(a<130)return right?8:16;return right?35:50}
@@ -180,33 +219,32 @@ function assemble(legs,o){
   // escolha neste nó?
   let alt=0;for(let b=gq.first[node];b<gq.first[node+1];b++){const e2=gq.edge[b]&0x7fffffff;if(e2!==p.e&&e2!==q.e)alt++}
   const sameRoad=(ip.ref&&ip.ref===iq.ref)||(!ip.ref&&!iq.ref&&ip.name&&ip.name===iq.name);
-  if((iq.fl&F_FERRY)&&!(ip.fl&F_FERRY)){acts.push({action:'continue',direction:'middle',idx,road:road(iq),instruction:'Apanhe o ferry'+(iq.name&&iq.name!=='Ferry'?' '+iq.name:'')+'.'});continue}
+  if((iq.fl&F_FERRY)&&!(ip.fl&F_FERRY)){acts.push({action:'continue',direction:'middle',idx,road:road(iq),instruction:ph().ferry(iq.name&&iq.name!=='Ferry'?iq.name:'')});continue}
   if(!alt&&A<100)continue;
   const hiP=ip.cls<=1&&!(ip.fl&F_LINK),hiQ=iq.cls<=1&&!(iq.fl&F_LINK);
   if(hiP&&(iq.fl&F_LINK)&&alt){const jr=gq.junc.get(node),exitNo=jr?txt(gq,jr):(/^\d{1,3}[A-Z]?$/.test(iq.ref)?iq.ref:'');
    let dst='';for(let j=k;j<Math.min(segs.length,k+6)&&!dst;j++){const sj=segs[j],gj=G[sj.g];if(!(gj.flags[sj.e]&F_LINK))break;dst=txt(gj,gj.dst[sj.e])}
-   const lab=dst?nref(dst).split(/\s*\/\s*/).filter(Boolean).slice(0,4):[];const to=lab.length?' para '+lab.join(' / '):towards(iq,segs,info,k);
+   const lab=dst?nref(dst).split(/\s*\/\s*/).filter(Boolean).slice(0,4):[];const to=tw(lab.length?lab.join(' / '):towards(iq,segs,info,k));
    acts.push({action:'exit',direction:dir,idx,road:road(iq),next:(lab.find(x=>/^[A-Z]{1,3}[- ]?\d/.test(x))||'').replace(/^([A-Z]{1,3})[- ]/,'$1'),exitNo,
     sign:lab.length?lab.map(x=>/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?$/.test(x)?{routeNumber:{value:nref(x)}}:{name:{value:x}}):null,
-    instruction:exitNo?`Saia na saída ${exitNo}${to}.`:`Saia à ${pd(dir)}${to}.`});continue}
-  if((ip.fl&F_LINK)&&hiQ){if(alt&&A>=12)acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:`Mantenha-se à ${pd(dir)} para ${road(iq)||'a autoestrada'}.`});else acts.push({action:'ramp',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:`Entre na ${road(iq)||'autoestrada'}.`,silentish:1});continue}
+    instruction:exitNo?ph().exitNo(exitNo,to):ph().exitSide(pd(dir),to)});continue}
+  if((ip.fl&F_LINK)&&hiQ){if(alt&&A>=12)acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:ph().keep(pd(dir),tw(road(iq)||ph().mw))});else acts.push({action:'ramp',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:ph().enter(road(iq)||ph().mw2),silentish:1});continue}
   if(!alt)continue;
-  if(A<25){if(!sameRoad&&(iq.ref||iq.name)&&(ip.ref!==iq.ref)&&iq.cls<=4&&lasts(segs,info,k,1000))acts.push({action:'continue',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:`Continue pela ${road(iq)}.`});
-   else if(alt&&A>=8&&!(sameRoad&&hiQ)&&!rejoin(segs,info,k,ip)&&forkLike(gq,node,p.e,q.e,bin))acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:`Mantenha-se à ${pd(dir)}${iq.ref||iq.name?' para '+road(iq):''}.`});continue}
-  if(A>=160){acts.push({action:'uTurn',direction:dir,idx,road:road(iq),instruction:'Faça inversão de marcha.'});continue}
+  if(A<25){if(!sameRoad&&(iq.ref||iq.name)&&(ip.ref!==iq.ref)&&iq.cls<=4&&lasts(segs,info,k,1000))acts.push({action:'continue',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:ph().cont(road(iq))});
+   else if(alt&&A>=8&&!(sameRoad&&hiQ)&&!rejoin(segs,info,k,ip)&&forkLike(gq,node,p.e,q.e,bin))acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:ph().keep(pd(dir),tw(iq.ref||iq.name?road(iq):''))});continue}
+  if(A>=160){acts.push({action:'uTurn',direction:dir,idx,road:road(iq),instruction:ph().uturn});continue}
   const sev=A<50?'light':A<130?'quite':'heavy';
-  acts.push({action:'turn',direction:dir,severity:sev,idx,road:road(iq),next:iq.ref||'',instruction:`${sev==='light'?'Vire ligeiramente':sev==='heavy'?'Vire apertado':'Vire'} à ${pd(dir)}${iq.ref||iq.name?(iq.cls<=4&&iq.ref?' para a ':' para ')+road(iq):''}.`})}
- acts.push({action:'arrive',idx:pts.length-1,instruction:'Chegou ao destino.'});
+  acts.push({action:'turn',direction:dir,severity:sev,idx,road:road(iq),next:iq.ref||'',instruction:ph().turn(sev,pd(dir),iq.ref||iq.name?(LG==='pt'&&iq.cls<=4&&iq.ref?' para a '+road(iq):tw(road(iq))):'')})}
+ acts.push({action:'arrive',idx:pts.length-1,instruction:ph().arrive});
  // por ponto: limite, país, estrada, portagem, túnel
- const per=[];segs.forEach((s,k)=>{const g=G[s.g],e=s.e,i1=k+1<segs.length?segs[k+1].i0:pts.length-1;const L=g.len[e]/10;per.push({i0:s.i0,i1,t:cost(g,e,o.cap||90,{}),L,lim:g.spd[e]||0,cc:g.cc,road:road(info[k]),toll:!!(g.flags[e]&F_TOLL),tun:!!(g.flags[e]&F_TUNNEL)})});
+ const per=[];segs.forEach((s,k)=>{const g=G[s.g],e=s.e,i1=k+1<segs.length?segs[k+1].i0:pts.length-1;const L=g.len[e]/10;per.push({i0:s.i0,i1,t:cost(g,e,o.cap||90,{}),L,lim:g.spd[e]||(tyOf(g,e)&&HGVL[g.cc]?.w&&HGVL[g.cc].w[0]<999?HGVL[g.cc].w[0]:0),ty:tyOf(g,e),cc:g.cc,road:road(info[k]),toll:!!(g.flags[e]&F_TOLL),tun:!!(g.flags[e]&F_TUNNEL)})});
  return{pts,acts,per,ends}}
 const nref=r=>r.replace(/\b([A-Z]{1,3})[ -](\d{1,4}[A-Z]?)\b/g,'$1$2');
 function road(i){const ref=nref(i.ref||'');return ref&&i.name&&i.cls>=3?i.name+' ('+ref+')':ref||i.name||''}
 function rejoin(segs,info,k,ip){if(!ip.ref&&!ip.name)return false;let L=0;for(let j=k;j<segs.length;j++){const i=info[j];if(j>k&&((ip.ref&&i.ref===ip.ref)||(!ip.ref&&i.name===ip.name)))return true;L+=G[segs[j].g].len[segs[j].e]/10;if(L>800)return false}return false}
 function lasts(segs,info,k,m){const r=road(info[k]);let L=0;for(let j=k;j<segs.length&&road(info[j])===r;j++){const g=G[segs[j].g];L+=g.len[segs[j].e]/10;if(L>=m)return true}return false}
-function pd(d){return d==='right'?'direita':'esquerda'}
-function rbI(n,to){const r=road(to);return(n&&n<=8?`Na rotunda, saia na ${n}.ª saída`:'Na rotunda, siga')+(r?' para '+r:'')+'.'}
-function towards(iq,segs,info,k){for(let j=k;j<Math.min(segs.length,k+12);j++){const i=info[j];if(!(i.fl&F_LINK)&&(i.ref||i.name))return' para '+road(i)}return iq.name?' para '+iq.name:''}
+function rbI(n,to){return ph().rb(n&&n<=8?n:0,tw(road(to)))}
+function towards(iq,segs,info,k){for(let j=k;j<Math.min(segs.length,k+12);j++){const i=info[j];if(!(i.fl&F_LINK)&&(i.ref||i.name))return road(i)}return iq.name||''}
 function forkLike(g,node,ein,eout,bin){let n=0;for(let b=g.first[node];b<g.first[node+1];b++){const e=g.edge[b]&0x7fffffff;if(e===ein)continue;const rv=g.edge[b]>>>31,bo=rv?(g.b1[e]+128)&255:g.b0[e];if(Math.abs(ang(bin,bo))*1.40625<40)n++}return n>=2}
 
 // ===== pesquisa sem rede: localidades e ruas =====
