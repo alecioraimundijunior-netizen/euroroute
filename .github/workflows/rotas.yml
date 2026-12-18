@@ -10,7 +10,7 @@ on:
         default: 'pt es fr gb nl be'
   push:
     branches: ['claude/**']
-    paths: ['.github/workflows/rotas.yml']
+    paths: ['tools/rotas/paises.txt']
 permissions:
   contents: write
 jobs:
@@ -19,9 +19,10 @@ jobs:
     outputs:
       paises: ${{ steps.p.outputs.paises }}
     steps:
+      - uses: actions/checkout@v4
       - id: p
         run: |
-          P="${{ inputs.paises }}"; [ -z "$P" ] && P="pt es fr gb nl be"
+          P="${{ inputs.paises }}"; [ -z "$P" ] && P="$(cat tools/rotas/paises.txt)"
           echo "paises=$(printf '%s\n' $P | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
   construir:
     needs: lista
@@ -29,7 +30,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 2
       matrix:
         pais: ${{ fromJson(needs.lista.outputs.paises) }}
     steps:
@@ -44,7 +45,7 @@ jobs:
             [nl]=europe/netherlands [be]=europe/belgium [de]=europe/germany [it]=europe/italy
             [lu]=europe/luxembourg [ch]=europe/switzerland [at]=europe/austria )
           g=${G[${{ matrix.pais }}]}; [ -z "$g" ] && { echo "País desconhecido"; exit 1; }
-          curl -sfL --retry 3 -o in.osm.pbf "https://download.geofabrik.de/$g-latest.osm.pbf"
+          curl -sfL --retry 8 --retry-delay 30 --retry-all-errors -o in.osm.pbf "https://download.geofabrik.de/$g-latest.osm.pbf"
           ls -la in.osm.pbf
           osmium tags-filter in.osm.pbf w/highway w/route=ferry n/place n/highway=motorway_junction r/type=restriction -o roads.osm.pbf
           rm in.osm.pbf; ls -la roads.osm.pbf
