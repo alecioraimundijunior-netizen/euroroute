@@ -20,3 +20,9 @@ O que já faz:
 - Frases das manobras sem rede: texto próprio, com a forma das frases do [osrm-text-instructions](https://github.com/Project-OSRM/osrm-text-instructions) (BSD-2-Clause) como referência.
 - Camada camião: feita com o [Planetiler](https://github.com/onthegomap/planetiler) (Apache-2.0), esquema em `tools/camiao/camiao.yml`.
 - Redes de estradas e mapas: © colaboradores do OpenStreetMap (ODbL).
+
+## App Android (teste)
+
+A pasta `app-android` transforma a mesma página numa app Android com o [Capacitor](https://capacitorjs.com) (MIT): o GPS da navegação continua com o ecrã desligado ou com outra app à frente (plugin background-geolocation, MIT, com a notificação "Navegação EuroRoute") e o ecrã fica sempre ligado a navegar (plugin keep-awake, MIT).
+A ação "App Android" do GitHub faz o APK de teste (Actions → App Android → Artifacts). Para instalar no tablet: descarregar o zip, tirar o `app-debug.apk` e abri-lo no tablet (permitir instalar de fontes desconhecidas).
+Para atualizar à mão: `cd app-android && npm ci && npm run sync` (precisa do Node 24).

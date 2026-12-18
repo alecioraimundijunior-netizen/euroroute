@@ -823,6 +823,15 @@ window.__erShow=show;addEventListener('load',function(){setTimeout(show,window._
 <script>
 (function(){ /* tudo dentro de uma função: o Safari 16 do iPad perdia as variáveis dentro de um bloco solto { } (erro "Can't find variable: $") */
 const $=id=>document.getElementById(id);
+/* App Android (pasta app-android, Capacitor): o GPS da navegação continua com o ecrã desligado ou a app por trás (serviço com
+   notificação "Navegação EuroRoute") e o ecrã fica ligado a navegar. No navegador nada disto muda */
+const NATIVE=!!window.Capacitor?.isNativePlatform?.();
+if(NATIVE)try{const C=window.Capacitor,BG=C.Plugins?.BackgroundGeolocation||C.registerPlugin?.('BackgroundGeolocation'),KA=C.Plugins?.KeepAwake||C.registerPlugin?.('KeepAwake'),G=navigator.geolocation;
+ if(BG&&G){const W=new Map();let n=0;const clr=G.clearWatch.bind(G);
+  G.watchPositionBg=(ok,ko)=>{const id='bg'+(++n);W.set(id,BG.addWatcher({backgroundTitle:'EuroRoute',backgroundMessage:'A navegação continua com o ecrã desligado.',requestPermissions:true,stale:false,distanceFilter:0},(l,e)=>{
+   if(e){ko?.({code:e.code==='NOT_AUTHORIZED'?1:2,message:e.message||''});return}if(l)ok({coords:{latitude:l.latitude,longitude:l.longitude,accuracy:l.accuracy,altitude:l.altitude,heading:l.bearing,speed:l.speed},timestamp:l.time||Date.now()})}));return id};
+  G.clearWatch=id=>{const w=W.get(id);if(w){W.delete(id);w.then(x=>BG.removeWatcher({id:x})).catch(()=>{})}else clr(id)}}
+ if(KA){const lk={released:false,release:async()=>{lk.released=true;try{await KA.allowSleep()}catch{}}};Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{lk.released=false;await KA.keepAwake();return lk}}})}}catch(e){console.warn('Capacitor',e)}
 /* v8.9: posto de gasóleo = placa azul de estrada com bomba branca (desenhada, igual em todos os aparelhos; o emoji ⛽ mudava de aparelho para aparelho e não aparecia no mapa do tablet) */
 const FUELC='#1d4ed8',FUELP='<path d="M6.8 4h6.4a1.6 1.6 0 0 1 1.6 1.6v13.9H5.2V5.6A1.6 1.6 0 0 1 6.8 4zM7.8 6a.8.8 0 0 0-.8.8v2.6a.8.8 0 0 0 .8.8h4.4a.8.8 0 0 0 .8-.8V6.8a.8.8 0 0 0-.8-.8z" fill="#fff" fill-rule="evenodd"/><path d="M5 18.6h10a1 1 0 0 1 1 1v.4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-.4a1 1 0 0 1 1-1z" fill="#fff"/><path d="M14.8 9.2h1.4a1.4 1.4 0 0 1 1.4 1.4v5.3a1.45 1.45 0 0 0 2.9 0V8.6l-2.6-2.8" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>';
 const fuelSvg=s=>`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 32 32"><path d="M6.5 1.5h19a5 5 0 0 1 5 5v19a5 5 0 0 1-5 5h-19a5 5 0 0 1-5-5v-19a5 5 0 0 1 5-5z" fill="${FUELC}" stroke="#fff" stroke-width="2.2"/><g transform="translate(5 4.6) scale(.92)">${FUELP}</g></svg>`;
@@ -2735,7 +2744,7 @@ const autoZoom=(dist,spd,past=1e9)=>{const mz=manZ(dist,past),lz=limZ();if(!azOn
 /* GPS da navegação: se ficar mais de 25 s sem posição (tablet a aquecer, ecrã bloqueado, app em segundo plano, túnel), volta a ligar o GPS sozinho.
    Só diz "sem sinal" depois de 45 s sem posição, e "autorize" só se a localização estiver mesmo bloqueada */
 const gpsStart=()=>{if(!navigator.geolocation)return;try{if(nav.watch!=null)navigator.geolocation.clearWatch(nav.watch)}catch{}nav.fixT=nav.fixT||Date.now();
- nav.watch=navigator.geolocation.watchPosition(gpsFix,
+ nav.watch=(navigator.geolocation.watchPositionBg||navigator.geolocation.watchPosition).call(navigator.geolocation,gpsFix,
   e=>{if(e.code===1){toast('O GPS está bloqueado para o EuroRoute. Autorize a localização nas definições do tablet.');return}},{enableHighAccuracy:true,maximumAge:1000,timeout:20000})};
 /* parado ou devagar, o tablet pode não mandar posições novas (o GPS só avisa quando muda): antes de dizer "sem sinal" pergunta a posição diretamente */
 const gpsFix=g=>{try{forbZone({lat:g.coords.latitude,lng:g.coords.longitude,speed:g.coords.speed})}catch{}nav.fixT=Date.now();gpsChk.fail=0;if(nav.gpsLost){nav.gpsLost=0;toast('Sinal GPS de volta')}onPos({lat:g.coords.latitude,lng:g.coords.longitude,speed:g.coords.speed,head:g.coords.heading})};

@@ -1,0 +1,9 @@
+{
+  "appId": "pt.euroroute.app",
+  "appName": "EuroRoute",
+  "webDir": "www",
+  "android": {
+    "useLegacyBridge": true,
+    "backgroundColor": "#11151c"
+  }
+}
