@@ -10,7 +10,7 @@ on:
         default: 'pt es fr gb nl be'
   push:
     branches: ['claude/**']
-    paths: ['tools/rotas/**', '.github/workflows/rotas.yml']
+    paths: ['.github/workflows/rotas.yml']
 permissions:
   contents: write
 jobs:
@@ -21,7 +21,7 @@ jobs:
     steps:
       - id: p
         run: |
-          P="${{ inputs.paises }}"; [ -z "$P" ] && P="pt"
+          P="${{ inputs.paises }}"; [ -z "$P" ] && P="pt es fr gb nl be"
           echo "paises=$(printf '%s\n' $P | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
   construir:
     needs: lista

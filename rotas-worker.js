@@ -185,14 +185,14 @@ function assemble(legs,o){
   const hiP=ip.cls<=1&&!(ip.fl&F_LINK),hiQ=iq.cls<=1&&!(iq.fl&F_LINK);
   if(hiP&&(iq.fl&F_LINK)&&alt){const jr=gq.junc.get(node),exitNo=jr?txt(gq,jr):(/^\d{1,3}[A-Z]?$/.test(iq.ref)?iq.ref:'');
    let dst='';for(let j=k;j<Math.min(segs.length,k+6)&&!dst;j++){const sj=segs[j],gj=G[sj.g];if(!(gj.flags[sj.e]&F_LINK))break;dst=txt(gj,gj.dst[sj.e])}
-   const lab=dst?dst.split(/\s*\/\s*/).filter(Boolean).slice(0,4):[];const to=lab.length?' para '+lab.join(' / '):towards(iq,segs,info,k);
+   const lab=dst?nref(dst).split(/\s*\/\s*/).filter(Boolean).slice(0,4):[];const to=lab.length?' para '+lab.join(' / '):towards(iq,segs,info,k);
    acts.push({action:'exit',direction:dir,idx,road:road(iq),next:(lab.find(x=>/^[A-Z]{1,3}[- ]?\d/.test(x))||'').replace(/^([A-Z]{1,3})[- ]/,'$1'),exitNo,
     sign:lab.length?lab.map(x=>/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?$/.test(x)?{routeNumber:{value:nref(x)}}:{name:{value:x}}):null,
     instruction:exitNo?`Saia na saída ${exitNo}${to}.`:`Saia à ${pd(dir)}${to}.`});continue}
   if((ip.fl&F_LINK)&&hiQ){if(alt&&A>=12)acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:`Mantenha-se à ${pd(dir)} para ${road(iq)||'a autoestrada'}.`});else acts.push({action:'ramp',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:`Entre na ${road(iq)||'autoestrada'}.`,silentish:1});continue}
   if(!alt)continue;
   if(A<25){if(!sameRoad&&(iq.ref||iq.name)&&(ip.ref!==iq.ref)&&iq.cls<=4&&lasts(segs,info,k,1000))acts.push({action:'continue',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:`Continue pela ${road(iq)}.`});
-   else if(alt&&A>=8&&!(sameRoad&&hiQ)&&forkLike(gq,node,p.e,q.e,bin))acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:`Mantenha-se à ${pd(dir)}${iq.ref||iq.name?' para '+road(iq):''}.`});continue}
+   else if(alt&&A>=8&&!(sameRoad&&hiQ)&&!rejoin(segs,info,k,ip)&&forkLike(gq,node,p.e,q.e,bin))acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:`Mantenha-se à ${pd(dir)}${iq.ref||iq.name?' para '+road(iq):''}.`});continue}
   if(A>=160){acts.push({action:'uTurn',direction:dir,idx,road:road(iq),instruction:'Faça inversão de marcha.'});continue}
   const sev=A<50?'light':A<130?'quite':'heavy';
   acts.push({action:'turn',direction:dir,severity:sev,idx,road:road(iq),next:iq.ref||'',instruction:`${sev==='light'?'Vire ligeiramente':sev==='heavy'?'Vire apertado':'Vire'} à ${pd(dir)}${iq.ref||iq.name?(iq.cls<=4&&iq.ref?' para a ':' para ')+road(iq):''}.`})}
@@ -202,6 +202,7 @@ function assemble(legs,o){
  return{pts,acts,per,ends}}
 const nref=r=>r.replace(/\b([A-Z]{1,3})[ -](\d{1,4}[A-Z]?)\b/g,'$1$2');
 function road(i){const ref=nref(i.ref||'');return ref&&i.name&&i.cls>=3?i.name+' ('+ref+')':ref||i.name||''}
+function rejoin(segs,info,k,ip){if(!ip.ref&&!ip.name)return false;let L=0;for(let j=k;j<segs.length;j++){const i=info[j];if(j>k&&((ip.ref&&i.ref===ip.ref)||(!ip.ref&&i.name===ip.name)))return true;L+=G[segs[j].g].len[segs[j].e]/10;if(L>800)return false}return false}
 function lasts(segs,info,k,m){const r=road(info[k]);let L=0;for(let j=k;j<segs.length&&road(info[j])===r;j++){const g=G[segs[j].g];L+=g.len[segs[j].e]/10;if(L>=m)return true}return false}
 function pd(d){return d==='right'?'direita':'esquerda'}
 function rbI(n,to){const r=road(to);return(n&&n<=8?`Na rotunda, saia na ${n}.ª saída`:'Na rotunda, siga')+(r?' para '+r:'')+'.'}
@@ -214,19 +215,23 @@ function search2(q,near){const Q=norm(q);if(Q.length<2)return[];const words=Q.sp
  for(let gi=0;gi<G.length;gi++){const g=G[gi];if(!g.sNorm){g.sNorm=new Array(g.sname.length);}
   const places=[];// para "rua X, cidade"
   for(let i=0;i<g.sname.length;i++){let s=g.sNorm[i];if(s==null)s=g.sNorm[i]=norm(txt(g,g.sname[i]));
-   let sc=0,all=true,used=0;for(const w of words){if(s.includes(w)){used++;sc+=w.length}else all=false}
+   let sc=0,all=true,used=0;for(const w of words){if((' '+s).includes(' '+w)){used++;sc+=w.length}else all=false}
    if(!used)continue;const k=g.skind[i];const la=g.slat[i]/1e7,lo=g.slon[i]/1e7;
    if(all&&s===Q)sc+=20;else if(all&&s.startsWith(Q))sc+=10;
-   if(!all&&k!==9)places.push({i,used,la,lo,k,s});
+   if(k!==9&&used)places.push({i,used,la,lo,k,s});
    if(!all)continue;
    sc+=[12,9,6,4,2,0,0,0,0,3][k];if(near)sc-=Math.min(15,hav(la,lo,near.lat,near.lng)/40000);
    out.push({sc,title:txt(g,g.sname[i]),kind:k,lat:la,lng:lo,cc:g.cc})}
   // "rua das flores porto": rua com parte das palavras perto de uma localidade com as restantes
-  if(words.length>1&&places.length){const pl=places.filter(p=>p.k<=4&&words.some(w=>p.s.includes(w))).slice(0,30);
-   for(const p of pl){const rest=words.filter(w=>!p.s.includes(w));if(!rest.length)continue;
-    for(let i=0;i<g.sname.length;i++){if(g.skind[i]!==9)continue;const s=g.sNorm[i];if(!rest.every(w=>s.includes(w)))continue;const la=g.slat[i]/1e7,lo=g.slon[i]/1e7;const d=hav(la,lo,p.la,p.lo);if(d>(p.k<=1?12000:4000))continue;
-     out.push({sc:rest.join('').length+p.s.length+8-d/2000,title:txt(g,g.sname[i])+', '+txt(g,g.sname[p.i]),kind:9,lat:la,lng:lo,cc:g.cc})}}}}
- out.sort((a,b)=>b.sc-a.sc);const seen=new Set(),res=[];for(const x of out){const k=x.title+'|'+Math.round(x.lat*100)+'|'+Math.round(x.lng*100);if(seen.has(k))continue;seen.add(k);res.push(x);if(res.length>=12)break}return res}
+  if(words.length>1&&places.length){const SW=new Set(['de','da','do','dos','das','e','la','le','el','les','del']),GEN=new Set(['rua','avenida','av','estrada','travessa','largo','praca','calle','rue','road','street','zona','industrial','de','da','do','dos','das']);
+   const pl=places.filter(p=>p.k<=4&&p.s.split(' ').every(w=>w.length<2||SW.has(w)||words.includes(w))).sort((a,b)=>a.k-b.k).slice(0,20);
+   for(const p of pl){const pw=new Set(p.s.split(' '));const rest=words.filter(w=>!pw.has(w));if(!rest.some(w=>w.length>=3&&!GEN.has(w)))continue;
+    for(let i=0;i<g.sname.length;i++){if(g.skind[i]!==9)continue;const s=' '+g.sNorm[i];if(!rest.every(w=>s.includes(' '+w)))continue;const la=g.slat[i]/1e7,lo=g.slon[i]/1e7;const d=hav(la,lo,p.la,p.lo);if(d>(p.k<=1?12000:4000))continue;
+     out.push({sc:12+rest.join('').length+p.s.length+[8,6,3,2,1][p.k]-d/2000,title:txt(g,g.sname[i])+', '+txt(g,g.sname[p.i]),kind:9,lat:la,lng:lo,cc:g.cc})}}}}
+ out.sort((a,b)=>b.sc-a.sc);const seen=new Set(),res=[];for(const x of out){const k=x.title+'|'+Math.round(x.lat*20)+'|'+Math.round(x.lng*20);if(seen.has(k))continue;seen.add(k);res.push(x);if(res.length>=12)break}
+ // ruas: junta o nome da localidade mais próxima
+ res.forEach(x=>{if(x.kind!==9||x.title.includes(', '))return;let best=null,bd=8000;for(const g of G){for(let i=0;i<g.skind.length;i++){const k=g.skind[i];if(k>2)continue;const d=hav(x.lat,x.lng,g.slat[i]/1e7,g.slon[i]/1e7)*(k===0?.5:k===1?.8:1);if(d<bd){bd=d;best=txt(g,g.sname[i])}}}if(best)x.title+=', '+best});
+ return res}
 
 // nome da estrada num ponto (sem rede): o troço mais próximo
 function where(la,lo){const s=snap(la,lo,()=>true,60);if(!s)return null;const g=G[s.g];return{name:txt(g,g.name[s.e]),ref:txt(g,g.ref[s.e]),lim:g.spd[s.e]||0,cc:g.cc,d:s.d}}
