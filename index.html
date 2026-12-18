@@ -831,6 +831,17 @@ if(NATIVE)try{const C=window.Capacitor,BG=C.Plugins?.BackgroundGeolocation||C.re
   G.watchPositionBg=(ok,ko)=>{const id='bg'+(++n);W.set(id,BG.addWatcher({backgroundTitle:'EuroRoute',backgroundMessage:'A navegação continua com o ecrã desligado.',requestPermissions:true,stale:false,distanceFilter:0},(l,e)=>{
    if(e){ko?.({code:e.code==='NOT_AUTHORIZED'?1:2,message:e.message||''});return}if(l)ok({coords:{latitude:l.latitude,longitude:l.longitude,accuracy:l.accuracy,altitude:l.altitude,heading:l.bearing,speed:l.speed},timestamp:l.time||Date.now()})}));return id};
   G.clearWatch=id=>{const w=W.get(id);if(w){W.delete(id);w.then(x=>BG.removeWatcher({id:x})).catch(()=>{})}else clr(id)}}
+ /* voz: o WebView do Android não tem a voz do navegador (speechSynthesis). Usa a voz do sistema do tablet (plugin text-to-speech),
+    que funciona sem internet quando a voz portuguesa está descarregada nas definições do Android */
+ const TTS=C.Plugins?.TextToSpeech||C.registerPlugin?.('TextToSpeech');
+ if(TTS){let V=[];const ss={speaking:false,pending:false,paused:false,onvoiceschanged:null,getVoices:()=>V,addEventListener(t,f){if(t==='voiceschanged')ss._vc=f},removeEventListener(){},
+   speak(u){ss.speaking=true;const vi=u.voice?V.indexOf(u.voice):-1;try{u.onstart?.()}catch{}
+    TTS.speak({text:String(u.text||''),lang:u.lang||u.voice?.lang||'pt-PT',rate:u.rate??1,pitch:u.pitch??1,volume:u.volume??1,...(vi>=0?{voice:vi}:{}),queueStrategy:1})
+     .then(()=>{ss.speaking=false;try{u.onend?.()}catch{}}).catch(e=>{ss.speaking=false;try{u.onerror?.(e)}catch{}})},
+   cancel(){ss.speaking=false;TTS.stop().catch(()=>{})},pause(){},resume(){}};
+  window.SpeechSynthesisUtterance=function(t){this.text=t;this.lang='';this.rate=1;this.pitch=1;this.volume=1;this.voice=null};
+  Object.defineProperty(window,'speechSynthesis',{configurable:true,value:ss});
+  TTS.getSupportedVoices().then(r=>{V=(r.voices||[]).map(v=>({voiceURI:v.voiceURI,name:v.name,lang:String(v.lang||'').replace('_','-'),localService:v.localService!==false,default:!!v.default}));try{ss.onvoiceschanged?.()}catch{}try{ss._vc?.()}catch{}}).catch(()=>{})}
  if(KA){const lk={released:false,release:async()=>{lk.released=true;try{await KA.allowSleep()}catch{}}};Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{lk.released=false;await KA.keepAwake();return lk}}})}}catch(e){console.warn('Capacitor',e)}
 /* v8.9: posto de gasóleo = placa azul de estrada com bomba branca (desenhada, igual em todos os aparelhos; o emoji ⛽ mudava de aparelho para aparelho e não aparecia no mapa do tablet) */
 const FUELC='#1d4ed8',FUELP='<path d="M6.8 4h6.4a1.6 1.6 0 0 1 1.6 1.6v13.9H5.2V5.6A1.6 1.6 0 0 1 6.8 4zM7.8 6a.8.8 0 0 0-.8.8v2.6a.8.8 0 0 0 .8.8h4.4a.8.8 0 0 0 .8-.8V6.8a.8.8 0 0 0-.8-.8z" fill="#fff" fill-rule="evenodd"/><path d="M5 18.6h10a1 1 0 0 1 1 1v.4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-.4a1 1 0 0 1 1-1z" fill="#fff"/><path d="M14.8 9.2h1.4a1.4 1.4 0 0 1 1.4 1.4v5.3a1.45 1.45 0 0 0 2.9 0V8.6l-2.6-2.8" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>';

@@ -23,6 +23,6 @@ O que já faz:
 
 ## App Android (teste)
 
-A pasta `app-android` transforma a mesma página numa app Android com o [Capacitor](https://capacitorjs.com) (MIT): o GPS da navegação continua com o ecrã desligado ou com outra app à frente (plugin background-geolocation, MIT, com a notificação "Navegação EuroRoute") e o ecrã fica sempre ligado a navegar (plugin keep-awake, MIT).
+A pasta `app-android` transforma a mesma página numa app Android com o [Capacitor](https://capacitorjs.com) (MIT): o GPS da navegação continua com o ecrã desligado ou com outra app à frente (plugin background-geolocation, MIT, com a notificação "Navegação EuroRoute") e o ecrã fica sempre ligado a navegar (plugin keep-awake, MIT). A voz usa a voz do sistema Android (plugin text-to-speech, MIT), que funciona sem internet quando a voz portuguesa está descarregada no tablet (Definições → Idioma → Conversão de texto em voz).
 A ação "App Android" do GitHub faz o APK de teste (Actions → App Android → Artifacts). Para instalar no tablet: descarregar o zip, tirar o `app-debug.apk` e abri-lo no tablet (permitir instalar de fontes desconhecidas).
 Para atualizar à mão: `cd app-android && npm ci && npm run sync` (precisa do Node 24).
