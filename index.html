@@ -269,7 +269,7 @@ body.night .sgBar.mini .sgp.on{box-shadow:0 0 0 2px #0b2a63}body.sideMin .sgBar{
 .sga{display:flex;gap:10px}.sga svg{width:25px;height:30px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .verTag{position:absolute;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;font:800 14px Figtree,sans-serif;color:#11151c;background:#ffffffd9;box-shadow:0 1px 4px #0003;padding:2px 9px;border-radius:6px;pointer-events:none}body.night .verTag{color:#fff;background:#0008}.roadNm{position:absolute;bottom:44px;left:178px;z-index:4;display:none;background:#11151cdd;color:#fff;font:800 17px Figtree,sans-serif;padding:7px 14px;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 10px 24px -12px #0008;max-width:40%}.roadNm.on{display:block}.rb.rep{position:absolute;right:12px;bottom:124px;z-index:4;width:46px;padding:0}
 .rexc{display:block;margin-top:2px;background:#fff;color:#111;border-radius:6px;font:800 11px Figtree,sans-serif;text-align:center;padding:1px 4px}
-.restrBox{position:absolute;right:16px;top:16px;z-index:5;display:flex;flex-direction:column;gap:8px;filter:drop-shadow(0 6px 12px #0006)}.rsg{width:84px;height:84px}.rsg.bad{animation:rsgp 1s ease-in-out 3}@keyframes rsgp{50%{transform:scale(1.15)}}body.sideMin .restrBox{right:266px}
+.restrBox{position:absolute;right:16px;top:16px;z-index:5;display:flex;flex-direction:column;gap:8px;filter:drop-shadow(0 6px 12px #0006)}.rsg{width:63px;height:63px}.rsg.bad{animation:rsgp 1s ease-in-out 3}@keyframes rsgp{50%{transform:scale(1.15)}}body.sideMin .restrBox{right:266px}
 .repGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.repGrid button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border:1px solid var(--line);border-radius:14px;background:var(--soft);color:var(--ink);font:700 13px Figtree,sans-serif;cursor:pointer}.repGrid button span{font-size:28px;line-height:1}
 .svc{display:flex;flex-wrap:wrap;gap:6px}.svc span{border:1px solid var(--line);border-radius:10px;padding:4px 9px;font-weight:700;font-size:13px}.poiTop{display:flex;align-items:center;gap:14px;margin:4px 0 10px}.poiTop .pic{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;color:#fff;font:800 24px Figtree,sans-serif;flex:none}.poiTop .pt{font-size:20px;font-weight:800}.poiTop #poiOpen{display:block;margin-top:2px}.open{color:#16a34a;font-weight:800}.closed{color:var(--red);font-weight:800}.rb.loc.on{background:var(--route);color:#fff}
 .rb{min-width:46px;height:46px;border-radius:23px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--panel);color:var(--ink);font:800 13px Figtree,sans-serif;padding:0 14px;box-shadow:0 10px 24px -12px #0006}
@@ -1342,23 +1342,28 @@ const ovtHere=async r=>{const out=[];try{const sp=(r.spans||[]).filter(x=>x.seg)
   (d.segments||[]).forEach((g,k)=>{const x=part[k];if(!x)return;const at=g.attributes||{},al=r.cum?.[Math.min(x.idx,(r.cum.length||1)-1)]??0;
    Object.keys(at).filter(n=>/^TRAFFIC_SIGN/i.test(n)).forEach(n=>[].concat(at[n]||[]).forEach(t=>{const ty=+t.TRAFFIC_SIGN_TYPE;if(ty===1||ty===16)st.push(al);else if(ty===2||ty===17)en.push(al)}))})}
  en.sort((a,b)=>a-b);st.sort((a,b)=>a-b).forEach(a=>{const e=en.find(x=>x>a+50&&x<a+20000);out.push([a,e??a+5000])});r.ovtHereN=st.length}catch(e){r.ovtHereErr=String(e.message||e)}return out};
-const loadOvt=async(r,ask)=>{try{const iv=[],nowIn=c=>ohNow(c),sgs=[],ends=[];const hereP=ovtHere(r);
- /* proibições com horário (muito comum na Holanda e Alemanha): "no @ (Mo-Fr 06:00-19:00)". Conta se a hora de agora estiver dentro; se não se perceber o horário, conta.
-    O "around" do Overpass com vários pontos é uma linha reta entre eles: com pontos a cada 600 m perdiam-se as curvas (onde mais há proibição). Agora a cada 120 m */
- for(const c of chunks(120,40000)){if(r!==rt)return;const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
-  const d=await ask(`[out:json][timeout:30];(way(around:35,${pts})[~"^overtaking(:hgv)?(:forward|:backward)?(:conditional)?$"~"^no"];way(around:35,${pts})[traffic_sign];node(around:30,${pts})[traffic_sign];);out geom;`);if(d.fail)r.ovtFail=1;
-  (d.elements||[]).forEach(w=>{const t=w.tags||{};
+/* elementos do OpenStreetMap → troços [a,b] de proibição de ultrapassar ao longo da rota */
+const OVT_Q=pts=>`[out:json][timeout:30];(way(around:35,${pts})[~"^overtaking(:hgv)?(:forward|:backward)?(:conditional)?$"~"^no"];way(around:35,${pts})[traffic_sign];node(around:30,${pts})[traffic_sign];);out geom;`;
+const ovtEls=(els,iv,sgs,ends)=>{(els||[]).forEach(w=>{const t=w.tags||{};
    if(w.type==='node'){const ts=String(t.traffic_sign||'');if(!OVT_SG.test(ts)&&!OVT_END.test(ts))return;const L=locate({lat:w.lat,lng:w.lon});if(L.d>30)return;(OVT_SG.test(ts)?sgs:ends).push(L.along);return}
    const g=(w.geometry||[]).map(x=>locate({lat:x.lat,lng:x.lon}));const near=g.filter(L=>L.d<25);if(near.length<2)return;
    const fwd=near[near.length-1].along>near[0].along;if(!fwd&&(t.oneway==='yes'||/motorway/.test(t.highway||'')))return;/* faixa do outro sentido */
-   const no=k=>/^no/.test(t[k]||'')&&!/@/.test(t[k]||'')||nowIn(t[k+':conditional'])===true,hgvYes=t['overtaking:hgv']==='yes';
+   const no=k=>/^no/.test(t[k]||'')&&!/@/.test(t[k]||'')||ohNow(t[k+':conditional'])===true,hgvYes=t['overtaking:hgv']==='yes';
    const sg=OVT_SG.test(String(t.traffic_sign||'')),all=sg||no('overtaking:hgv')||(!hgvYes&&no('overtaking')),dir=fwd?(no('overtaking:hgv:forward')||(!hgvYes&&no('overtaking:forward'))):(no('overtaking:hgv:backward')||(!hgvYes&&no('overtaking:backward')));
-   if(!all&&!dir)return;const a=Math.min(...near.map(L=>L.along)),b=Math.max(...near.map(L=>L.along));if(b-a>30)iv.push([a,b])})}
- /* placa solta (só o poste no mapa): conta desde a placa até à placa de fim, ou 2 km se não houver */
- ends.sort((x,y)=>x-y);sgs.forEach(a=>{const e=ends.find(x=>x>a+50&&x<a+8000);iv.push([a,e??a+2000])});
- try{iv.push(...await hereP)}catch{}
- iv.sort((x,y)=>x[0]-y[0]);const m=[];iv.forEach(x=>{const l=m[m.length-1];if(l&&x[0]<=l[1]+150)l[1]=Math.max(l[1],x[1]);else m.push([...x])});r.ovt=m;ovtShow();
+   if(!all&&!dir)return;const a=Math.min(...near.map(L=>L.along)),b=Math.max(...near.map(L=>L.along));if(b-a>30)iv.push([a,b])})};
+/* placa solta (só o poste no mapa): conta desde a placa até à placa de fim, ou 2 km se não houver */
+const ovtMerge=(r,iv,sgs,ends)=>{ends.sort((x,y)=>x-y);sgs.forEach(a=>{const e=ends.find(x=>x>a+50&&x<a+8000);iv.push([a,e??a+2000])});
+ const all=[...(r.ovt||[]),...iv].sort((x,y)=>x[0]-y[0]),m=[];all.forEach(x=>{const l=m[m.length-1];if(l&&x[0]<=l[1]+150)l[1]=Math.max(l[1],x[1]);else m.push([...x])});r.ovt=m;ovtShow()};
+const loadOvt=async(r,ask)=>{try{const hereP=ovtHere(r);
+ /* proibições com horário (muito comum na Holanda e Alemanha): "no @ (Mo-Fr 06:00-19:00)". Conta se a hora de agora estiver dentro; se não se perceber o horário, conta.
+    O "around" do Overpass com vários pontos é uma linha reta entre eles: com pontos a cada 600 m perdiam-se as curvas (onde mais há proibição). Agora a cada 120 m */
+ for(const c of chunks(120,40000)){if(r!==rt)return;const iv=[],sgs=[],ends=[];const pts=c.map(p=>`${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
+  const d=await ask(OVT_Q(pts));if(d.fail){r.ovtFail=1;continue}ovtEls(d.elements,iv,sgs,ends);ovtMerge(r,iv,sgs,ends)}
+ try{ovtMerge(r,await hereP,[],[])}catch{}
 }catch{}};
+/* durante a viagem volta a ler os próximos km (o pedido da rota inteira falhava quando o Overpass estava cheio e ficava sem aviso nenhum) */
+const ovtScan=async(r,a0,a1)=>{const i0=Math.max(0,idxAt(a0)-1),i1=Math.min(r.pts.length-1,idxAt(a1)+1),pts=[];let last=-1e9;for(let i=i0;i<=i1;i++){if(r.cum[i]-last>=120||i===i1){pts.push(r.pts[i].lat.toFixed(5)+','+r.pts[i].lng.toFixed(5));last=r.cum[i]}}
+ if(pts.length<2)return true;const d=await ovp(OVT_Q(pts.join(',')),25000);if(!d)return false;if(r!==rt)return true;const iv=[],sgs=[],ends=[];ovtEls(d.elements,iv,sgs,ends);ovtMerge(r,iv,sgs,ends);return true};
 /* reportar avisos: ficam guardados neste aparelho, no mapa, e a app avisa ao aproximar-se */
 const REP={acc:['💥','Acidente',3],haz:['⚠️','Perigo',3],pol:['👮','Polícia',3],ctl:['🚛','Controlo de transportes',6],cam:['📷','Radar',24*30],wea:['🌧️','Mau tempo',6],jam:['🚗','Trânsito parado',2],map:['🗺️','Erro no mapa',24*365]};
 let reps=store.get('reports',[]).filter(x=>Date.now()-x.t<(REP[x.k]?.[2]||3)*36e5),repGrp=null;
@@ -1405,7 +1410,8 @@ const loadRestr=async(r,ask)=>{try{const out=[];
 const restrShow=()=>{const el=$('restrBox');if(!el)return;const now=rt?.restr&&nav.on?rt.restr.filter(x=>nav.along>=x.a-400&&nav.along<=x.b+10):[];
  const key=now.map(x=>x.k+x.v+(x.exc?'e':'')).join();if(key!==restrShow.k){restrShow.k=key;
   el.innerHTML=now.slice(0,3).map(x=>{const p=P(),bad=(x.k==='h'?p.h>x.v:p.w>x.v)&&!x.exc;return`<div class="rsg${bad?' bad':''}"${x.exc?' title="Com exceções (ex.: cargas e descargas)"':''}><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="#fff" stroke="#d71920" stroke-width="10"/>${x.k==='h'?'<path d="M50 14l-9 10h18zM50 86l-9-10h18z" fill="#111"/>':''}<text x="50" y="${x.k==='h'?60:62}" text-anchor="middle" font-family="Arial" font-weight="800" font-size="${String(x.v).length>3?24:28}" fill="#111">${String(x.v).replace('.',',')}${x.k==='h'?'m':'t'}</text></svg>${x.exc?'<small class="rexc">exceto cargas</small>':''}</div>`}).join('');
-  now.forEach(x=>{const id='r'+x.k+x.v+Math.round(x.a);if(nav.warned[id])return;nav.warned[id]=1;const p=P(),bad=x.k==='h'?p.h>x.v:p.w>x.v;
+  /* voz só quando o camião do perfil não cabe (mais alto ou mais pesado que o sinal); o resto fica só no ecrã */
+  now.forEach(x=>{const id='r'+x.k+x.v+Math.round(x.a);if(nav.warned[id])return;nav.warned[id]=1;const p=P(),bad=x.k==='h'?p.h>x.v:p.w>x.v;if(!bad)return;
    /* a rota de camião da HERE já evita proibições conhecidas: se passa aqui, o aviso do mapa aberto pede para confirmar a placa em vez de dizer que não passa */
    say((x.k==='h'?`Altura máxima ${String(x.v).replace('.',' vírgula ')} metros`:`Peso máximo ${String(x.v).replace('.',' vírgula ')} toneladas`)+(x.exc?', com exceções. Confirme a placa.':bad?(x.k==='h'?'. Atenção, o seu camião não passa.':'. Confirme a placa: a rota de camião passa aqui, pode ter exceções.'):'.'))})}
  const ov=$('noOvt');el.style.top=(jvBot()+(ov.classList.contains('on')?ov.getBoundingClientRect().height+12:0))+'px'};
@@ -2313,7 +2319,7 @@ const rbScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1),i
  const d=await ovp(q,20000);if(!d)return false;if(r!==rt)return true;
  const near=(p,lim)=>{let b={d:1e9,al:0};for(let i=i0;i<i1;i++){const x=proj(p,P[i],P[i+1]);if(x.d<b.d)b={d:x.d,al:C[i]+x.t*(C[i+1]-C[i])}}return b.d<lim?b:null};
  const el=d.elements||[],W=el.filter(e=>e.type==='way'&&(e.geometry||[]).length>=2).map(e=>({t:e.tags||{},g:e.geometry.map(x=>({lat:x.lat,lng:x.lon})),rg:/^(roundabout|circular)$/.test(e.tags?.junction||'')}));
- const rings=W.filter(w=>w.rg),oth=W.filter(w=>!w.rg&&!/^(footway|cycleway|path|steps|pedestrian|track|bridleway|construction|proposed|platform|corridor)$/.test(w.t.highway)),add=[],used=new Set();
+ const rings=W.filter(w=>w.rg),oth=W.filter(w=>!w.rg&&!/^(footway|cycleway|path|steps|pedestrian|track|bridleway|construction|proposed|platform|corridor)$/.test(w.t.highway)&&!/^(private|no)$/.test(w.t.access||'')&&!/^(driveway|parking_aisle|drive-through)$/.test(w.t.service||'')),add=[],used=new Set();
  const k6=p=>p.lat.toFixed(6)+','+p.lng.toFixed(6),busy=(x0,x1)=>r.acts.some(a=>a.action!=='depart'&&a.off>x0-60&&a.off<x1+60)||add.some(a=>a.off>x0-60&&a.off<x1+60);
  const turn=(x0,x1)=>{const b0=bearing(ptAt(Math.max(0,x0-40)),ptAt(x0)),b1=bearing(ptAt(x1),ptAt(Math.min(r.dist-1,x1+40))),df=((b1-b0)+540)%360-180;return df>40?'right':df<-40?'left':'middle'};
  for(const w0 of rings){if(used.has(w0))continue;
@@ -2323,12 +2329,16 @@ const rbScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1),i
   let x0=null,x1=null;for(let i=i0;i<=i1;i++){let dm=1e9;for(let j=0;j<L.length-1;j++){const x=proj(P[i],L[j],L[j+1]).d;if(x<dm)dm=x}if(dm<9){if(x0==null)x0=C[i];x1=C[i]}else if(x0!=null&&C[i]-x1>60)break}
   if(x0==null||x0<a0||busy(x0,x1))continue;
   /* conta as saídas entre a entrada e a saída da rota (vias que saem da rotunda, não as que só entram) */
-  const ni=p=>{let b=0,bd=1e9;L.forEach((x,j)=>{const dd=hav(x,p);if(dd<bd){bd=dd;b=j}});return b};
-  const ja=ni(ptAt(x0)),jb=ni(ptAt(x1)),closed=k6(L[0])===k6(L[L.length-1]),M=closed?L.length-1:L.length;let cnt=0,n=0;
-  for(let s=1;s<=M&&cnt<12;s++){const j=(ja+s)%M,key=k6(L[j]);cnt++;
+  /* posição ao longo do anel (m) de cada ponto da rotunda e de onde a rota entra e sai; conta as vias que saem entre as duas */
+  const closed=k6(L[0])===k6(L[L.length-1]),M=closed?L.length-1:L.length,arc=[0];for(let j=1;j<L.length;j++)arc.push(arc[j-1]+hav(L[j-1],L[j]));const per=arc[arc.length-1]||1;
+  const onArc=p=>{let b={d:1e9,s:0};for(let j=0;j<L.length-1;j++){const x=proj(p,L[j],L[j+1]);if(x.d<b.d)b={d:x.d,s:arc[j]+x.t*(arc[j+1]-arc[j])}}return b.s};
+  const sA=onArc(ptAt(x0)),sB=onArc(ptAt(x1)),span=closed?((sB-sA)%per+per)%per:sB-sA;let n=0;
+  for(let j=0;j<M;j++){const key=k6(L[j]),dj=closed?((arc[j]-sA)%per+per)%per:arc[j]-sA;if(dj<3||dj>span+3)continue;
    const outs=oth.some(v=>{const f=k6(v.g[0])===key,l=k6(v.g[v.g.length-1])===key,mid=!f&&!l&&v.g.some(x=>k6(x)===key);const ow=v.t.oneway==='yes'||/motorway|_link/.test(v.t.highway)&&v.t.oneway!=='no',rev=v.t.oneway==='-1';
     return mid||(f&&!rev)||(l&&(!ow||rev))});
-   if(outs)n++;if(j===jb)break}
+   if(outs)n++}
+  /* sem nenhuma saída contada, a rota só passa ao lado da rotunda: não avisa */
+  if(!n)continue;
   const dir=turn(x0,x1);if(!n||n>8)n=0;
   add.push({action:'roundaboutExit',direction:dir,exit:n||undefined,instruction:rbTxt(n,dir,false)+'.',idx:idxAt(x0),off:x0,sign:null,exitNo:'',next:'',road:'',rbk:1})}
  /* mini-rotundas (um ponto no mapa) */
@@ -2338,7 +2348,7 @@ const rbScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1),i
  return true};
 const forkTick=()=>{const r=rt;if(!r||!nav.on||!navigator.onLine||fkBusy||!r.pts||!r.cum)return;r._fk=r._fk||0;if(r._fkT&&Date.now()<r._fkT)return;
  if(r._fk>=r.dist||r._fk>nav.along+4000)return;const a0=Math.max(r._fk,nav.along-100),a1=Math.min(r.dist,a0+8000);fkBusy=1;
- forkScan(r,a0,a1).then(async ok=>{if(ok)ok=await rbScan(r,a0,a1).catch(()=>false);if(ok)r._fk=a1;else r._fkT=Date.now()+30000}).catch(()=>{r._fkT=Date.now()+30000}).finally(()=>{fkBusy=0})};
+ forkScan(r,a0,a1).then(async ok=>{if(ok)ok=await rbScan(r,a0,a1).catch(()=>false);if(ok)ok=await ovtScan(r,a0,a1).catch(()=>false);if(ok)r._fk=a1;else r._fkT=Date.now()+30000}).catch(()=>{r._fkT=Date.now()+30000}).finally(()=>{fkBusy=0})};
 /* desenho de cada saída: faixas reais do OpenStreetMap (lanes, turn:lanes) antes da saída e no ramal */
 const jvFetch=async a=>{if(a.osmT)return;a.osmT=1;const r=rt;
  const at=al=>{const i=Math.min(rt.pts.length-2,idxAt(Math.max(0,al)));return{p:rt.pts[i],b:bearing(rt.pts[Math.max(0,i-1)],rt.pts[i+1])}};
