@@ -878,7 +878,7 @@ let sq=[],sBusy=false,sNow='';
 const sysP=t=>new Promise(res=>{let ok=0;const f=()=>{if(!ok){ok=1;res()}};try{const u=new SpeechSynthesisUtterance(t);u.lang=ptVoice?.lang||LOC;if(ptVoice)u.voice=ptVoice;const k=vTone();u.pitch=Math.max(.1,Math.min(2,k.p*vPit));u.rate=Math.max(.5,Math.min(1.6,k.r*vRat));u.onend=f;u.onerror=f;speechSynthesis.speak(u)}catch{f()}setTimeout(f,Math.max(4000,t.length*110))});
 const sRun=async()=>{if(sBusy)return;let it;while((it=sq.shift())&&Date.now()-it.at>25000);if(!it)return;sBusy=true;sNow=it.t;
  try{if(elKey&&navigator.onLine){const ok=await elSay(it.t);if(!ok)await sysP(it.t)}else await sysP(it.t)}catch{}sBusy=false;sNow='';setTimeout(sRun,120)};
-const sayQ=(t,pri)=>{if(!t||!voiceOn||sndMode==='mute')return;t=noE(String(T(ptPl(String(t)))));if(t===sNow||sq.some(x=>x.t===t))return;const it={t,at:Date.now(),pri:!!pri};
+const sayQ=(t,pri)=>{if(!t||!voiceOn||sndMode==='mute')return;t=noE(String(T(ptFem(ptPl(String(t))))));if(t===sNow||sq.some(x=>x.t===t))return;const it={t,at:Date.now(),pri:!!pri};
  if(pri){const i=sq.findIndex(x=>!x.pri);if(i<0)sq.push(it);else sq.splice(i,0,it)}else sq.push(it);
  while(sq.length>5){const j=sq.findIndex(x=>!x.pri);sq.splice(j<0?0:j,1)}sRun()};
 const sayStop=()=>{sq=[];try{elStop()}catch{}try{speechSynthesis.cancel()}catch{}};
@@ -887,6 +887,8 @@ const say=t=>sayQ(t,false);
 const sDist=(m,st=50)=>{m=Math.max(0,+m||0);if(imp()){const y=m*1.0936;if(y<880){const v=Math.max(st,Math.round(y/st)*st);if(v<880)return v+' jardas'}const mi=m/1609.344;if(mi<.75)return'meia milha';const r=mi<10?Math.round(mi*2)/2:Math.round(mi),w=Math.floor(r),h=r-w>0;return(w===1?'1 milha':w+' milhas')+(h?' e meia':'')}
  if(m<1000){const v=Math.max(st,Math.round(m/st)*st);if(v<1000)return v+' metros';m=1000}const k=m<10000?Math.round(m/100)/10:Math.round(m/1000);return k===1?'1 quilómetro':String(k).replace('.',',')+' quilómetros'};
 /* concordância: "2 rotunda" → "2 rotundas" (só depois de números maiores que 1, nunca em "2ª saída") */
+/* a voz lia "2 faixas" como "dois faixas": diante de palavras femininas escreve o número por extenso (duas, uma) */
+const ptFem=t=>LANG!=='pt'?t:t.replace(/(^|[^\d,.])([12])\s+(?=(faixa|rotunda|saída|milha|jarda|hora|portagem|ponte|tonelada)s?(?![a-zçãõáéíóú]))/gi,(m,a,n)=>a+(n==='2'?'duas ':'uma '));
 const ptPl=t=>LANG!=='pt'?t:t.replace(/(^|[^\d,ªº])((?:[2-9]|\d{2,})(?:,\d+)?|1,\d+|duas|dois|três|quatro|cinco)\s+(rotunda|saída|quilómetro|metro|milha|jarda|semáforo|cruzamento|faixa|minuto|hora|portagem|ponte|túnel|tonelada)(?![a-zçãõáéíóú])/gi,(m,a,n,w)=>a+n+' '+w.replace(/l$/,'is').replace(/m$/,'ns')+(/[lm]$/.test(w)?'':'s')).replace(/túnels/gi,'túneis');
 const vDist=d=>'Daqui a '+sDist(d);
 const sysSay=t=>{elStop();try{const u=new SpeechSynthesisUtterance(t);u.lang=ptVoice?.lang||LOC;if(ptVoice)u.voice=ptVoice;const k=vTone();u.pitch=Math.max(.1,Math.min(2,k.p*vPit));u.rate=Math.max(.5,Math.min(1.6,k.r*vRat));speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}};
@@ -1144,7 +1146,7 @@ const build=route=>{
  route.sections.forEach(s=>{
   const b=pts.length,f=H.geo.LineString.fromFlexiblePolyline(s.polyline).getLatLngAltArray();
   for(let i=0;i<f.length;i+=3)pts.push({lat:f[i],lng:f[i+1]});
-  const tb=new Map((s.turnByTurnActions||[]).map(x=>[x.offset,x]));(s.actions||[]).forEach(x=>{const t=tb.get(x.offset);acts.push({...x,idx:b+(x.offset||0),sign:t?.signpost?.labels||null,exitNo:t?.exitSign?.number?.[0]?.value||((x.instruction||'').match(/sa[ií]da\s+(?:n\.?º\s*)?(\d{1,3}[A-Za-z]?)\b/i)||[])[1]||'',next:t?.nextRoad?.number?.[0]?.value||'',road:(r=>r?[r.number?.[0]?.value,r.name?.[0]?.value].filter(Boolean).join(' · '):'')(t?.nextRoad||t?.currentRoad)})});
+  const tb=new Map((s.turnByTurnActions||[]).map(x=>[x.offset,x]));(s.actions||[]).forEach(x=>{const t=tb.get(x.offset);acts.push({...x,idx:b+(x.offset||0),sign:t?.signpost?.labels||null,exitNo:t?.exitSign?.number?.[0]?.value||((x.instruction||'').match(/sa[ií]da\s+(?:n\.?º\s*)?(\d{1,3}[A-Za-z]?)\b/i)||[])[1]||'',next:t?.nextRoad?.number?.[0]?.value||'',cur:t?.currentRoad?.number?.[0]?.value||'',road:(r=>r?[r.number?.[0]?.value,r.name?.[0]?.value].filter(Boolean).join(' · '):'')(t?.nextRoad||t?.currentRoad)})});
   const nb=notices.length;(s.spans||[]).forEach(x=>{(x.notices||[]).forEach(j=>{const n=(s.notices||[])[j];if(n&&n.i==null)n.i=b+x.offset});const cc=x.countryCode||spans[spans.length-1]?.cc||'';tun.push({i:b+x.offset,t:(x.streetAttributes||[]).includes('tunnel')});spans.push({idx:b+x.offset,seg:x.segmentRef||'',lim:x.maxSpeed||x.speedLimit,road:x.routeNumbers?.[0]?.value||'',cc,ts:x.dynamicSpeedInfo?.trafficSpeed,bs:x.dynamicSpeedInfo?.baseSpeed})});
   dur+=s.summary.duration;base+=s.summary.baseDuration??s.summary.duration;(s.notices||[]).forEach(n=>notices.push(n));ends.push(pts.length-1);
   (s.tolls||[]).forEach(t=>{const v=(t.fares||[]).map(f=>(f.convertedPrice||f.price)?.value).filter(x=>x!=null);if(v.length){toll+=Math.min(...v);tollN++}
@@ -1152,9 +1154,17 @@ const build=route=>{
  });
  const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
  acts.forEach(a=>a.off=cum[Math.min(a.idx,pts.length-1)]);
+ /* "mantenha-se à esquerda" da HERE numa saída pequena (a estrada continua com o mesmo número, ex.: A20 → A20, sem número de saída):
+    não é manobra — passa a placa "siga em frente / não saia aqui", sem voz e sem caixa à esquerda */
+ const pass=[],rn=v=>String(v||'').replace(/[\s-]/g,'').toUpperCase();
+ for(let i=acts.length-1;i>0;i--){const a=acts[i];if(a.action!=='keep'||a.exitNo||!a.cur||rn(a.cur)!==rn(a.next)||(a.direction!=='left'&&a.direction!=='right'))continue;
+  const lab=a.sign||[],nm=lab.filter(x=>x.name).map(x=>x.name.value).slice(0,2).join(';');
+  pass.push({off:a.off,side:a.direction==='left'?'right':'left',ref:'',dest:'',dref:'',tdest:nm,tref:a.next,here:1});
+  const pr=acts[i-1];pr.length=(pr.length||0)+(a.length||0);pr.duration=(pr.duration||0)+(a.duration||0);acts.splice(i,1)}
+ pass.reverse();
  /* portagens: onde se paga (HERE tollCollectionLocations), posição ao longo da rota */
  const tollP=[];tollLoc.forEach(t=>{let bi=-1,bd=1e9;for(let i=0;i<pts.length-1;i++){const r=proj(t,pts[i],pts[i+1]);if(r.d<bd){bd=r.d;bi=i}}if(bi<0||bd>150)return;const al=cum[bi];if(tollP.some(x=>Math.abs(x.along-al)<300))return;tollP.push({along:al,nm:t.nm,v:t.v,cu:t.cu})});tollP.sort((a,b)=>a.along-b.along);
- return{pts,cum,acts,spans,notices,ends,toll,tollN,tollP,dur,base,dist:cum[cum.length-1],fuel:[],inc:[],cams:[],tunnels:tunIv(tun,cum)};
+ return{pts,cum,acts,pass,spans,notices,ends,toll,tollN,tollP,dur,base,dist:cum[cum.length-1],fuel:[],inc:[],cams:[],tunnels:tunIv(tun,cum)};
 };
 /* postos ao longo da rota (HERE Browse) */
 const INC={accident:['Acidente','d-jam','!'],disabledVehicle:['Veículo parado na berma','d-jam','!'],roadHazard:['Perigo na estrada','d-jam','!'],construction:['Obras','d-work','O'],laneRestriction:['Via condicionada','d-work','O'],roadClosure:['Estrada cortada','d-jam','X'],congestion:['Trânsito parado','d-jam','!'],weather:['Mau tempo','d-jam','!'],massTransit:['Aviso','d-work','!'],plannedEvent:['Evento','d-work','!'],other:['Aviso','d-work','!']};
@@ -2244,6 +2254,9 @@ const forkScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1)
  for(const W of ways){if(!ow(W)||W.t.junction==='roundabout')continue;const s=W.g[0],rs=rd(s);if(rs.d>15)continue;
   /* só é divisão se no mesmo ponto sai mais alguma via (ou passa uma via que continua): um ramal que só continua noutro bocado não conta */
   if(!ways.some(V=>V!==W&&ow(V)&&V.g.some((x,i)=>i<V.g.length-1&&hav(x,s)<1.5)))continue;
+  /* a divisão tem de ser na nossa faixa: se outra via (que não passa neste ponto) está mais colada à rota, é uma via paralela (ex.: A6b/A106 em Paris, lado a lado a 15 m) */
+  if(rs.d>4){const t=proj(s,P[rs.i],P[rs.i+1]).t,pR={lat:P[rs.i].lat+(P[rs.i+1].lat-P[rs.i].lat)*t,lng:P[rs.i].lng+(P[rs.i+1].lng-P[rs.i].lng)*t};
+   if(ways.some(V=>!V.g.some(x=>hav(x,s)<2)&&V.g.some((x,i)=>i<V.g.length-1&&proj(pR,x,V.g[i+1]).d<rs.d-5)))continue}
   /* uma saída começa quase paralela e só se afasta aos poucos: mede a 250 m (ou no fim do ramal) e não logo à saída */
   const G=chain(W);let far=0,fp=null,gl=0;for(let i=1;i<G.length&&gl<1000;i++){gl+=hav(G[i-1],G[i]);const x=rd(G[i]).d;if(x>far){far=x;fp=G[i]}}
   /* na M56 e nas autovias de Espanha o ramal corre colado à autoestrada centenas de metros antes de se afastar: basta que se afaste 12 m no primeiro km */
@@ -2254,15 +2267,20 @@ const forkScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1)
   if(Math.abs(df)<1.5){const k=rd(fp).i,cr=((bearing(P[k],fp)-bearing(P[k],P[k+1]))+540)%360-180;if(Math.abs(cr)<1)continue;df=cr>0?2:-2}
   if(Math.abs(df)>60)continue;
   /* as vias que passam no ponto da divisão: a que chega (antes) e a que a rota segue (depois) */
-  let inc=null,out=null;for(const V of ways){if(V===W||!ow(V))continue;const k=V.g.findIndex(x=>hav(x,s)<2);if(k<0)continue;
-   if(k>0){const b=back(V.g,k,40);if(b&&rd(b).d<20)inc=V}if(k<V.g.length-1){const f=at(V.g,k,60);if(f&&rd(f).d<20)out=V}}
+  /* a que segue a rota é a que fica mais colada a ela 150 m à frente (numa divisão os dois ramos ainda estão perto aos 60 m) */
+  let inc=null,out=null,bi=20,bo=20;for(const V of ways){if(V===W||!ow(V))continue;const k=V.g.findIndex(x=>hav(x,s)<2);if(k<0)continue;
+   if(k>0){const b=back(V.g,k,40),e=b?rd(b).d:1e9;if(e<bi){bi=e;inc=V}}if(k<V.g.length-1){const f=at(V.g,k,150)||at(V.g,k,60),e=f?rd(f).d:1e9;if(e<bo){bo=e;out=V}}}
   if(!inc&&!out)continue;
-  const onLink=/_link$/.test((inc||out).t.highway),major=/^(motorway|trunk)$/.test(W.t.highway),drop=inc&&out&&inc!==out&&ln(inc)>=2&&ln(out)>=1&&ln(out)<ln(inc);
+  /* nas ruas da cidade (avenidas de sentido único) as faixas mudam a toda a hora: só avisa em autoestradas e vias rápidas */
+  if(!/^(motorway|trunk)/.test((inc||out).t.highway)&&!/^(motorway|trunk)/.test(W.t.highway))continue;
+  const onLink=/_link$/.test((inc||out).t.highway),major=/^(motorway|trunk)$/.test(W.t.highway),drop=inc&&out&&inc!==out&&ln(inc)>=2&&ln(out)>=1&&ln(out)<ln(inc)&&(ln(inc)-ln(out)>=2||!/_link$/.test(W.t.highway));
+  /* (uma saída normal com faixa de desaceleração também perde 1 faixa: isso não é divisão, é saída — fica com a placa "não saia aqui") */
   /* saída normal por onde a rota NÃO sai: guardada para as placas "siga em frente / não saia aqui" */
   if(!onLink&&!major&&!drop){if(/^(motorway|trunk)_link$/.test(W.t.highway)&&/^(motorway|trunk)$/.test((inc||out).t.highway)&&!r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-rs.al)<300)&&!(r.pass||[]).some(x=>Math.abs(x.off-rs.al)<200)){
     let jr='',jd=1e9;(d.elements||[]).forEach(e=>{if(e.type!=='node'||!e.tags?.ref)return;const dd=hav(s,{lat:e.lat,lng:e.lon});if(dd<jd){jd=dd;jr=String(e.tags.ref).split(';')[0].trim()}});if(jd>400)jr='';
     const m=out||inc;(r.pass=r.pass||[]).push({off:rs.al,side:df>0?'right':'left',ref:jr,dest:W.t.destination||'',dref:W.t['destination:ref']||'',tdest:m.t.destination||'',tref:m.t['destination:ref']||m.t.ref||''})}continue}
-  if(r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-rs.al)<150)||add.some(a=>Math.abs(a.off-rs.al)<150))continue;
+  /* só se a HERE já tem manobra nesta mesma divisão: a divisão do ramal logo depois de uma saída (muito comum em Inglaterra, 100–300 m depois) não pode ficar esquecida */
+  if(r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-rs.al)<(a.action==='keep'?150:50))||add.some(a=>Math.abs(a.off-rs.al)<150))continue;
   const dir=df>0?'left':'right',o=out||{t:{}},dest=sp(o.t.destination).slice(0,2).join(' / '),ref=sp(o.t['destination:ref']||o.t.ref)[0]||'';
   const n=drop&&ln(out)>=2?ln(out):0,txt=fkTxt(dir,n,dest||ref);
   add.push({action:'keep',direction:dir,instruction:txt+'.',idx:ri,off:rs.al,sign:null,exitNo:'',next:ref,road:[ref,sp(o.t.name)[0]].filter(Boolean).join(' · '),fk:1,
@@ -2384,7 +2402,10 @@ const onPos=p=>{
    if(nx&&gap<1500&&dist<=1000){$('then').style.display='block';$('then').classList.toggle('soon',!!close);$('then').innerHTML=`<div class="tL1"><span>${close?'Logo a seguir':'Depois'}</span> <b>${esc(km(gap))}</b></div><div class="tL2"><svg class="tAr" viewBox="0 0 64 64">${arrow(nx)}</svg><i>${esc(thenTxt(nx))}</i></div>`}else $('then').style.display='none';
   const s=saidFor(a);const txt=short(a.instruction),cut=txt.replace(/ em direção a.*$/,'');
   /* manobras seguidas: diz as duas juntas e a seguinte fica avisada */
-  const both=t=>{if(!close)return t;const n=short(nx.instruction).replace(/ em direção a.*$/,'');const ns=saidFor(nx);ns.n1k=1;return t+(gap<250?' e logo a seguir, ':` e depois de ${sDist(gap,50)}, `)+n.charAt(0).toLowerCase()+n.slice(1)};
+  const nx2=rt.acts[k+2],gap2=nx2?nx2.off-nx.off:1e9,close2=close&&nx2&&nx2.action!=='arrive'&&(gap2<500||gap2/v<20);
+  /* até 3 manobras seguidas ditas juntas (ex.: sair da autoestrada e logo a seguir a divisão do ramal) */
+  const lc=x=>{const n=short(x.instruction).replace(/ em direção a.*$/,'');return n.charAt(0).toLowerCase()+n.slice(1)};
+  const both=t=>{if(!close)return t;saidFor(nx).n1k=1;let o=t+(gap<250?' e logo a seguir, ':` e depois de ${sDist(gap,50)}, `)+lc(nx);if(close2){saidFor(nx2).n1k=1;o+=(gap2<250?', e logo a seguir, ':`, e depois de ${sDist(gap2,50)}, `)+lc(nx2)}return o};
   if(a.action==='arrive'&&!isFinalArr(a)){if(dist<60&&!s.now){s.now=s.n300=s.n1k=1}}
   else if(a.action==='arrive'&&!wps.length){if(dist<=10&&!s.end){s.end=1;arrQ()}}
   else if(dist<60&&!s.now){s.now=s.n300=s.n1k=1;sayNav(both(cut))}
@@ -3834,7 +3855,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-18T01:16:00Z';const BUILD='2026-12-18a',VER='v8.6';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-18T01:16:00Z';const BUILD='2026-12-18b',VER='v8.7';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
