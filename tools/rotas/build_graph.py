@@ -93,7 +93,8 @@ class Rd(osmium.SimpleHandler):
         self.wstart = array('I'); self.wid = array('q')
         self.wcls = array('B'); self.wflag = array('B'); self.wspd = array('B'); self.wdir = array('b')
         self.wmw = array('B'); self.wmh = array('B'); self.wmwi = array('B'); self.wml = array('B'); self.wax = array('B')
-        self.wname = array('I'); self.wref = array('I')
+        self.wname = array('I'); self.wref = array('I'); self.wdst = array('I')
+        self.junc = {}  # nó OSM da saída de autoestrada → número da saída
         self.texts = {'': 0}; self.tlist = ['']
         self.rest = []  # (from_way, via_node, to_way, kind)
         self.places = []  # (lat, lon, name, kind)
@@ -108,6 +109,8 @@ class Rd(osmium.SimpleHandler):
 
     def node(self, n):
         t = n.tags
+        if t.get('highway') == 'motorway_junction' and t.get('ref'):
+            self.junc[n.id] = self.txt(t.get('ref').split(';')[0].strip())
         p = t.get('place')
         if p and t.get('name'):
             k = {'city': 0, 'town': 1, 'village': 2, 'suburb': 3, 'quarter': 3, 'neighbourhood': 3, 'hamlet': 4,
@@ -224,6 +227,9 @@ class Rd(osmium.SimpleHandler):
         if ferry and not name:
             name = 'Ferry'
         self.wname.append(self.txt(name)); self.wref.append(self.txt((t.get('ref') or '').replace(';', ' / ')))
+        # placas: destinos escritos nos ramais (destination / destination:ref)
+        dst = ' / '.join(x for x in [(t.get('destination:ref') or '').replace(';', ' / '), (t.get('destination') or '').replace(';', ' / ')] if x)
+        self.wdst.append(self.txt(dst[:120]))
 
 
 def bearing(la1, lo1, la2, lo2):
@@ -389,6 +395,14 @@ def main():
                         rf.append(f_); rv.append(v); rt.append(t_); rk.append(k)
     log('proibições ligadas:', len(rf))
 
+    # saídas numeradas de autoestrada (nós highway=motorway_junction)
+    jn, jr = [], []
+    if h.junc:
+        ids = np.array(list(h.junc.keys()), np.int64); vals = np.array(list(h.junc.values()), np.uint32)
+        ii = np.searchsorted(nodes_osm, ids); ok = (ii < N); ok[ok] = nodes_osm[ii[ok]] == ids[ok]
+        jn = ii[ok].astype(np.uint32); jr = vals[ok]
+    log('saídas numeradas:', len(jn))
+
     # fronteira: nós com um só troço (sem saída) → id OSM, para ligar a ficheiros de países vizinhos
     deg = np.bincount(np.concatenate([ea, eb]), minlength=N)
     pn = np.nonzero(deg == 1)[0].astype(np.uint32)
@@ -419,15 +433,15 @@ def main():
         ('len', e_len, 'u32'), ('cls', per_way(h.wcls, np.uint8), 'u8'), ('flags', per_way(h.wflag, np.uint8), 'u8'),
         ('spd', per_way(h.wspd, np.uint8), 'u8'), ('mw', per_way(h.wmw, np.uint8), 'u8'), ('mh', per_way(h.wmh, np.uint8), 'u8'),
         ('mwi', per_way(h.wmwi, np.uint8), 'u8'), ('ml', per_way(h.wml, np.uint8), 'u8'), ('max', per_way(h.wax, np.uint8), 'u8'),
-        ('b0', b0, 'u8'), ('b1', b1, 'u8'), ('name', enm, 'u32'), ('ref', per_way(h.wref, np.uint32), 'u32'),
+        ('b0', b0, 'u8'), ('b1', b1, 'u8'), ('name', enm, 'u32'), ('ref', per_way(h.wref, np.uint32), 'u32'), ('dst', per_way(h.wdst, np.uint32), 'u32'),
         ('g0', g0.astype(np.uint32), 'u32'), ('glat', glat, 'i16'), ('glon', glon, 'i16'),
         ('rf', np.array(rf, np.uint32), 'u32'), ('rv', np.array(rv, np.uint32), 'u32'), ('rt', np.array(rt, np.uint32), 'u32'),
-        ('rk', np.array(rk, np.uint8), 'u8'), ('pn', pn, 'u32'), ('po', po, 'f64'),
+        ('rk', np.array(rk, np.uint8), 'u8'), ('jn', np.array(jn, np.uint32), 'u32'), ('jr', np.array(jr, np.uint32), 'u32'), ('pn', pn, 'u32'), ('po', po, 'f64'),
         ('slat', np.array(s_lat, np.int32), 'i32'), ('slon', np.array(s_lon, np.int32), 'i32'),
         ('sname', np.array(s_nm, np.uint32), 'u32'), ('skind', np.array(s_k, np.uint8), 'u8'),
         ('toff', toff, 'u32'), ('tdat', np.frombuffer(tdat, np.uint8), 'u8'),
     ]
-    hdr = {'v': 2, 'cc': cc, 'N': int(N), 'A': int(A), 'E': int(E), 'G': G,
+    hdr = {'v': 3, 'cc': cc, 'N': int(N), 'A': int(A), 'E': int(E), 'G': G,
            'bbox': [int(nlon.min()), int(nlat.min()), int(nlon.max()), int(nlat.max())],
            'built': time.strftime('%Y-%m-%d'), 'secs': {}}
     # posições: calculadas com um cabeçalho provisório de tamanho fixo (reservado)

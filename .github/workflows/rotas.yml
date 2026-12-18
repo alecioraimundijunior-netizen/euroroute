@@ -46,7 +46,7 @@ jobs:
           g=${G[${{ matrix.pais }}]}; [ -z "$g" ] && { echo "País desconhecido"; exit 1; }
           curl -sfL --retry 3 -o in.osm.pbf "https://download.geofabrik.de/$g-latest.osm.pbf"
           ls -la in.osm.pbf
-          osmium tags-filter in.osm.pbf w/highway w/route=ferry n/place r/type=restriction -o roads.osm.pbf
+          osmium tags-filter in.osm.pbf w/highway w/route=ferry n/place n/highway=motorway_junction r/type=restriction -o roads.osm.pbf
           rm in.osm.pbf; ls -la roads.osm.pbf
       - name: Construir a rede
         run: |

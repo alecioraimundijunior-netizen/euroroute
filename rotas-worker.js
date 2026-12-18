@@ -14,12 +14,13 @@ function parse(name,buf){
  const dv=new DataView(buf);if(String.fromCharCode(...new Uint8Array(buf,0,4))!=='ERG1')throw new Error('Ficheiro de rotas inválido');
  const hl=dv.getUint32(4,true),h=JSON.parse(td.decode(new Uint8Array(buf,8,hl)));
  const g={name,cc:h.cc,h,N:h.N,A:h.A,E:h.E,bbox:h.bbox.map(v=>v/1e7),lhd:/^(GB|IE|MT|CY)$/.test(h.cc)};
- const C={i32:Int32Array,u32:Uint32Array,u8:Uint8Array,f64:Float64Array,i16:Int16Array};if(h.v!==2)throw new Error('Mapa de rotas antigo: baixe-o outra vez');
+ const C={i32:Int32Array,u32:Uint32Array,u8:Uint8Array,f64:Float64Array,i16:Int16Array};if(h.v!==3)throw new Error('Mapa de rotas antigo: baixe-o outra vez');
  for(const [k,[o,n,t]] of Object.entries(h.secs))g[k]=new C[t](buf,o,n);
  // nó de partida de cada arco (para refazer o caminho)
  // proibições de viragem: chave "troço de entrada|nó" → lista
  g.rest=new Map();for(let i=0;i<g.rf.length;i++){const k=g.rf[i]*4294967296+g.rv[i];let L=g.rest.get(k);if(!L)g.rest.set(k,L=[]);L.push([g.rt[i],g.rk[i]])}
  // nós sem saída (possível ligação a outro país)
+ g.junc=new Map();for(let i=0;i<g.jn.length;i++)g.junc.set(g.jn[i],g.jr[i]);
  g.portal=new Set(g.pn);g.twin=new Map();
  index(g);return g}
 
@@ -182,10 +183,15 @@ function assemble(legs,o){
   if((iq.fl&F_FERRY)&&!(ip.fl&F_FERRY)){acts.push({action:'continue',direction:'middle',idx,road:road(iq),instruction:'Apanhe o ferry'+(iq.name&&iq.name!=='Ferry'?' '+iq.name:'')+'.'});continue}
   if(!alt&&A<100)continue;
   const hiP=ip.cls<=1&&!(ip.fl&F_LINK),hiQ=iq.cls<=1&&!(iq.fl&F_LINK);
-  if(hiP&&(iq.fl&F_LINK)&&alt){acts.push({action:'exit',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:`Saia à ${pd(dir)}${towards(iq,segs,info,k)}.`});continue}
+  if(hiP&&(iq.fl&F_LINK)&&alt){const jr=gq.junc.get(node),exitNo=jr?txt(gq,jr):(/^\d{1,3}[A-Z]?$/.test(iq.ref)?iq.ref:'');
+   let dst='';for(let j=k;j<Math.min(segs.length,k+6)&&!dst;j++){const sj=segs[j],gj=G[sj.g];if(!(gj.flags[sj.e]&F_LINK))break;dst=txt(gj,gj.dst[sj.e])}
+   const lab=dst?dst.split(/\s*\/\s*/).filter(Boolean).slice(0,4):[];const to=lab.length?' para '+lab.join(' / '):towards(iq,segs,info,k);
+   acts.push({action:'exit',direction:dir,idx,road:road(iq),next:(lab.find(x=>/^[A-Z]{1,3}[- ]?\d/.test(x))||'').replace(/^([A-Z]{1,3})[- ]/,'$1'),exitNo,
+    sign:lab.length?lab.map(x=>/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?$/.test(x)?{routeNumber:{value:nref(x)}}:{name:{value:x}}):null,
+    instruction:exitNo?`Saia na saída ${exitNo}${to}.`:`Saia à ${pd(dir)}${to}.`});continue}
   if((ip.fl&F_LINK)&&hiQ){if(alt&&A>=12)acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:`Mantenha-se à ${pd(dir)} para ${road(iq)||'a autoestrada'}.`});else acts.push({action:'ramp',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:`Entre na ${road(iq)||'autoestrada'}.`,silentish:1});continue}
   if(!alt)continue;
-  if(A<25){if(!sameRoad&&(iq.ref||iq.name)&&(ip.ref!==iq.ref)&&iq.cls<=4)acts.push({action:'continue',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:`Continue pela ${road(iq)}.`});
+  if(A<25){if(!sameRoad&&(iq.ref||iq.name)&&(ip.ref!==iq.ref)&&iq.cls<=4&&lasts(segs,info,k,1000))acts.push({action:'continue',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:`Continue pela ${road(iq)}.`});
    else if(alt&&A>=8&&!(sameRoad&&hiQ)&&forkLike(gq,node,p.e,q.e,bin))acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:`Mantenha-se à ${pd(dir)}${iq.ref||iq.name?' para '+road(iq):''}.`});continue}
   if(A>=160){acts.push({action:'uTurn',direction:dir,idx,road:road(iq),instruction:'Faça inversão de marcha.'});continue}
   const sev=A<50?'light':A<130?'quite':'heavy';
@@ -196,6 +202,7 @@ function assemble(legs,o){
  return{pts,acts,per,ends}}
 const nref=r=>r.replace(/\b([A-Z]{1,3})[ -](\d{1,4}[A-Z]?)\b/g,'$1$2');
 function road(i){const ref=nref(i.ref||'');return ref&&i.name&&i.cls>=3?i.name+' ('+ref+')':ref||i.name||''}
+function lasts(segs,info,k,m){const r=road(info[k]);let L=0;for(let j=k;j<segs.length&&road(info[j])===r;j++){const g=G[segs[j].g];L+=g.len[segs[j].e]/10;if(L>=m)return true}return false}
 function pd(d){return d==='right'?'direita':'esquerda'}
 function rbI(n,to){const r=road(to);return(n&&n<=8?`Na rotunda, saia na ${n}.ª saída`:'Na rotunda, siga')+(r?' para '+r:'')+'.'}
 function towards(iq,segs,info,k){for(let j=k;j<Math.min(segs.length,k+12);j++){const i=info[j];if(!(i.fl&F_LINK)&&(i.ref||i.name))return' para '+road(i)}return iq.name?' para '+iq.name:''}
