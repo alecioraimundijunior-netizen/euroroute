@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['app-android/**', '.github/workflows/android.yml']
+    paths: ['app-android/**', '.github/workflows/android.yml', 'index.html', 'rotas-worker.js']
 jobs:
   apk:
     runs-on: ubuntu-latest
