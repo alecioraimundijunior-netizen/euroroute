@@ -2050,12 +2050,12 @@ const PK_ORD=['cam','rt','map'];// primeiro os pequenos
 const pkHave=async()=>{const [m,r,k]=await Promise.all([omFiles(),rtFiles(),camFiles()]);const H={};const add=(L,t,re)=>L.forEach(f=>{const c=f.n.replace(re,'');(H[c]=H[c]||{})[t]=f.size});
  add(m,'map',/\.pmtiles$/);add(r,'rt',/\.erg$/);add(k,'cam',/\.pmtiles$/);return H};
 const pkMB=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':Math.max(1,Math.round(b/1e6))+' MB';
-let pkBusy=null;
+let pkBusy=null;const pkQ=[];// fila: países à espera de baixar
 const pkRender=async()=>{if(!$('pkList'))return;const H=await pkHave();let est='';try{const e=await navigator.storage.estimate();est=`Espaço livre para a app: ${pkMB(Math.max(0,e.quota-e.usage))}.`}catch{}
  $('pkSum').textContent=est;
  $('pkList').innerHTML=Object.entries(OM_CC).map(([c,n])=>{const h=H[c]||{},parts=PK_ORD.filter(t=>h[t]),all=parts.length===3,tot=parts.reduce((s,t)=>s+h[t],0);
   const st=parts.length?PK_ORD.map(t=>(h[t]?'✓ ':'✗ ')+PK[t].nm).join(' · ')+' · '+pkMB(tot):'Não guardado';
-  return`<div class="mrow"><div><b>${esc(n)}</b><br><span>${esc(st)}</span></div><div class="row" style="gap:6px;margin:0">${pkBusy===c?'<span class="hint">a baixar…</span>':`<button class="btn sm ${all?'ghost':''}" type="button" data-pkdl="${c}">${all?'Atualizar':parts.length?'Completar':'Baixar'}</button>`}${parts.length&&pkBusy!==c?`<button class="btn ghost sm" type="button" data-pkdel="${c}">Apagar</button>`:''}</div></div>`}).join('');
+  return`<div class="mrow"><div><b>${esc(n)}</b><br><span>${esc(st)}</span></div><div class="row" style="gap:6px;margin:0">${pkBusy===c?'<span class="hint">a baixar…</span>':pkQ.includes(c)?`<button class="btn ghost sm" type="button" data-pkq="${c}">Em espera ✕</button>`:`<button class="btn sm ${all?'ghost':''}" type="button" data-pkdl="${c}">${all?'Atualizar':parts.length?'Completar':'Baixar'}</button>`}${parts.length&&pkBusy!==c&&!pkQ.includes(c)?`<button class="btn ghost sm" type="button" data-pkdel="${c}">Apagar</button>`:''}</div></div>`}).join('');
  try{$('sOffMode').checked=offMode;$('sOmForce').checked=omForce}catch{}};
 /* baixa uma parte para o tablet; devolve false se o navegador não deixar ler o ficheiro (bloqueio do site) */
 const pkPart=async(t,c,prog)=>{const P_=PK[t];let r;
@@ -2072,14 +2072,14 @@ const pkSwap=async(t,d,fh,name)=>{if(t==='rt'&&rtLoaded.has(name)){try{await rtC
  try{await d.removeEntry(name)}catch{}if(fh.move)await fh.move(name);else{const f=await fh.getFile(),o=await (await d.getFileHandle(name,{create:true})).createWritable();await o.write(f);await o.close();await d.removeEntry(name+'.part')}
  await pkAfter(t,name)};
 const pkAfter=async(t,name)=>{if(t==='map'){omWarm();omReady=null;omUpdate()}else if(t==='rt'){try{const f=await (await (await rtDir()).getFileHandle(name)).getFile();rtMeta[name]={...(await rtHead(f)),size:f.size};store.set('rtMeta',rtMeta)}catch{}}else{await camLoad();camReset()}};
-const pkDownload=async c=>{const nm=OM_CC[c],msg=$('pkMsg');if(pkBusy)return;if(!navigator.onLine){msg.textContent='Sem rede. Ligue-se ao Wi-Fi para baixar.';return}
+const pkDownload=async c=>{const nm=OM_CC[c],msg=$('pkMsg');if(pkBusy){if(pkBusy!==c&&!pkQ.includes(c)){pkQ.push(c);pkRender()}return}if(!navigator.onLine){msg.textContent='Sem rede. Ligue-se ao Wi-Fi para baixar.';return}
  pkBusy=c;pkRender();$('pkBar').hidden=false;$('pkBarI').style.width='0%';try{await navigator.storage.persist?.()}catch{}try{nav.lock=nav.lock||await navigator.wakeLock?.request('screen')}catch{}
  const H=(await pkHave())[c]||{},todo=H.map&&H.rt&&H.cam?PK_ORD:PK_ORD.filter(t=>!H[t]);let blocked=false;
  try{for(const t of todo){const ok=await pkPart(t,c,(g,tot)=>{$('pkBarI').style.width=(tot?g/tot*100:0).toFixed(1)+'%';msg.textContent=`${nm}: a baixar ${PK[t].nm.toLowerCase()}… ${pkMB(g)}${tot?' de '+pkMB(tot):''}`});if(!ok){blocked=true;break}}
   if(blocked)msg.innerHTML=`O navegador não deixou baixar direto. Baixe estes ficheiros (ficam nas Transferências):<br>${todo.map(t=>`<a href="${PK[t].url(c)}" target="_blank" rel="noopener">${esc(PK[t].nm)} de ${esc(nm)}</a>`).join(' · ')}<br>Quando acabarem, toque em “Importar ficheiros” e escolha-os todos de uma vez.`;
   else msg.textContent=`${nm} guardado ✓ Mapa, rotas e camada camião já funcionam sem rede.`}
  catch(e){msg.textContent=`Não consegui baixar ${nm}: ${e.message||e}. Tente outra vez com Wi-Fi.`}
- finally{pkBusy=null;$('pkBar').hidden=true;pkRender()}};
+ finally{pkBusy=null;$('pkBar').hidden=true;pkRender();if(blocked)pkQ.length=0;const nx=pkQ.shift();if(nx){pkRender();setTimeout(()=>pkDownload(nx),300)}}};
 /* importar: aceita vários ficheiros de uma vez e descobre sozinho o país e o tipo (mapa, rotas ou camada camião) */
 const pkKind=async f=>{const b=new Uint8Array(await f.slice(0,7).arrayBuffer()),h=String.fromCharCode(...b);
  if(b[0]===0x1f&&b[1]===0x8b)return'rtgz';if(h.startsWith('ERG'))return'rt';if(h!=='PMTiles')return null;
@@ -2097,7 +2097,7 @@ const pkImport=async files=>{const msg=$('pkMsg'),out=[];$('pkBar').hidden=false
 const pkDelete=async c=>{for(const t of PK_ORD){const d=await PK[t].dir(),name=PK[t].file(c);if(t==='rt'&&rtLoaded.has(name)){try{await rtCall({op:'unload',name})}catch{}rtLoaded.delete(name);delete rtMeta[name];store.set('rtMeta',rtMeta)}
   if(t==='map'&&omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}try{await d.removeEntry(name)}catch{}}
  omReady=null;omUpdate();try{await camLoad();camReset()}catch{}pkRender()};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-pkdl]');if(b){pkDownload(b.dataset.pkdl);return}const d=e.target.closest('[data-pkdel]');if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Tocar outra vez';return}pkDelete(d.dataset.pkdel)}});
+document.addEventListener('click',e=>{const q=e.target.closest('[data-pkq]');if(q){const i=pkQ.indexOf(q.dataset.pkq);if(i>=0)pkQ.splice(i,1);pkRender();return}const b=e.target.closest('[data-pkdl]');if(b){pkDownload(b.dataset.pkdl);return}const d=e.target.closest('[data-pkdel]');if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Tocar outra vez';return}pkDelete(d.dataset.pkdel)}});
 $('pkImpBtn').onclick=()=>$('pkFile').click();$('pkFile').onchange=e=>{const L=[...e.target.files];e.target.value='';if(L.length)pkImport(L)};
 $('omList').onclick=async e=>{const n=e.target.dataset.omdel;if(!n)return;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tocar outra vez';return}
  try{await (await omDir()).removeEntry(n)}catch{}omReady=null;if(omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}omRender();omUpdate()};
@@ -4220,7 +4220,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-18T15:35:00Z';const BUILD='2026-12-18r',VER='v9.3';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-18T16:50:00Z';const BUILD='2026-12-18s',VER='v9.4';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
