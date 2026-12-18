@@ -2392,7 +2392,9 @@ const onPos=p=>{
  if(!nav.sim&&!p.est){if(nav.tk&&(p.speed||0)>2){const T=nav.tk.pts,l=T[T.length-1];if(!l||hav(l,p)>=300){T.push({lat:+p.lat.toFixed(5),lng:+p.lng.toFixed(5),h:p.head!=null&&!isNaN(p.head)?Math.round(p.head):null});if(T.length>4000)T.shift()}}
   if(memVia){while(memVia.length&&(hav(p,memVia[0])<500||(memVia[1]&&hav(p,memVia[1])<hav(memVia[0],memVia[1])-200)))memVia.shift()}}
  const k=rt.acts.findIndex(a=>a.action!=='depart'&&a.off>nav.along+3);const a=rt.acts[k];
- nav.zt=Math.max(10,Math.min(19.5,autoZoom(a?a.off-nav.along:1e9,p.speed,(()=>{const b=rt.acts[k-1];return b&&b.action!=='depart'?nav.along-b.off:1e9})())+(zBias||0)));
+ /* só aproxima o mapa nas manobras a sério (saídas, viragens, rotundas); "mantenha-se" e divisões leves na autoestrada não mexem no zoom */
+ const zSer=x=>x&&!['keep','continue','depart'].includes(x.action);
+ nav.zt=Math.max(10,Math.min(19.5,autoZoom(zSer(a)?a.off-nav.along:1e9,p.speed,(()=>{const b=rt.acts[k-1];return zSer(b)?nav.along-b.off:1e9})())+(zBias||0)));
  try{ovtShow()}catch(e){erLog(e)}try{restrShow()}catch(e){erLog(e)}try{repNear()}catch(e){erLog(e)}try{tunTick()}catch{}roadShow(k>0?rt.acts[k-1]:rt.acts[0],p);try{regionTick(p)}catch{}try{wxTickW(p)}catch{}
  try{tollTick()}catch(e){erLog(e)}try{forkTick()}catch(e){erLog(e)}
  if(a){const dist=a.off-nav.along;showMan(a,dist);try{drawManArr(a,dist)}catch{}try{showJV(a,dist)}catch(e){erLog(e)}try{const cur=k>0?rt.acts[k-1].road:'',real=dist<2000&&jvWant(a)&&isSplit(a);const x=!real&&(rt.pass||[]).find(x=>x.off-nav.along<1200&&x.off-nav.along>20&&x.off<a.off-150);
