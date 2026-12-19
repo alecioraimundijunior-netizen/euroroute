@@ -3291,26 +3291,37 @@ const poiRow=(k,v)=>v?`<div><b>${esc(k)}</b>${v}</div>`:'';
 /* serviços e cartões do posto/parque (OpenStreetMap à volta do ponto) */
 const CARDS={dkv:'DKV',uta:'UTA',as24:'AS24',eurowag:'Eurowag',e100:'E100',ids:'IDS',shell:'Shell Card',bp:'BP Card',esso:'Esso Card',total:'TotalEnergies',tankpool:'Tankpool24',routex:'Routex',circle_k:'Circle K',road_king:'Road King',morgan_fuels:'Morgan'};
 const poiSvcC=new Map();
-const poiSvc=async(d,pos)=>{const el0=$('poiSvc'),o=d.o||{};
+/* lista oficial da UE de parques de camiões (Reg. 885/2013, data.europa.eu): serviços de ~2300 parques na Alemanha, Países Baixos, Áustria, Suíça,
+   Chéquia, Dinamarca, Suécia, Finlândia, Luxemburgo e País Basco. Ficheiro da própria app (dados/parques-ue.json, feito por tools/parques-ue/gerar.py):
+   descarrega-se uma vez e fica guardado, por isso também funciona sem rede */
+let euPk=null;const euLoad=()=>euPk||(euPk=fetch('dados/parques-ue.json').then(r=>r.ok?r.json():null).then(j=>j?.p||[]).catch(()=>{euPk=null;return[]}));
+const euNear=async pos=>{const P=await euLoad();let b=null,bd=450;for(const p of P){if(Math.abs(p[0]-pos.lat)>.006)continue;const x=hav(pos,{lat:p[0],lng:p[1]});if(x<bd){bd=x;b=p}}return b};
+const euSvc=p=>{if(!p)return null;const f=p[2],R={T:{},eu:p,wc:f.includes('w'),sh:f.includes('s'),wifi:f.includes('i'),food:f.includes('r'),fuel:f.includes('f'),lit:f.includes('z'),shop:f.includes('l'),atm:f.includes('a'),ev:f.includes('e'),hotel:f.includes('h'),grd:f.includes('g'),cam:f.includes('c'),fen:f.includes('v'),wat:f.includes('m')};
+ if(p[3])R.T['capacity:hgv']=String(p[3]);if(p[4]===0)R.T.fee='no';if(p[4]===1)R.T.fee='yes';return R};
+/* junta o OpenStreetMap com a lista da UE: um serviço aparece se uma das duas fontes o tiver */
+const svcMix=(a,b)=>{if(!a)return b;if(!b)return a;const R={...b,...a,T:{...b.T,...a.T}};for(const k in b)if(b[k]===true||b[k]===1)R[k]=b[k];return R};
+const poiSvc=async(d,pos)=>{const el0=$('poiSvc'),o=d.o||{};let EU=null;
  /* o que já se sabe do ponto aparece logo (sem rede); o OpenStreetMap completa quando responder */
  const base={fuel:!!o.fuel,wc:!!o.wc,h24:!!o.h24};
  const draw=(R,state)=>{const el=$('poiSvc');if(!el||poiCur!==d)return;const T=R?.T||{};
-  const ic=[R?.sh&&['🚿','Duche'],(base.wc||R?.wc)&&['🚻','WC'],(base.fuel||R?.fuel)&&['⛽','Gasóleo'],T['fuel:adblue']==='yes'&&['Ad','AdBlue'],R?.food&&['🍴','Comida'],R?.wifi&&['📶','Wi‑Fi'],T.supervised==='yes'&&['🛡️','Vigiado'],R?.lit&&['💡','Iluminado'],R?.pw&&['🔌','Eletricidade']].filter(Boolean);
+  const ic=[R?.sh&&['🚿','Duche'],(base.wc||R?.wc)&&['🚻','WC'],(base.fuel||R?.fuel)&&['⛽','Gasóleo'],T['fuel:adblue']==='yes'&&['Ad','AdBlue'],R?.food&&['🍴','Comida'],R?.shop&&['🛒','Loja'],R?.wifi&&['📶','Wi‑Fi'],(T.supervised==='yes'||R?.grd)&&['🛡️','Vigiado'],R?.cam&&['📹','Câmaras'],R?.fen&&['🚧','Vedado'],R?.lit&&['💡','Iluminado'],R?.pw&&['🔌','Eletricidade'],R?.ev&&['⚡','Carregador elétrico'],R?.atm&&['🏧','Multibanco'],R?.wat&&['🚰','Água potável'],R?.hotel&&['🛏️','Hotel']].filter(Boolean);
   const sv=[T['fuel:HGV_diesel']==='yes'&&'Bomba pesados',T['capacity:hgv']&&`${T['capacity:hgv']} lugares camião`,T.fee==='no'&&'Grátis',T.fee==='yes'&&'Pago'].filter(Boolean);
   const cd=Object.keys(T).map(k=>(k.match(/^payment:(.+)$/)||[])[1]).filter(k=>CARDS[k]&&T['payment:'+k]==='yes').map(k=>CARDS[k]);if(Object.entries(T).some(([k,v])=>/snap/i.test(k)&&/yes/.test(v)||/^(operator|brand|network|name)$/.test(k)&&/\bsnap\b/i.test(v))&&!cd.includes('SNAP'))cd.push('SNAP');
+  const src=R?.eu?'<div class="svcN">Serviços da lista oficial de parques da UE'+(R.osm?' e do OpenStreetMap':'')+'.</div>':'';
   const note=state==='wait'?'<div class="svcN">A procurar os serviços…</div>':state==='none'&&!ic.length?'<div class="svcN">Sem informação dos serviços deste parque.</div>':state==='fail'&&!ic.length?'<div class="svcN">Não consegui ver os serviços agora (servidor do mapa ocupado).</div>':'';
   /* só símbolos (escolha do Alecio): cada serviço é um quadrado com o ícone; o nome aparece ao tocar (title) */
-  el.innerHTML=poiRow('Serviços',(ic.length?`<div class="svcI">${ic.map(x=>`<span title="${esc(x[1])}" aria-label="${esc(x[1])}"${x[0]==='Ad'?' class="ad"':''}>${esc(x[0])}</span>`).join('')}</div>`:'')+(sv.length?`<div class="svc">${sv.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:'')+note)+(cd.length?poiRow('Cartões',`<div class="svc">${cd.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`):'');
+  el.innerHTML=poiRow('Serviços',(ic.length?`<div class="svcI">${ic.map(x=>`<span title="${esc(x[1])}" aria-label="${esc(x[1])}"${x[0]==='Ad'?' class="ad"':''}>${esc(x[0])}</span>`).join('')}</div>`:'')+(sv.length?`<div class="svc">${sv.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:'')+note+(ic.length?src:''))+(cd.length?poiRow('Cartões',`<div class="svc">${cd.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`):'');
   if(!$('poiOpen')?.textContent&&T.opening_hours==='24/7')$('poiOpen').innerHTML='<span class="open">Aberto 24 h</span>'};
  const key=pos.lat.toFixed(4)+','+pos.lng.toFixed(4);if(poiSvcC.has(key)){draw(poiSvcC.get(key),'none');return}
- draw(null,navigator.onLine?'wait':'fail');if(!navigator.onLine||!el0)return;
+ EU=euSvc(await euNear(pos));if(poiCur!==d)return;
+ draw(EU,navigator.onLine?'wait':EU?'none':'fail');if(!navigator.onLine||!el0)return;
  try{const L=pos.lat.toFixed(5)+','+pos.lng.toFixed(5);
   /* pergunta simples (sem procurar em todas as chaves): responde em menos de um segundo, mesmo com o servidor carregado */
   const q=`[out:json][timeout:10];(nwr(around:250,${L})[amenity~"^(fuel|parking|toilets|shower|showers|restaurant|fast_food|cafe)$"];nwr(around:250,${L})[highway~"^(rest_area|services)$"];);out tags center;`;
-  const j=await ovp(q,8000);if(poiCur!==d)return;if(!j){draw(null,'fail');return}
-  const T={};const R={T};(j.elements||[]).forEach(e=>{const t=e.tags||{};Object.assign(T,t);if(t.amenity==='toilets'||t.toilets==='yes')R.wc=1;if(/^showers?$/.test(t.amenity||'')||t.shower==='yes'||t.showers==='yes')R.sh=1;if(/restaurant|fast_food|cafe/.test(t.amenity||''))R.food=1;
+  const j=await ovp(q,8000);if(poiCur!==d)return;if(!j){draw(EU,EU?'none':'fail');return}
+  const T={};const R={T,osm:1};(j.elements||[]).forEach(e=>{const t=e.tags||{};Object.assign(T,t);if(t.amenity==='toilets'||t.toilets==='yes')R.wc=1;if(/^showers?$/.test(t.amenity||'')||t.shower==='yes'||t.showers==='yes')R.sh=1;if(/restaurant|fast_food|cafe/.test(t.amenity||''))R.food=1;
    if(t.amenity==='fuel'||t['fuel:diesel']==='yes'||t['fuel:HGV_diesel']==='yes')R.fuel=1;if(/^(wlan|yes|wifi|public)$/.test(t.internet_access||''))R.wifi=1;if(t.lit==='yes')R.lit=1;if(t.power_supply==='yes'||Object.keys(t).some(k=>/^socket:/.test(k)))R.pw=1});
-  poiSvcC.set(key,R);draw(R,'none')}catch{draw(null,'fail')}};
+  const M=svcMix(R,EU);if(EU&&!(j.elements||[]).length)delete M.osm;poiSvcC.set(key,M);draw(M,'none')}catch{draw(EU,EU?'none':'fail')}};
 /* "Ver no mapa": leva o mapa ao ponto e marca-o uns segundos (a seta volta ao camião) */
 let seeMk=null;const seeOnMap=p=>{if(!p)return;follow=false;$('center').hidden=!nav.on;
  if(map){map.getViewModel().setLookAtData({position:p,zoom:16,tilt:0,heading:180},true);if(seeMk)map.removeObject(seeMk);seeMk=new H.map.Marker(p,{icon:new H.map.Icon('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><circle cx="30" cy="30" r="26" fill="none" stroke="#ff6a1a" stroke-width="6"/><circle cx="30" cy="30" r="5" fill="#ff6a1a"/></svg>',{anchor:{x:30,y:30}}),zIndex:30});map.addObject(seeMk);const m=seeMk;setTimeout(()=>{if(seeMk===m){map.removeObject(m);seeMk=null}},20000)}
@@ -4220,7 +4231,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-18T23:45:00Z';const BUILD='2026-12-18u',VER='v9.6';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-19T07:00:00Z';const BUILD='2026-12-19a',VER='v9.8';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
