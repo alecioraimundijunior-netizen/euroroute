@@ -163,7 +163,7 @@ function search(A,B,cfg){
  if(A.g===B.g&&A.e===B.e){for(const a of arcsOfEdge(ga,A.e)){const rev=ga.edge[a]>>>31,fa=rev?1-A.f:A.f,fb=rev?1-B.f:B.f;if(fb>=fa){const c=cost(ga,A.e,cap,av)*(fb-fa);if(c<best){best=c;bestS=A.g*SH+a;bestDirect=true}}}}
  let pops=0;
  while(heap.n){const s=heap.pop(),kk=heap.topK;const gi=Math.floor(s/SH),a=s-gi*SH,g=G[gi],d=D.get(gi),k=d[a];
-  if(kk-hx(g,g.head[a])>k+1e-3)continue;// entrada velha
+  if(kk-hx(g,g.head[a])>k+1e-3+k*1e-6)continue;// entrada velha (D é Float32: em rotas longas, mais de ~9 h, o arredondamento passa de 1e-3 e deitava fora entradas boas)
   if(k+hx(g,g.head[a])>=best)break;
   if(++pops>6e6)break;
   const n=g.head[a],ein=g.edge[a]&0x7fffffff,rin=g.edge[a]>>>31,bin=rin?(g.b0[ein]+128)&255:g.b1[ein];
@@ -224,18 +224,23 @@ function assemble(legs,o){
   const hiP=ip.cls<=1&&!(ip.fl&F_LINK),hiQ=iq.cls<=1&&!(iq.fl&F_LINK);
   if(hiP&&(iq.fl&F_LINK)&&alt){const jr=gq.junc.get(node),exitNo=jr?txt(gq,jr):(/^\d{1,3}[A-Z]?$/.test(iq.ref)?iq.ref:'');
    let dst='';for(let j=k;j<Math.min(segs.length,k+6)&&!dst;j++){const sj=segs[j],gj=G[sj.g];if(!(gj.flags[sj.e]&F_LINK))break;dst=txt(gj,gj.dst[sj.e])}
-   const lab=dst?nref(dst).split(/\s*\/\s*/).filter(Boolean).slice(0,4):[];const to=tw(lab.length?lab.join(' / '):towards(iq,segs,info,k));
-   acts.push({action:'exit',direction:dir,idx,road:road(iq),next:(lab.find(x=>/^[A-Z]{1,3}[- ]?\d/.test(x))||'').replace(/^([A-Z]{1,3})[- ]/,'$1'),exitNo,
+   const lab=signLab(dst);const to=tw(lab.length?lab.join(' / '):towards(iq,segs,info,k));
+   acts.push({action:'exit',direction:dir,idx,road:road(iq),next:((lab.find(x=>/^[A-Z]{1,3}[- ]?\d/.test(x))||'').match(/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?/)||[''])[0].replace(/^([A-Z]{1,3})[- ]/,'$1'),exitNo,
     sign:lab.length?lab.map(x=>/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?$/.test(x)?{routeNumber:{value:nref(x)}}:{name:{value:x}}):null,
     instruction:exitNo?ph().exitNo(exitNo,to):ph().exitSide(pd(dir),to)});continue}
   if((ip.fl&F_LINK)&&hiQ){if(alt&&A>=12)acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:ph().keep(pd(dir),tw(road(iq)||ph().mw))});else acts.push({action:'ramp',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:ph().enter(road(iq)||ph().mw2),silentish:1});continue}
   if(!alt)continue;
-  if(A<25){if(!sameRoad&&(iq.ref||iq.name)&&(ip.ref!==iq.ref)&&iq.cls<=4&&lasts(segs,info,k,1000))acts.push({action:'continue',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:ph().cont(road(iq))});
+  if(A<25){let fk,fs;if(!sameRoad&&(iq.ref||iq.name)&&(ip.ref!==iq.ref)&&!refsIn(ip.ref,iq.ref)&&iq.cls<=4&&lasts(segs,info,k,1000))acts.push({action:'continue',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:ph().cont(road(iq))});
+   // bifurcação na autoestrada em que os dois ramos ainda têm o mesmo número (ex.: A6 em Marateca → A2 Lisboa / A2 Algarve): avisa com a estrada seguinte
+   else if(alt&&sameRoad&&hiP&&hiQ&&forkLike(gq,node,p.e,q.e,bin)&&ip.cls===0&&iq.cls===0&&(fk=forkNext(segs,info,k,ip))&&(fs=forkSide(gq,node,p.e,q.e,bin,ip.ref))){const lab=signLab(fk.dst),to=lab.length?lab.join(' / '):fk.road,fd=fs;
+    acts.push({action:'keep',fork:1,direction:fd,idx,road:fk.road,next:fk.ref,sign:lab.length?lab.map(x=>/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?$/.test(x)?{routeNumber:{value:nref(x)}}:{name:{value:x}}):[{routeNumber:{value:fk.ref}}],instruction:ph().keep(pd(fd),tw(to))})}
    else if(alt&&A>=8&&!(sameRoad&&hiQ)&&!rejoin(segs,info,k,ip)&&forkLike(gq,node,p.e,q.e,bin))acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:ph().keep(pd(dir),tw(iq.ref||iq.name?road(iq):''))});continue}
   if(A>=160){acts.push({action:'uTurn',direction:dir,idx,road:road(iq),instruction:ph().uturn});continue}
   const sev=A<50?'light':A<130?'quite':'heavy';
   acts.push({action:'turn',direction:dir,severity:sev,idx,road:road(iq),next:iq.ref||'',instruction:ph().turn(sev,pd(dir),iq.ref||iq.name?(LG==='pt'&&iq.cls<=4&&iq.ref?' para a '+road(iq):tw(road(iq))):'')})}
  acts.push({action:'arrive',idx:pts.length-1,instruction:ph().arrive});
+ // aviso de bifurcação a menos de 1 km da manobra seguinte: essa manobra já mostra o caminho
+ for(let j=acts.length-2;j>=0;j--)if(acts[j].fork){let L=0;for(let i=acts[j].idx;i<acts[j+1].idx&&L<1000;i++)L+=hav(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]);if(L<1000)acts.splice(j,1);else delete acts[j].fork}
  // por ponto: limite, país, estrada, portagem, túnel
  const per=[];segs.forEach((s,k)=>{const g=G[s.g],e=s.e,i1=k+1<segs.length?segs[k+1].i0:pts.length-1;const L=g.len[e]/10;per.push({i0:s.i0,i1,t:cost(g,e,o.cap||90,{}),L,lim:g.spd[e]||(tyOf(g,e)&&HGVL[g.cc]?.w&&HGVL[g.cc].w[0]<999?HGVL[g.cc].w[0]:0),ty:tyOf(g,e),cc:g.cc,road:road(info[k]),toll:!!(g.flags[e]&F_TOLL),tun:!!(g.flags[e]&F_TUNNEL)})});
  return{pts,acts,per,ends}}
@@ -245,6 +250,20 @@ function rejoin(segs,info,k,ip){if(!ip.ref&&!ip.name)return false;let L=0;for(le
 function lasts(segs,info,k,m){const r=road(info[k]);let L=0;for(let j=k;j<segs.length&&road(info[j])===r;j++){const g=G[segs[j].g];L+=g.len[segs[j].e]/10;if(L>=m)return true}return false}
 function rbI(n,to){return ph().rb(n&&n<=8?n:0,tw(road(to)))}
 function towards(iq,segs,info,k){for(let j=k;j<Math.min(segs.length,k+12);j++){const i=info[j];if(!(i.fl&F_LINK)&&(i.ref||i.name))return road(i)}return iq.name||''}
+// a estrada nova tem todos os números da anterior? ("A6" → "A6 / IP7": é a mesma estrada, não avisa)
+function refsIn(a,b){if(!a||!b)return false;const B=b.split(/\s*[\/;]\s*/);return a.split(/\s*[\/;]\s*/).every(x=>B.includes(x))}
+// textos de uma placa (destination:ref + destination): separa números juntos ("E90 A5" → E90, A5) e o número do texto ("M40 todas direcciones" → M40, todas direcciones), tira repetidos e põe as estradas europeias (E..) no fim
+function signLab(dst){if(!dst)return[];const out=[];for(let x of nref(dst).split(/\s*[\/|]\s*/)){x=x.replace(/[\u200b-\u200d\ufeff]/g,'').trim();if(!x)continue;
+  const w=x.split(/\s+/);(w.length>1&&w.every(y=>/^[A-Z]{1,3}\d{1,4}[A-Z]?$/.test(y))?w:/^[A-Z]{1,3}\d{1,4}[A-Z]?\s+\D/.test(x)?[w[0],w.slice(1).join(' ')]:[x]).forEach(y=>{if(!out.includes(y))out.push(y)})}
+ return[...out.filter(y=>!/^E\d{1,3}$/.test(y)),...out.filter(y=>/^E\d{1,3}$/.test(y))].slice(0,4)}
+// os números de estrada têm algum em comum? ("A6 / IP7" e "A6")
+function refsMeet(a,b){if(!a||!b)return false;const A=a.split(/\s*[\/;]\s*/);return b.split(/\s*[\/;]\s*/).some(x=>A.includes(x))}
+// depois de uma bifurcação em que a rota fica com o mesmo número: a autoestrada seguinte da rota, se mudar logo (até 1,5 km) e passando por um ramal (a autoestrada acaba ali; numa fronteira o número muda sem ramal), e o destino escrito nos ramais pelo caminho
+function forkNext(segs,info,k,ip){let L=0,dst='',lk=false;for(let j=k;j<segs.length&&L<1500;j++){const i=info[j],g=G[segs[j].g];if(!dst&&g.dst)dst=txt(g,g.dst[segs[j].e]);if(i.fl&F_LINK)lk=true;
+  if(!(i.fl&F_LINK)&&i.ref&&!refsMeet(i.ref,ip.ref))return lk&&i.cls<=1?{road:road(i),ref:nref(i.ref.split(/\s*[\/;]\s*/)[0]),dst}:null;L+=g.len[segs[j].e]/10}return null}
+// lado da bifurcação (o outro ramo é a mesma autoestrada ou um ramal dela): compara o ramo da rota com esse ramo (em vez do ângulo com a estrada de onde vem)
+function forkSide(g,node,ein,eout,bin,ref){let me=null,ot=[];for(let b=g.first[node];b<g.first[node+1];b++){const e=g.edge[b]&0x7fffffff;if(e===ein)continue;const rv=g.edge[b]>>>31,a=ang(bin,rv?(g.b1[e]+128)&255:g.b0[e]);if(Math.abs(a)*1.40625>=40)continue;if(e===eout)me=a;else if(g.cls[e]===0&&((g.flags[e]&F_LINK)||refsMeet(txt(g,g.ref[e]),ref)))ot.push(a)}
+ if(me===null||!ot.length)return null;const o=ot.reduce((x,y)=>Math.abs(y-me)<Math.abs(x-me)?y:x);return me>o?'right':me<o?'left':null}
 function forkLike(g,node,ein,eout,bin){let n=0;for(let b=g.first[node];b<g.first[node+1];b++){const e=g.edge[b]&0x7fffffff;if(e===ein)continue;const rv=g.edge[b]>>>31,bo=rv?(g.b1[e]+128)&255:g.b0[e];if(Math.abs(ang(bin,bo))*1.40625<40)n++}return n>=2}
 
 // ===== pesquisa sem rede: localidades e ruas =====
