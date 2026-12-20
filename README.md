@@ -21,6 +21,8 @@ O que já faz:
 - Camada camião: feita com o [Planetiler](https://github.com/onthegomap/planetiler) (Apache-2.0), esquema em `tools/camiao/camiao.yml`.
 - Ícones do mapa à escolha: [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT, © Paweł Kuna), [Maki](https://github.com/mapbox/maki) (CC0) e [Phosphor Icons](https://github.com/phosphor-icons/core) (MIT, © Phosphor Icons). Só os desenhos usados estão dentro do `index.html` (constante `ICS`).
 - Letra B612 (Airbus, [polarsys/b612](https://github.com/polarsys/b612), SIL OFL 1.1), carregada do Google Fonts.
+- Ícones da ficha dos parques e postos: [Tabler Icons](https://tabler.io/icons) (MIT, © Paweł Kuna).
+- Serviços dos parques: lista oficial de parques de camiões da UE ([data.europa.eu](https://data.europa.eu/data/datasets/etpa), Reg. Delegado 885/2013), convertida por `tools/parques-ue/gerar.py`.
 - Redes de estradas e mapas: © colaboradores do OpenStreetMap (ODbL).
 
 ## App Android (teste)
