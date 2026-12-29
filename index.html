@@ -440,9 +440,10 @@ body.noRt .app:not(:has(.mapw.lyEdit)) .side.lhide{display:flex!important}
 .hRc button{display:flex;align-items:center;gap:13px;width:100%;min-height:62px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-family:inherit;text-align:left;cursor:pointer}
 .hRc svg{flex:none;color:var(--mute)}.hRc span{flex:1}.hRc b{display:block;font-size:17px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hRc small{display:block;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hSr button:active,.hQk button:active,.hRc button:active{background:rgba(127,137,150,.2)}#hGo:active{border-radius:30px 0 0 30px}#hMic:active{border-radius:0 30px 30px 0}
+body.noRt.alHide .alerts{transform:none;opacity:1;pointer-events:auto}body.noRt #alTab{display:none!important}
 /* ecrã em pé ou janela baixa: a caixa desliza inteira, com a condução restante no fim */
 @media (max-width:900px) and (orientation:portrait),(max-height:560px){body.noRt .side{overflow-y:auto}body.noRt .home{flex:none}.hRc{overflow:visible;flex:none}body.noRt .side .tacho{flex:none}}
-@media (max-width:900px) and (orientation:portrait){body.noRt .home,body.noRt .side .stat,body.noRt .side .tacho{zoom:calc(1/var(--uiz,1))}body.noRt .side{height:calc(44vh/var(--uiz,1));border-radius:20px 20px 0 0}}
+@media (max-width:900px) and (orientation:portrait){body.noRt .verTag{left:auto;right:12px;transform:none}body.noRt .home,body.noRt .side .stat,body.noRt .side .tacho{zoom:calc(1/var(--uiz,1))}body.noRt .side{height:calc(44vh/var(--uiz,1));border-radius:20px 20px 0 0}}
 </style>
 <body>
 <div class="app">
@@ -2414,6 +2415,8 @@ const alSwap=html=>{const al=$('alerts'),ar=al.getBoundingClientRect(),z=uiZ(),o
 const alRot=step=>{const al=$('alerts');if(!al)return;const cs=[...al.children].filter(c=>!c.classList.contains('aGone'));cs.forEach(c=>{c.style.display='';c.style.order='';c.classList.remove('rin')});if(!cs.length)return;
  let V=0;const top=al.getBoundingClientRect().top;let h=0;for(const c of cs){const ch=c.getBoundingClientRect().height+7;if(V>=5||top+h+ch-7>(alRot.lim||1e9))break;h+=ch;V++}V=Math.max(1,V);
  if(cs.length<=V){alRot.i=0;clearInterval(alRot.t);alRot.t=null;return}
+ /* a cidade fica sempre à vista, em último; só os outros avisos rodam */
+ const ct=V>1&&cs.find(c=>c.id==='regNm');if(ct){cs.splice(cs.indexOf(ct),1);ct.style.order=99;V--}
  if(step)alRot.i=((alRot.i||0)+1)%cs.length;const i0=(alRot.i||0)%cs.length;
  cs.forEach((c,k)=>{const pos=(k-i0+cs.length)%cs.length;if(pos<V){c.style.order=pos;if(step)c.classList.add('rin')}else c.style.display='none'});
  if(!alRot.t)alRot.t=setInterval(()=>alRot(true),4000)};
@@ -3607,19 +3610,18 @@ let locMk=null,lastGps=store.get('lastGps',null);
 const locate2=async(quiet)=>{
  if(nav.on){follow=true;$('center').hidden=true;if(nav.pos)onPos(nav.pos);return}
  $('locBtn').classList.add('on');
- try{const p=await here();lastGps=p;
+ try{const p=await here();lastGps=p;try{regionTick(p)}catch{}
   idleVeh(p);
   map.getViewModel().setLookAtData({position:p,zoom:15,tilt:0,heading:180});
   if(omOn&&omap)omap.jumpTo({center:[p.lng,p.lat],zoom:14,bearing:0,pitch:0});
- idleWatch();
- }catch(e){if(quiet!==true)toast(e.message)}finally{setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
+ }catch(e){if(quiet!==true)toast(e.message)}finally{idleWatch();setTimeout(()=>$('locBtn').classList.remove('on'),600)}};
 /* sem navegação: o veículo escolhido (seta, carro ou camião) aparece onde está, nos dois mapas, e roda com o rumo quando anda */
 const idleVeh=g=>{try{if(nav.on||!g)return;if(g.head!=null&&!isNaN(g.head)&&(g.speed==null||g.speed>1.5))idleVeh.h=g.head;const hd=idleVeh.h||0;
  const r=Math.round(((hd%360)+360)%360/10)*10%360;
  if(!locMk){locMk=new H.map.Marker({lat:g.lat,lng:g.lng},{icon:vehIcon(r),zIndex:11});map.addObject(locMk);locMk.r=r}else{locMk.setGeometry({lat:g.lat,lng:g.lng});if(locMk.r!==r||locMk.k!==vehK+vehC+night){locMk.setIcon(vehIcon(r));locMk.r=r}}locMk.k=vehK+vehC+night;try{locMk.setVisibility(true)}catch{}
  if(omOn&&omap&&omTruck){const e=document.getElementById('omVeh');if(e&&!e.innerHTML)e.innerHTML=vehSvg();omTruck.setLngLat([g.lng,g.lat]).setRotation(hd).addTo(omap)}}catch(e){}};
 /* sem navegação, o ponto azul continua a seguir o GPS (e a posição fica pronta para a próxima rota) */
-const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;try{forbZone({lat:p.coords.latitude,lng:p.coords.longitude,speed:p.coords.speed})}catch{}const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,speed:p.coords.speed,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}idleVeh(g);try{wxTickW(g)}catch{}},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
+const idleWatch=()=>{if(idleWatch.w!=null||!navigator.geolocation)return;idleWatch.w=navigator.geolocation.watchPosition(p=>{if(nav.on)return;try{forbZone({lat:p.coords.latitude,lng:p.coords.longitude,speed:p.coords.speed})}catch{}const g={lat:p.coords.latitude,lng:p.coords.longitude,head:p.coords.heading,speed:p.coords.speed,t:Date.now()};lastGps=g;try{localStorage.setItem('er.lastGps',JSON.stringify(g))}catch{}idleVeh(g);try{regionTick(g)}catch{}try{wxTickW(g)}catch{}},()=>{},{enableHighAccuracy:true,maximumAge:5000})};
 $('locBtn').onclick=()=>locate2();
 /* a navegar e em movimento: mexeu no mapa e largou → ao fim de 10 s sem tocar volta a centrar no camião. Parado, só com o botão da seta */
 {let last=0,dn=0;const touch=()=>{last=Date.now()};
@@ -3659,9 +3661,11 @@ const regCard=()=>{const x=regionTick.nx,d=x&&rt?x.along-(nav.along||0):0;return
 /* cidade onde está (HERE, no máximo a cada 45 s e 1 km) e a próxima cidade da rota (procura à frente a 3, 6, 10, 15 e 25 km) */
 const cityOf=async q=>{const d=await api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${q.lat.toFixed(5)},${q.lng.toFixed(5)}&lang=pt-PT&limit=1`);const ad=d.items?.[0]?.address||{};return ad.city||ad.county||ad.state||''};
 const nextCity=async()=>{if(!rt||!nav.on||nextCity.busy)return;nextCity.busy=1;try{const A=nav.along;for(const dk of [3000,6000,10000,15000,25000]){const al=A+dk;if(al>rt.dist)break;const i=Math.max(0,rt.cum.findIndex(c=>c>=al)),q=rt.pts[i];if(!q)break;const c=await cityOf(q);if(c&&c!==regionTick.n){regionTick.nx={nm:c,along:al};break}}}catch{}finally{nextCity.busy=0}const el=$('regNm');if(el)el.outerHTML=regCard()};
-const regionTick=p=>{if(!p||!navigator.onLine)return;const now=Date.now(),nx=regionTick.nx;if(nx&&rt&&nav.along>nx.along+500){regionTick.nx=null}
+/* v9.11: a caixa da cidade fica sempre no ecrã, também sem rota (aí sem "A seguir") */
+const cityIdle=()=>{if(rt||!regionTick.n)return;const el=$('regNm');if(el)el.outerHTML=regCard();else $('alerts').insertAdjacentHTML('beforeend',regCard());try{layout()}catch{}};
+const regionTick=p=>{if(!p||!navigator.onLine)return;const on=!!nav.on;if(on!==regionTick.on){regionTick.on=on;if(on&&regionTick.n&&!regionTick.nx)nextCity()}const now=Date.now(),nx=regionTick.nx;if(nx&&rt&&nav.along>nx.along+500){regionTick.nx=null}
  if(now-(regionTick.t||0)<45000||(regionTick.p&&hav(regionTick.p,p)<1000))return;regionTick.t=now;regionTick.p=p;
- cityOf(p).then(n=>{if(!n)return;const ch=n!==regionTick.n;regionTick.n=n;if(ch||!regionTick.nx){if(regionTick.nx?.nm===n)regionTick.nx=null;nextCity()}const el=$('regNm');if(el)el.outerHTML=regCard();else if(rt)alerts(alerts.delay||0)}).catch(()=>{})};
+ cityOf(p).then(n=>{if(!n){regionTick.p=null;return}const ch=n!==regionTick.n;regionTick.n=n;if(ch||!regionTick.nx){if(regionTick.nx?.nm===n)regionTick.nx=null;nextCity()}const el=$('regNm');if(!rt)cityIdle();else if(el)el.outerHTML=regCard();else alerts(alerts.delay||0)}).catch(()=>{regionTick.p=null/* falhou: volta a tentar daqui a 45 s, mesmo parado */})};
 /* nome da estrada onde está agora (dados da rota; se faltar, pergunta à HERE no máximo a cada 45 s) */
 /* estrada atual: vem do troço da rota onde o camião está (muda sempre que o número da estrada muda, mesmo sem manobra);
    a estrada da última manobra só serve para dar o nome completo quando é a mesma; fora da rota pergunta à HERE onde está */
@@ -3705,7 +3709,7 @@ const signFit=()=>{try{const els=[$('noOvt'),$('restrBox')].filter(Boolean);cons
 addEventListener('resize',()=>setTimeout(signFit,320));setTimeout(signFit,1600);setTimeout(signFit,4100);
 addEventListener('resize',()=>setTimeout(zoomFit,250));setTimeout(zoomFit,1500);setTimeout(zoomFit,4000);
 const sideOffSet=v=>{document.body.classList.toggle('sideOff',v);if($('nrBtn').hidden)store.set('sideOff',v);/* sem rota, esconder a caixa vale só para agora */mapRs();setTimeout(()=>{try{layout()}catch{}},80);setTimeout(sideTabPos,60);setTimeout(()=>{try{omFollow.a&&omFollow(...omFollow.a)}catch{}},120)};
-swipeOn($('alerts'),-1,()=>{alHideSet(true);toast('Avisos escondidos. Toque na aba à esquerda para voltar a ver.')});
+swipeOn($('alerts'),-1,()=>{if(!rt)return;alHideSet(true);toast('Avisos escondidos. Toque na aba à esquerda para voltar a ver.')});
 swipeOn(document.querySelector('.side'),1,()=>{sideOffSet(true);toast('Painel escondido. Toque na aba à direita para voltar a ver.')});
 $('alTab').onclick=()=>alHideSet(false);swipeOn($('alTab'),1,()=>alHideSet(false));
 $('sideTab').onclick=()=>sideOffSet(false);swipeOn($('sideTab'),-1,()=>sideOffSet(false));
@@ -3927,7 +3931,7 @@ const parkNear=async()=>{const d=$('arrAsk');d.classList.remove('on');const p=d.
   toast(`Parque mais próximo: ${b.nm} (${km(b.d)})`);$('from').value='A minha localização';pinFrom=null;await goPlace(b.pos,b.nm);if(rt)startNav(false)}catch(e){toast(e.message)}};
 const delRoute=quiet=>{if(nav.on)stopNav();clearInterval(timer);rt=null;setTimeout(()=>{try{drawAmb();drawMine()}catch{}},0);dest=null;via=null;memVia=null;wps=[];renderWps();clearTrip();
  if(routeGrp){map.removeObject(routeGrp);routeGrp=null}if(routeLn){try{routeProv.getRootGroup().removeObject(routeLn)}catch{}routeLn=null}if(poiGrp){map.removeObject(poiGrp);poiGrp=null}omRoute();
- $('man').style.display='none';$('then').style.display='none';$('jv').style.display='none';$('alerts').innerHTML='';$('start').hidden=$('sim').hidden=true;$('nrBtn').hidden=false;
+ $('man').style.display='none';$('then').style.display='none';$('jv').style.display='none';$('alerts').innerHTML='';regionTick.nx=null;cityIdle();$('start').hidden=$('sim').hidden=true;$('nrBtn').hidden=false;
  $('eta').innerHTML='--:--<small>chegada</small>';$('dur').textContent='–';$('dist').textContent='–';$('dest').textContent='Escolha o destino no menu: Nova rota';showToll();
  $('stops').innerHTML='<div class="empty">Aqui aparecem os postos, perigos e avisos da rota.</div>';
  pinDest=null;$('to').value='';$('restrBox').innerHTML='';restrShow.k=null;$('noOvt').classList.remove('on');ovtShow.on=false;$('roadNm').classList.remove('on');if(pinMk){map.removeObject(pinMk);pinMk=null}try{omPois()}catch{}
@@ -4442,7 +4446,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-29T18:10:00Z';const BUILD='2026-12-29b',VER='v9.11';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-29T20:20:00Z';const BUILD='2026-12-29c',VER='v9.11';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
@@ -4457,7 +4461,7 @@ setTimeout(()=>mapDiag().catch(()=>{}),6000);
 window.__erOK=1;setTimeout(chkVer,8000);setInterval(chkVer,600000);
 {const ab=()=>{try{$('abVer').textContent=VER;const d=new Date(BUILT);$('abBuilt').textContent=isNaN(d)?BUILD:d.toLocaleString(LOC,{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});const u=navigator.userAgent;$('abDev').textContent=(/iPad|Macintosh.*Mobile|Macintosh/.test(u)&&navigator.maxTouchPoints>1?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':T('Outro'))+(matchMedia('(display-mode: standalone)').matches||navigator.standalone?' · '+T('app instalada'):' · '+T('no navegador'))}catch{}};ab();
  $('abChk').onclick=()=>{const m=$('abMsg');m.textContent=T('A procurar…');fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const b=(t.match(/const BUILD='([^']+)'/)||[])[1],v=(t.match(/VER='([^']+)'/)||[])[1];if(b&&b>BUILD){m.textContent=T('Há uma versão nova')+(v?' ('+v+')':'')+'. '+T('A atualizar…');setTimeout(()=>location.reload(),900)}else m.textContent=T('Já tem a versão mais recente.')}).catch(()=>{m.textContent=T('Sem ligação. Tente mais tarde.')})}}
-(async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
+(async()=>{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});netShow();if(!key)await askKey();start();restoreTrip();omUpdate();if(!rt)locate2(true);else idleWatch();if(FIREBASE)fbInit().then(()=>{if(shareOn)setShare(true)}).catch(()=>{});$('mBlue').textContent='Camada azul de pesados: '+(blueOn?'sim':'não');if(wakeOn)setWake(true);const h=new Date().getHours();if(h>=19||h<7)setNight()})();
 })();
 </script>
 </body>
