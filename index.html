@@ -3866,10 +3866,12 @@ const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ')
  else if(sKind==='places'){const cats={park:'700-7900-0131,700-7900-0132',fuel:'700-7600-0116',sa:'400-4300-0199',svc:'700-7900-0132'}[sCat];
   /* só os que estão à frente e do lado em que vai (os do outro lado da autoestrada não têm acesso e ficam de fora) */
   if(rt&&nav.on||rt){sItems=placeDedupe(rt.fuel.filter(x=>x.along>(nav.along||0)+200&&!x.noAcc&&!(x.side?.other&&x.side?.mw)&&(sCat==='park'?x.park:sCat==='fuel'?x.fuel:sCat==='sa'?x.sa:x.svc)).sort((a,b)=>a.along-b.along)).map(x=>({nm:x.nm,sub:'Na rota · '+[x.city,x.mine&&'★'].filter(Boolean).join(' '),pos:x.parkPos||x.pos,k:km(x.along-(nav.along||0))}))}else sItems=[];
-  /* sem rede: os parques de camiões vêm da lista da UE guardada na app (postos e áreas de serviço só com rede) */
-  if(!sItems.length&&!navigator.onLine){const c=herePos();if(sCat!=='park'&&sCat!=='svc')throw new Error('Sem rede. Sem internet, o tablet só tem os parques de camiões (lista da UE). Escolha "Parques de camiões".');
-   const P=await euLoad();sItems=P.map(p=>({p,d:hav(c,{lat:p[0],lng:p[1]})})).filter(x=>x.d<200000).sort((a,b)=>a.d-b.d).slice(0,40).map(({p,d})=>({nm:p[5]||'Parque de camiões',sub:[p[3]?p[3]+' lugares':'',p[4]?'pago':'grátis','sem rede'].filter(Boolean).join(' · '),pos:{lat:p[0],lng:p[1]},k:km(d)}));
-   if(!sItems.length)sRender.empty='Sem rede e sem parques da lista da UE perto daqui.'}
+  /* sem rede: parques, áreas de serviço e postos de pesados vêm da camada camião guardada no tablet, mais os parques da lista da UE */
+  if(!sItems.length&&!navigator.onLine){const c=herePos();await camLoad();let L=[];
+   for(const r of [.4,1]){L=camArch.length?await camAmb(c.lat-r,c.lng-r*1.4,c.lat+r,c.lng+r*1.4).catch(()=>[]):[];L=L.filter(x=>sCat==='park'||sCat==='svc'?x.park:sCat==='fuel'?x.fuel:x.sa);if(L.length>=8)break}
+   if(sCat==='park'||sCat==='svc')for(const p of await euLoad()){const q={lat:p[0],lng:p[1]};if(Math.abs(q.lat-c.lat)>1.5||hav(c,q)>150000||L.some(x=>hav(x.pos,q)<300))continue;L.push({nm:p[5]||'Parque de camiões',pos:q,fee:p[4],lug:p[3]})}
+   sItems=L.map(x=>({x,d:hav(c,x.pos)})).sort((a,b)=>a.d-b.d).slice(0,40).map(({x,d})=>({nm:x.nm,sub:[x.lug?x.lug+' lugares':'',x.fee?'pago':'','sem rede'].filter(Boolean).join(' · '),pos:x.pos,k:km(d)}));
+   if(!sItems.length)sRender.empty=camArch.length?'Sem rede e nada encontrado perto daqui.':'Sem rede. Baixe o país em Configurações → Mapas sem rede para ter parques e postos sem internet.'}
   else if(!sItems.length){const c=herePos();const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&categories=${cats}&limit=40&lang=pt-PT`);sItems=(d.items||[]).map(x=>({nm:ptNm(x.title),sub:x.address?.label||'',pos:x.position,k:km(x.distance||0)}));
    /* sem rota: com o camião a andar, só os que ficam à frente (no sentido em que vai) */
    const hd=nav.pos?.head??lastGps?.head;if(hd!=null&&!isNaN(hd)&&(nav.lastSpd||0)>2){const fr=sItems.filter(x=>Math.abs(((bearing(c,x.pos)-hd)+540)%360-180)<80);if(fr.length)sItems=fr}}
