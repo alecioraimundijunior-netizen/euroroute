@@ -3870,7 +3870,7 @@ const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ')
   if(!sItems.length&&!navigator.onLine){const c=herePos();await camLoad();let L=[];
    for(const r of [.4,1]){L=camArch.length?await camAmb(c.lat-r,c.lng-r*1.4,c.lat+r,c.lng+r*1.4).catch(()=>[]):[];L=L.filter(x=>sCat==='park'||sCat==='svc'?x.park:sCat==='fuel'?x.fuel:x.sa);if(L.length>=8)break}
    if(sCat==='park'||sCat==='svc')for(const p of await euLoad()){const q={lat:p[0],lng:p[1]};if(Math.abs(q.lat-c.lat)>1.5||hav(c,q)>150000||L.some(x=>hav(x.pos,q)<300))continue;L.push({nm:p[5]||'Parque de camiões',pos:q,fee:p[4],lug:p[3]})}
-   sItems=L.map(x=>({x,d:hav(c,x.pos)})).sort((a,b)=>a.d-b.d).slice(0,40).map(({x,d})=>({nm:x.nm,sub:[x.lug?x.lug+' lugares':'',x.fee?'pago':'','sem rede'].filter(Boolean).join(' · '),pos:x.pos,k:km(d)}));
+   const kept=[];sItems=L.map(x=>({x,d:hav(c,x.pos)})).sort((a,b)=>a.d-b.d).filter(({x})=>!kept.some(y=>hav(y.pos,x.pos)<250)&&kept.push(x)).slice(0,40).map(({x,d})=>({nm:x.nm,sub:[x.lug?x.lug+' lugares':'',x.fee?'pago':'','sem rede'].filter(Boolean).join(' · '),pos:x.pos,k:km(d)}));
    if(!sItems.length)sRender.empty=camArch.length?'Sem rede e nada encontrado perto daqui.':'Sem rede. Baixe o país em Configurações → Mapas sem rede para ter parques e postos sem internet.'}
   else if(!sItems.length){const c=herePos();const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&categories=${cats}&limit=40&lang=pt-PT`);sItems=(d.items||[]).map(x=>({nm:ptNm(x.title),sub:x.address?.label||'',pos:x.position,k:km(x.distance||0)}));
    /* sem rota: com o camião a andar, só os que ficam à frente (no sentido em que vai) */
