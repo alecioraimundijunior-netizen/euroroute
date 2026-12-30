@@ -3149,6 +3149,15 @@ const workToday=()=>{const d0=new Date();d0.setHours(0,0,0,0);return segs(+d0).f
 const workShow=t0=>{const b=$('workBox');clearInterval(workT);const up=()=>{const s=Math.max(0,(Date.now()-t0)/1000);$('wbNow').textContent=`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;$('wbDay').textContent='hoje '+hm(workToday())};up();workT=setInterval(up,1000);b.classList.add('on')};
 const workHide=()=>{clearInterval(workT);workT=null;$('workBox').classList.remove('on')};
 const hideAsk=()=>{clearTimeout(askT);$('stopAsk').classList.remove('on')};
+/* v9.16: as perguntas em baixo (camião parado, chegou ao destino) ficam ao lado das caixas da esquerda, sem as tapar.
+   Sem espaço ao lado (telemóvel em pé) voltam ao meio, por cima do velocímetro */
+let askPT=null;
+const askPlace=()=>{const M=document.querySelector('.mapw').getBoundingClientRect(),z=parseFloat(getComputedStyle($('stopAsk')).zoom)||1,g=12,bx=q=>[...document.querySelectorAll(q)].filter(e=>getComputedStyle(e).visibility!=='hidden').map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.right>M.left&&r.left<M.right);
+ const L=Math.max(M.left,...bx('#man,#then,#alerts>*,.speed>*').filter(r=>r.left-M.left<M.width*.25).map(r=>r.right))+g;
+ const R=Math.min(M.right,...bx('#repBtn,#locBtn,#zoomCtl').filter(r=>r.left-M.left>M.width*.6).map(r=>r.left))-g,ok=(R-L)/z>=340;
+ ['stopAsk','arrAsk'].forEach(i=>{const s=$(i).style;if(ok){s.left=(L-M.left)/z+'px';s.width=Math.min(520,(R-L)/z)+'px';s.transform='none'}else s.left=s.width=s.transform=''})};
+/* enquanto a pergunta está aberta, acompanha os avisos que entram e saem */
+const askOb=new MutationObserver(()=>{const on=['stopAsk','arrAsk'].some(i=>$(i).classList.contains('on'));clearInterval(askPT);if(on){askPlace();askPT=setInterval(askPlace,700)}});['stopAsk','arrAsk'].forEach(i=>askOb.observe($(i),{attributes:true,attributeFilter:['class']}));
 const setAct=a=>{const l=tlog[tlog.length-1];if(l&&l.a==='drive'&&nav.on&&!nav.sim&&!stillSince){toast('Em andamento conta como condução');return}
  stillAct=a;const t=stillSince||Date.now();if(a==='work'&&stillSince)workShow(stillSince);else workHide();if(l&&l.a!=='drive'&&l.t>=t-1000)l.a=a;else logAct(a,t);saveLog();markAct();syncDriven();if(rt)panel(nav.along,true);
  toast(a==='rest'?'A contar pausa':a==='work'?'A contar trabalho (martelos)':'A contar disponibilidade')};
@@ -4476,7 +4485,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-30T11:50:00Z';const BUILD='2026-12-30d',VER='v9.15';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-30T12:00:00Z';const BUILD='2026-12-30e',VER='v9.16';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
