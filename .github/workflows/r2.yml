@@ -55,6 +55,10 @@ jobs:
           [ -z "$O" ] && O="$(cat tools/r2-copiar.txt 2>/dev/null | grep -oE '(camiao|rotas|mapas)' | tr '\n' ' ')"; [ -z "$O" ] && [ "$(cat tools/r2-copiar.txt)" != nada ] && O="camiao rotas mapas"
           for rel in $O; do
             for a in $(gh release view $rel -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
+              # o que já está igual no R2 (mesmo tamanho e não mais antigo) não volta a subir
+              T=$(gh release view $rel -R "$GITHUB_REPOSITORY" --json assets --jq ".assets[]|select(.name==\"$a\")|\"\(.size) \(.updatedAt|fromdateiso8601)\"")
+              H=$(aws s3api head-object --bucket $B --key "$rel/$a" --endpoint-url $EP --query '[ContentLength,LastModified]' --output text 2>/dev/null || true)
+              if [ -n "$H" ] && [ "${T%% *}" = "$(cut -f1 <<<"$H")" ] && [ "$(date -d "$(cut -f2 <<<"$H")" +%s)" -ge "${T##* }" ]; then echo "$rel/$a já está igual"; continue; fi
               echo "== $rel/$a"; gh release download $rel -R "$GITHUB_REPOSITORY" -p "$a" -O "$a" --clobber
               aws s3 cp "$a" "s3://$B/$rel/$a" --endpoint-url $EP --only-show-errors --content-type application/octet-stream
               rm -f "$a"; echo "$rel/$a ✓" >> $GITHUB_STEP_SUMMARY
