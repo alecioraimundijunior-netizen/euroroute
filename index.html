@@ -1931,7 +1931,7 @@ const omNoE=()=>{try{if(!omap)return;if(Date.now()-(omNoE.t||0)<1500){clearTimeo
    1. mapas dos países guardados no tablet;  2. com rede, os mesmos ficheiros no nosso servidor (R2);  3. com rede, OpenFreeMap (resto da Europa).
    1 e 2 são desenhados pela fonte 'protomaps'; 3 pela fonte 'omt'. As cores e as letras são iguais.
    Mapas guardados com pouco detalhe (a versão antiga de França só vinha até ao zoom 12) só se usam sem rede; com rede vem o bocado com as ruas todas. */
-const OM_REM={pt:[-9.6,36.9,-6.1,42.2],es:[-9.4,35.9,3.4,43.9],gb:[-8.7,49.8,1.8,60.9],be:[2.5,49.4,6.5,51.6],nl:[3.3,50.7,7.3,53.6],de:[5.7,47.18,15.17,55.16],at:[9.39,46.28,17.29,49.1],fr:[-5.27,41.27,9.7,51.18]};/* países no servidor com detalhe até ao zoom 14 ou mais (retângulos de mapas.yml; Alemanha, Áustria e França: contornos de tools/mapas) */
+const OM_REM={pt:[-31.42,29.92,-6.08,42.25],es:[-18.3,27.53,4.47,43.89],gb:[-8.7,49.8,1.8,60.9],be:[2.5,49.4,6.5,51.6],nl:[3.3,50.7,7.3,53.6],de:[5.7,47.18,15.17,55.16],at:[9.39,46.28,17.29,49.1],fr:[-5.27,41.27,9.7,51.18]};/* países no servidor com detalhe até ao zoom 14 ou mais (retângulos de mapas.yml; Portugal, Espanha, França, Alemanha e Áustria: contornos de tools/mapas, com as ilhas) */
 const omMemo=new Map(),omRem={};let ofmBad=0,ofmErr=0,ofmTpl=null,remBad={},remErr={};/* falhas do servidor contadas por país: um país em falta não estraga os outros */
 const omNet=()=>navigator.onLine&&!ofmBad;
 const omWait=(p,ms)=>new Promise((r,j)=>{const t=setTimeout(()=>j(new Error('demorou demais')),ms);p.then(v=>{clearTimeout(t);r(v)},e=>{clearTimeout(t);j(e)})});
@@ -4536,7 +4536,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-30T17:40:00Z';const BUILD='2026-12-30o',VER='v9.26';$('verS').textContent=VER;
+const BUILT='2026-12-30T18:40:00Z';const BUILD='2026-12-30p',VER='v9.27';$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? o mapa online responde? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
