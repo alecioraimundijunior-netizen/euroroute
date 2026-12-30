@@ -43,6 +43,7 @@ body.tunDark #map canvas,body.tunDark #omap canvas{filter:invert(1) hue-rotate(1
 /* a bússola ocupa o lugar do antigo botão das camadas (em cima, à direita) */.cmp{position:absolute;top:10px;right:14px;z-index:5;width:60px;height:72px;opacity:0;pointer-events:none;transition:opacity .3s;border:0;border-radius:30px;background:rgba(255,255,255,.94);color:#11151c;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:2px 0 0;display:flex;flex-direction:column;align-items:center;cursor:pointer}.cmp.show{opacity:1;pointer-events:auto}.cmp svg{display:block;overflow:visible}.cmp #cmpRose{transform-origin:30px 30px;transition:transform .25s}.cmp small{font:800 11px/1 system-ui,sans-serif;margin-top:-2px}.cmp.fix small{color:#2563ff}body.night .cmp{background:rgba(11,14,19,.94);color:#fff}
 /* P e Parar saem do ecrã (não se carrega sem querer) e vão para o topo do menu; o botão do menu fica do tamanho do microfone */
 .dock #parkBtn,.dock #stop{display:none!important}
+/* v9.21: "Nova rota" também sai do mapa (está no menu e em "Para onde?"). O botão fica no código: o seu hidden diz se há rota */.dock #nrBtn{display:none!important}
 #menuBtn{width:46px;min-width:46px;padding:0}#menuBtn svg{width:24px;height:24px}
 .mTop{display:flex;gap:10px;padding:12px 16px 4px}.mTop button{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:58px;border:0;border-radius:16px;color:#fff;font:800 17px var(--uf),sans-serif;cursor:pointer}.mTop b{font-size:26px;line-height:1}.mtP{background:var(--org)}.mtS{background:var(--red)}.mTop button[hidden]{display:none}
 
@@ -267,7 +268,7 @@ body.night .sgBar.mini .sgp.on{background:#0b2a63;box-shadow:0 0 0 2px #0b2a63}b
 .sgr{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}.sgr i{font-style:normal;font:800 18px var(--uf),sans-serif;padding:1px 9px;border-radius:6px;border:2px solid #fff}.rb-e{background:#14a44d;color:#fff}.rb-a{background:#ff2a2a;color:#fff}.rb-n{background:#ffd60a;color:#111}
 .sgn{font:800 20px var(--uf),sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .sga{display:flex;gap:10px}.sga svg{width:25px;height:30px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
-.verTag{position:absolute;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;font:800 14px var(--uf),sans-serif;color:#11151c;background:#ffffffd9;box-shadow:0 1px 4px #0003;padding:2px 9px;border-radius:6px;pointer-events:none}body.night .verTag{color:#fff;background:#0008}.roadNm{position:absolute;bottom:44px;left:178px;z-index:4;display:none;background:#11151cdd;color:#fff;font:800 17px var(--uf),sans-serif;padding:7px 14px;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 10px 24px -12px #0008;max-width:40%}.roadNm.on{display:block}.rb.rep{position:absolute;right:12px;bottom:124px;z-index:4;width:46px;padding:0}
+.roadNm{position:absolute;bottom:44px;left:178px;z-index:4;display:none;background:#11151cdd;color:#fff;font:800 17px var(--uf),sans-serif;padding:7px 14px;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 10px 24px -12px #0008;max-width:40%}.roadNm.on{display:block}.rb.rep{position:absolute;right:12px;bottom:124px;z-index:4;width:46px;padding:0}
 .rexc{display:block;margin-top:2px;background:#fff;color:#111;border-radius:6px;font:800 11px var(--uf),sans-serif;text-align:center;padding:1px 4px}
 .restrBox{position:absolute;right:16px;top:16px;z-index:5;display:flex;flex-direction:column;gap:8px;filter:drop-shadow(0 6px 12px #0006)}.rsg{width:63px;height:63px}.rsg.bad{animation:rsgp 1s ease-in-out 3}@keyframes rsgp{50%{transform:scale(1.15)}}body.sideMin .restrBox{right:266px}
 .repGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.repGrid button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border:1px solid var(--line);border-radius:14px;background:var(--soft);color:var(--ink);font:700 13px var(--uf),sans-serif;cursor:pointer}.repGrid button span{font-size:28px;line-height:1}
@@ -449,7 +450,7 @@ body.noRt .app:not(:has(.mapw.lyEdit)) .side.lhide{display:flex!important}
 body.noRt.alHide .alerts{transform:none;opacity:1;pointer-events:auto}body.noRt #alTab{display:none!important}
 /* ecrã em pé ou janela baixa: a caixa desliza inteira, com a condução restante no fim */
 @media (max-width:900px) and (orientation:portrait),(max-height:560px){body.noRt .side{overflow-y:auto}body.noRt .home{flex:none}.hRc{overflow:visible;flex:none}body.noRt .side .tacho{flex:none}}
-@media (max-width:900px) and (orientation:portrait){body.noRt .verTag{left:auto;right:12px;transform:none}body.noRt .home,body.noRt .side .stat,body.noRt .side .tacho{zoom:calc(1/var(--uiz,1))}body.noRt .side{height:calc(44vh/var(--uiz,1));border-radius:20px 20px 0 0}}
+@media (max-width:900px) and (orientation:portrait){body.noRt .home,body.noRt .side .stat,body.noRt .side .tacho{zoom:calc(1/var(--uiz,1))}body.noRt .side{height:calc(44vh/var(--uiz,1));border-radius:20px 20px 0 0}}
 </style>
 <body>
 <div class="app">
@@ -480,7 +481,6 @@ body.noRt.alHide .alerts{transform:none;opacity:1;pointer-events:auto}body.noRt 
   <div class="restrBox" id="restrBox"></div>
   <button class="rb rep" id="repBtn" title="Reportar" aria-label="Reportar um aviso"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 3 2 20h20z" fill="#ff6a1a"/><path d="M12 9v5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17" r="1.4" fill="#fff"/></svg></button>
   <button class="rb loc" id="locBtn" title="A minha localização" aria-label="A minha localização"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M24 4 4 12.5l8.5 3 3 8.5z" fill="currentColor"/></svg></button>
-  <div class="verTag" id="verTag"></div>
   <div class="sgBar" id="sgBar"></div>
   <div class="roadNm" id="roadNm"></div>
   <div class="tunTag" id="tunTag"><svg viewBox="0 0 40 28" width="34" height="24"><path d="M3 27V14a17 13 0 0 1 34 0v13" fill="none" stroke="currentColor" stroke-width="3.2"/><path d="M11 27V16a9 7 0 0 1 18 0v11" fill="currentColor" opacity=".35"/><path d="M20 27v-6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg><span id="tunT"></span></div>
@@ -520,7 +520,7 @@ body.noRt.alHide .alerts{transform:none;opacity:1;pointer-events:auto}body.noRt 
    <div class="big n" id="eta">--:--<small>chegada</small></div>
    <div class="sub"><span id="dur">–</span><span id="dist">–</span></div>
    <div class="toll" id="toll" role="button" tabindex="0" title="Com ou sem portagens"></div>
-   <div class="to" id="dest">Toque em “Nova rota” para escolher o destino</div>
+   <div class="to" id="dest">Toque em “Para onde?” para escolher o destino</div>
    <button type="button" class="sideTog" id="sideTog"></button>
   </div>
   <div class="tacho" id="tachoBox" role="button" tabindex="0" title="Abrir o tacógrafo" style="cursor:pointer">
@@ -3977,7 +3977,8 @@ $('hRc').onclick=async e=>{const i=e.target.closest('[data-r]')?.dataset.r;if(i=
 /* Parque: lista dos parques de camiões mais perto (com o camião a andar, os que ficam à frente); tocar num calcula a rota */
 const homePark=async()=>{if(!nav.on&&!lastGps)try{lastGps=await Promise.race([here(),new Promise((_,n)=>setTimeout(n,4000))])||lastGps}catch{}sCat='park';openS('places','to');setTimeout(()=>$('sIn').blur(),80)/* sem abrir o teclado: a lista vê-se inteira */};
 const homeS=()=>{if(!nav.on)here().then(p=>{lastGps=p}).catch(()=>{});openS('addr','to')};
-$('hGo').onclick=homeS;
+/* v9.21: "Para onde?" abre o menu "Nova rota para…"; o microfone da caixa continua a ir direto para a morada */
+$('hGo').onclick=openNR;
 /* com o teclado da app aberto, o primeiro toque num resultado ou botão perdia-se (o teclado fechava e a janela saltava): o foco fica na caixa até o toque acabar */
 ['sDlg','qkDlg'].forEach(id=>$(id).addEventListener('pointerdown',e=>{if(e.target.closest('.kb')||!e.target.closest('button,#sList [data-i]'))return;if(/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||''))e.preventDefault()}));
 /* há rota ou não: o botão "Nova rota" só está escondido quando há rota */
@@ -4422,7 +4423,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-30T12:45:00Z';const BUILD='2026-12-30i',VER='v9.20';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-30T14:00:00Z';const BUILD='2026-12-30j',VER='v9.21';$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? o mapa online responde? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
