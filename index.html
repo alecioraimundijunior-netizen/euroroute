@@ -1704,7 +1704,7 @@ const rtCall=(m,tr)=>new Promise((ok,ko)=>{if(!rtW){rtW=new Worker('rotas-worker
    Só se nenhuma servir (ex.: Canárias, Madeira) é que se usa a caixa do ficheiro */
 const RT_BOX={pt:[-9.6,36.9,-6.1,42.2],es:[-9.4,35.9,4.4,43.9],fr:[-5.2,41.3,9.6,51.2],gb:[-8.7,49.8,1.8,60.9],nl:[3.3,50.7,7.3,53.6],be:[2.5,49.4,6.5,51.6],de:[5.8,47.2,15.1,55.1],at:[9.5,46.3,17.2,49.1]};
 /* carrega as redes cujas caixas tocam nos pontos pedidos (com margem); descarrega as outras se forem mais de 3 */
-const rtEnsure=async pts=>{const fs=await rtFiles();if(!fs.length)return 0;const wide=[];
+const rtEnsure=async(pts,quiet)=>{const fs=await rtFiles();if(!fs.length)return 0;const wide=[];
  const lo=Math.min(...pts.map(p=>p.lng))-.3,hi=Math.max(...pts.map(p=>p.lng))+.3,la=Math.min(...pts.map(p=>p.lat))-.3,lb=Math.max(...pts.map(p=>p.lat))+.3,hit=b=>b[0]<hi&&b[2]>lo&&b[1]<lb&&b[3]>la;
  for(const f of fs){let m=rtMeta[f.n];if(!m||m.size!==f.size){try{m={...(await rtHead(f.file)),size:f.size};rtMeta[f.n]=m;store.set('rtMeta',rtMeta)}catch{continue}}
   if(hit(m.bbox))wide.push(f)}
@@ -1713,7 +1713,7 @@ const rtEnsure=async pts=>{const fs=await rtFiles();if(!fs.length)return 0;const
  const need=pts.every(p=>wide.some(f=>{const b=box(f);return b&&inB(b,p)}))?wide.filter(f=>{const b=box(f);return!b||hit(b)}):wide;
  const want=new Set(need.map(f=>f.n));
  if(rtLoaded.size+need.filter(f=>!rtLoaded.has(f.n)).length>3)for(const n of [...rtLoaded.keys()])if(!want.has(n)){await rtCall({op:'unload',name:n});rtLoaded.delete(n)}
- for(const f of need)if(!rtLoaded.has(f.n)){toast('A preparar as rotas sem rede ('+(RT_CC[f.n.replace(/\.erg$/,'')]||f.n)+')…');const buf=await f.file.arrayBuffer();await rtCall({op:'load',name:f.n,buf},[buf]);rtLoaded.set(f.n,1)}
+ for(const f of need)if(!rtLoaded.has(f.n)){if(!quiet)toast('A preparar as rotas sem rede ('+(RT_CC[f.n.replace(/\.erg$/,'')]||f.n)+')…');const buf=await f.file.arrayBuffer();await rtCall({op:'load',name:f.n,buf},[buf]);rtLoaded.set(f.n,1)}
  return need.length};
 const rtHas=async p=>{const fs=await rtFiles();return fs.some(f=>{const b=rtMeta[f.n]?.bbox;return!b||(p&&p.lng>=b[0]-.05&&p.lng<=b[2]+.05&&p.lat>=b[1]-.05&&p.lat<=b[3]+.05)})};
 /* "Modo sem rede": a app comporta-se como se não houvesse internet (poupa dados, evita esperar por uma rede fraca) */
@@ -2470,7 +2470,10 @@ const showMan=(a,dist)=>{setTimeout(manFit,0);if(!a)return;$('man').style.displa
 
 /* imagem da saída: desenho da autoestrada com a placa e as vias, feito a partir dos dados da placa da HERE */
 const JVA=['exit','keep','ramp','enterHighway'];
-const jvWant=a=>a&&JVA.includes(a.action)&&(a.pass||a.sign?.length||a.exitNo)&&(a.direction==='left'||a.direction==='right');
+/* há o que escrever na placa? Uma divisão sem placa da HERE (AP-7 em Girona, "siga pelas 3 faixas da esquerda") também conta: usa a estrada seguinte ou os destinos da própria frase */
+const insTo=a=>{const m=String(a?.instruction||'').match(/(?:em direção (?:a|à|ao)|towards?|hacia|spre)\s+(.+?)\.?$/i);return m?m[1].split(/\s*[\/,;]\s*/).filter(Boolean).slice(0,3):[]};
+const hasSg=a=>a.pass||a.sign?.length||a.exitNo||a.sgn?.takeDest||a.sgn?.takeRef||(a.action==='keep'&&(a.next||insTo(a).length));
+const jvWant=a=>a&&JVA.includes(a.action)&&hasSg(a)&&(a.direction==='left'||a.direction==='right');
 /* saída da via → só o desenho da saída (à direita); a via divide-se (bifurcação) → só as placas azuis em cima. Nunca os dois */
 const isSplit=a=>a&&a.action==='keep'&&!a.exitNo;
 const badge=(t,x,y)=>{const c=/^E\d/.test(t)?['#1f8a4c','#fff']:/^(A|M|AP|AG|IP|IC|R)\d/.test(t)?['#d42e2e','#fff']:['#f2c230','#111'];const w=12+t.length*11;return[`<rect x="${x}" y="${y}" width="${w}" height="24" rx="5" fill="${c[0]}" stroke="#fff" stroke-width="2"/><text x="${x+w/2}" y="${y+18}" text-anchor="middle" font-family="Arial" font-weight="700" font-size="16" fill="${c[1]}">${esc(t)}</text>`,w]};
@@ -2512,7 +2515,9 @@ window.jvSty='real';
 const jvSvg=(a,dist)=>jvSvgR(a,dist);
 const jvInfo=a=>{const lab=a.sign||[],nums=[...new Set(lab.filter(x=>x.routeNumber).map(x=>x.routeNumber.value))].slice(0,3),names=signOrd(a).slice(0,2);if(!nums.length&&a.next)nums.push(a.next);
  const sg=a.sgn||{};let oN=(sg.otherDest||'').split(/\s*;\s*/).filter(Boolean).slice(0,2),oR=(sg.otherRef||'').split(/\s*;\s*/).filter(x=>x&&!/^E\s?\d/.test(x)).slice(0,2);
- if(!oN.length&&a.action==='exit'){const k=rt?.acts?.indexOf(a)??-1;oN=roadTo(a.off,oR[0]||(k>0?rt.acts[k-1].road:''))}if(!names.length&&sg.takeDest)names.push(...sg.takeDest.split(/\s*;\s*/).filter(Boolean).slice(0,2));return{nums,names,oN,oR}};
+ if(!oN.length&&a.action==='exit'&&!rt?.off&&!a.tno){const k=rt?.acts?.indexOf(a)??-1,rd=k>0?rt.acts[k-1].road:'';oN=roadTo(a.off,oR[0]||rd);const m=!oR.length&&String(rd||'').match(/^[A-Z]{1,3}[- ]?\d+[A-Z]?/);if(m&&!nums.includes(rnK(m[0])))oR=[rnK(m[0])]}if(!names.length&&sg.takeDest)names.push(...sg.takeDest.split(/\s*;\s*/).filter(Boolean).slice(0,2));
+ /* terras escritas na placa do ramo a seguir não se repetem no outro */
+ {const all=[...signOrd(a),...names].map(nmK),k=oN.filter(x=>!all.includes(nmK(x)));if(k.length||oR.length)oN=k}return{nums,names,oN,oR}};
 const jvCut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 /* painel azul de autoestrada (exit=true: o da saída, com número amarelo e seta oblíqua) */
 const jvPanel=(x,y,w,h,{no,nums,names,L,exit,ar,bg})=>{let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${bg||'#0b57d0'}" stroke="#fff" stroke-width="2.5"/>`;let bx=x+9;
@@ -2627,7 +2632,7 @@ const forkScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1)
   const onLink=/_link$/.test((inc||out).t.highway),major=/^(motorway|trunk)$/.test(W.t.highway),drop=inc&&out&&inc!==out&&ln(inc)>=2&&ln(out)>=1&&ln(out)<ln(inc)&&(ln(inc)-ln(out)>=2||!/_link$/.test(W.t.highway));
   /* (uma saída normal com faixa de desaceleração também perde 1 faixa: isso não é divisão, é saída — fica com a placa "não saia aqui") */
   /* saída normal por onde a rota NÃO sai: guardada para as placas "siga em frente / não saia aqui" */
-  if(!onLink&&!major&&!drop){if(/^(motorway|trunk)_link$/.test(W.t.highway)&&/^(motorway|trunk)$/.test((inc||out).t.highway)&&!r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-rs.al)<(r.off?60:120))&&!(r.pass||[]).some(x=>Math.abs(x.off-rs.al)<60)){
+  if(!onLink&&!major&&!drop){{const have=(r.pass||[]).find(x=>Math.abs(x.off-rs.al)<60);if(have&&!have.ln)have.ln=ln(out||inc)}if(/^(motorway|trunk)_link$/.test(W.t.highway)&&/^(motorway|trunk)$/.test((inc||out).t.highway)&&!r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-rs.al)<(r.off?60:120))&&!(r.pass||[]).some(x=>Math.abs(x.off-rs.al)<60)){
     let jr='',jd=1e9;(d.elements||[]).forEach(e=>{if(e.type!=='node'||!e.tags?.ref)return;const dd=hav(s,{lat:e.lat,lng:e.lon});if(dd<jd){jd=dd;jr=String(e.tags.ref).split(';')[0].trim()}});let jn='';(d.elements||[]).forEach(e=>{if(e.type==='node'&&e.tags?.highway==='motorway_junction'&&hav(s,{lat:e.lat,lng:e.lon})<400&&e.tags.name)jn=e.tags.name});if(jd>400)jr='';
     if(SVC.test([W.t.destination,W.t.name,jn].join(' '))||(!jr&&(nearSA(fp)||nearSA(G[G.length-1]))))continue;
     const m=out||inc;(r.pass=r.pass||[]).push({off:rs.al,side:df>0?'right':'left',ln:ln(m),ref:jr,dest:W.t.destination||'',dref:W.t['destination:ref']||'',tdest:m.t.destination||'',tref:m.t['destination:ref']||m.t.ref||''});r.pass.sort((a,b)=>a.off-b.off)}continue}
@@ -2685,7 +2690,31 @@ const rbScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(a0)-1),i
   add.push({action:'roundaboutExit',direction:dir,instruction:rbTxt(0,dir,true)+'.',idx:idxAt(b.al),off:b.al,sign:null,exitNo:'',next:'',road:'',rbk:1})});
  add.forEach(f=>{f.length=0;f.duration=0;const pr=r.acts.filter(x=>x.off<=f.off).pop();if(pr&&pr.length>0&&pr.off+pr.length>f.off){const L=pr.off+pr.length-f.off,D=(pr.duration||0)*L/pr.length;f.length=L;f.duration=D;pr.length-=L;pr.duration=(pr.duration||0)-D}r.acts.push(f);r.acts.sort((x,y)=>x.off-y.off)});
  return true};
-const forkTick=()=>{const r=rt;if(!r||!nav.on||!navigator.onLine||fkBusy||!r.pts||!r.cum)return;r._fk=r._fk||0;if(r._fkT&&Date.now()<r._fkT)return;
+/* placas da rota feita na internet, tiradas das redes de estradas guardadas no tablet (rotas-worker.js, "signs"): não dependem dos servidores do
+   OpenStreetMap, que muitas vezes não respondem (na AP-7 e na AP-2 não aparecia placa nenhuma). Sem a rede desse país guardada fica só o forkScan */
+let sgBusy=0;
+const signScan=async(r,a0,a1)=>{const P=r.pts,C=r.cum,i0=Math.max(0,idxAt(Math.max(0,a0-1000))),i1=Math.min(P.length-1,idxAt(Math.min(r.dist,a1+1000))+1),b0=C[i0];if(i1-i0<2)return true;
+ if(!(await rtEnsure([P[i0],P[i1]],1)))return true;
+ const far=[];const nx=r.acts.find(a=>a.off>C[i1]&&/^(exit|ramp|enterHighway|arrive)$/.test(a.action))?.off??r.dist;for(let x=C[i1]+1000;x<Math.min(r.dist,nx+5000,C[i1]+2e5);x+=1000){const q=P[Math.min(P.length-1,idxAt(x))];far.push([q.lat,q.lng])}/* o resto da rota, para dizer a cidade seguinte */
+ const m=await rtCall({op:'signs',pts:P.slice(i0,i1+1).map(p=>[p.lat,p.lng]),far,lang:LANG});if(!m||r!==rt)return true;
+ const inW=x=>x.off>=a0-50&&x.off<a1,ps=m.pass.map(({al,...x})=>({...x,off:b0+al})).filter(inW);
+ r.pass=(r.pass||[]).filter(x=>{const y=ps.find(y=>Math.abs(y.off-x.off)<80);if(y&&x.ln)y.ln=x.ln;return!y});
+ /* a saída por onde a rota sai mesmo não é "não saia aqui" */
+ r.pass=r.pass.concat(ps).sort((a,b)=>a.off-b.off);
+ const used=new Set(),add=[];m.acts.map(({al,...x})=>({...x,off:b0+al})).filter(inW).forEach(e=>{const lim=e.action==='exit'?300:150;let b=null;
+  r.acts.forEach(a=>{const d=Math.abs(a.off-e.off);if(used.has(a)||!/^(exit|keep|ramp|turn|enterHighway)$/.test(a.action)||d>lim)return;const sc=d+(a.action===e.action?0:120);if(!b||sc<b.sc)b={a,sc}});
+  if(b){const a=b.a;used.add(a);if(a.direction!==e.direction)return;if(!a.sign?.length&&e.sign)a.sign=e.sign;if(e.sgn){a.sgn=a.sgn||{};for(const k in e.sgn)if(e.sgn[k])a.sgn[k]=e.sgn[k];a.sgE=1}if(!a.exitNo&&e.exitNo&&a.action==='exit')a.exitNo=e.exitNo;if(!a.next&&e.next)a.next=e.next;return}
+  /* divisão que a HERE não anuncia, com placas diferentes para cada lado */
+  if(e.action==='keep'&&(e.sign?.length||e.sgn?.takeRef)&&!r.acts.some(a=>a.action!=='depart'&&Math.abs(a.off-e.off)<150))add.push({...e,idx:Math.min(P.length-2,idxAt(e.off)),fk:1,sgE:1})});
+ add.forEach(f=>{f.length=0;f.duration=0;const pr=r.acts.filter(x=>x.off<=f.off).pop();if(pr&&pr.length>0&&pr.off+pr.length>f.off){const L=pr.off+pr.length-f.off,D=(pr.duration||0)*L/pr.length;f.length=L;f.duration=D;pr.length-=L;pr.duration=(pr.duration||0)-D}r.acts.push(f);r.acts.sort((x,y)=>x.off-y.off)});
+ /* a última placa seguida só vale enquanto o sítio ainda está para a frente ("Manresa" já não, depois de passar Manresa) */
+ for(const x of [...ps.filter(x=>!x.tdest||x.est),...r.acts.filter(a=>a.action==='exit'&&a.off>=a0&&a.off<a1&&a.sgE&&!a.sgn?.otherDest)]){const L=roadTo(x.off,x.pass?x.tref:String(a_(r,x)||''));if(!L.length)continue;const p=ptAt(x.off),q=ptAt(Math.min(r.dist,x.off+6000)),k=await rtCall({op:'ahead',names:L.filter(y=>!(x.sign||[]).some(z=>nmK(z.name?.value)===nmK(y))),p:[p.lat,p.lng],p2:[q.lat,q.lng]}).catch(()=>null);if(r!==rt)return true;
+  if(k){x.tno=1;if(k.length){if(x.action==='exit')x.sgn.otherDest=k.join(';');else x.tdest=k.join(';')}}}
+ showSG.k=null;showJV.k=null;return true};
+const a_=(r,a)=>r.acts[r.acts.indexOf(a)-1]?.road;
+const signTick=()=>{const r=rt;if(!r||r.off||!nav.on||sgBusy||!r.pts||!r.cum)return;r._sg=r._sg||0;if(r._sg>=r.dist||r._sg>nav.along+6000||(r._sgT||0)>Date.now())return;
+ const a0=Math.max(r._sg,nav.along-100),a1=Math.min(r.dist,a0+12000);sgBusy=1;signScan(r,a0,a1).then(()=>{r._sg=a1}).catch(e=>{r._sgT=Date.now()+60000;r._sgE=(r._sgE||0)+1;if(r._sgE>3)r._sg=1e12}).finally(()=>{sgBusy=0})};
+const forkTick=()=>{try{signTick()}catch(e){erLog(e)}const r=rt;if(!r||!nav.on||!navigator.onLine||fkBusy||!r.pts||!r.cum)return;r._fk=r._fk||0;if(r._fkT&&Date.now()<r._fkT)return;
  if(r._fk>=r.dist||r._fk>nav.along+4000)return;const a0=Math.max(r._fk,nav.along-100),a1=Math.min(r.dist,a0+8000);fkBusy=1;
  forkScan(r,a0,a1).then(async ok=>{if(ok)ok=await rbScan(r,a0,a1).catch(()=>false);if(ok)ok=await ovtScan(r,a0,a1).catch(()=>false);if(ok)r._fk=a1;else r._fkT=Date.now()+30000}).catch(()=>{r._fkT=Date.now()+30000}).finally(()=>{fkBusy=0})};
 /* desenho de cada saída: faixas reais do OpenStreetMap (lanes, turn:lanes) antes da saída e no ramal */
@@ -2703,7 +2732,7 @@ const jvFetch=async a=>{if(a.osmT)return;a.osmT=1;const r=rt;
  const nLanes=w=>{if(!w)return 0;const v=parseInt(side(w.t,w.rev,'lanes'));if(v)return v;const all=parseInt(w.t.lanes);return all?(w.t.oneway==='yes'||/motorway|_link/.test(w.t.highway)?all:Math.ceil(all/2)):0};
  const A=pick(pre),B=pick(post);const nA=nLanes(A),nB=nLanes(B)||1;
  const C=pick({p:ah,b:pre.b,not:[B?.id,A?.id]})||pick({p:ah,b:pre.b,not:[B?.id]});
- const sg0=a.sgn;a.sgn={dl:A?side(A.t,A.rev,'destination:lanes'):null,drl:A?side(A.t,A.rev,'destination:ref:lanes'):null,takeDest:B?.t?.destination||'',takeRef:B?.t?.['destination:ref']||'',otherDest:C?.t?.destination||'',otherRef:C?.t?.['destination:ref']||C?.t?.ref||''};if(sg0)for(const k in sg0)if(!a.sgn[k]||rt.off&&sg0[k])a.sgn[k]=sg0[k];if(showSG.k)showSG.k=null;
+ const sg0=a.sgn;a.sgn={dl:A?side(A.t,A.rev,'destination:lanes'):null,drl:A?side(A.t,A.rev,'destination:ref:lanes'):null,takeDest:B?.t?.destination||'',takeRef:B?.t?.['destination:ref']||'',otherDest:C?.t?.destination||'',otherRef:C?.t?.['destination:ref']||C?.t?.ref||''};if(sg0)for(const k in sg0)if(!a.sgn[k]||(rt.off||a.sgE)&&sg0[k])a.sgn[k]=sg0[k];if(showSG.k)showSG.k=null;
  const L=a.direction==='left',tl=A?side(A.t,A.rev,'turn:lanes'):null;
  let lanes=null;
  if(tl){const dir=L?'l':'r';lanes=tl.split('|').map(x=>{const g=x.split(';').map(v=>({through:'s',slight_right:'sr',slight_left:'sl',right:'r',left:'l',merge_to_right:'s',merge_to_left:'s'})[v]||'s');return[[...new Set(g)].join(','),g.some(v=>v===dir||v==='s'+dir)?1:0]});
@@ -2719,7 +2748,7 @@ const rnK=v=>String(v||'').replace(/[\s-]/g,'').toUpperCase(),nmK=v=>String(v||'
 const labRN=/^[A-Z]{1,3}(?:-[A-Z]{1,2})?[- ]?\d{1,4}[A-Za-z]?(?:-\d{1,2})?$/;
 const roadTo=(off,cur)=>{if(!rt?.acts)return[];const m=String(cur||'').match(/[A-Z]{1,3}[- ]?\d+[A-Z]?/);if(!m)return[];const R=rnK(m[0]);let n=0;
  const gone=new Set();(rt.pass||[]).forEach(x=>{if(x.off<=off+30)String(x.dest||'').split(/\s*;\s*/).forEach(y=>gone.add(nmK(y)))});
- for(let i=rt.acts.length-1;i>=0;i--){const a=rt.acts[i];if(a.off>=off-10||!a.sign?.length)continue;if(++n>3)return[];
+ for(let i=rt.acts.length-1;i>=0;i--){const a=rt.acts[i];if(a.off>=off-10||!a.sign?.length)continue;if(++n>3||off-a.off>60000)return[];
   const nx=[a.next,...a.sign.map(x=>x.routeNumber?.value||x.name?.value)].filter(Boolean).map(rnK);if(!nx.includes(R))continue;
   return signOrd(a).filter(x=>!labRN.test(x)&&!gone.has(nmK(x))).slice(0,2)}return[]};
 /* placa com destinos para os dois lados (ex.: "Vila Real, Valongo, Matosinhos"): primeiro os que voltam a aparecer nas placas seguintes da rota ou são o destino */
@@ -2727,7 +2756,7 @@ const signOrd=a=>{const N=(a.sign||[]).filter(x=>x.name).map(x=>x.name.value);if
  const S=new Set();rt.acts.slice(i+1,i+4).forEach(b=>{if(b.off-a.off<4000)(b.sign||[]).forEach(x=>{if(x.name)S.add(nmK(x.name.value))})});const dn=nmK(dest?.address?.label||'');
  const ok=x=>S.has(nmK(x))||(nmK(x).length>3&&dn.includes(nmK(x)));return[...N.filter(ok),...N.filter(x=>!ok(x))]};
 const sgPanels=(a,cur)=>{if(a.pass){const x=a.pass,sp=v=>String(v||'').split(';').map(y=>y.trim()).filter(Boolean),R=x.side==='right';
-  const take={names:sp(x.tdest).slice(0,2),refs:sp(x.tref).slice(0,2),ar:Array(Math.max(1,Math.min(5,x.ln||2))).fill('s'),on:true};/* uma seta por faixa da estrada que continua (OpenStreetMap); sem esse dado, 2 */if(!take.refs.length&&cur){const m=String(cur).match(/^[A-Z]{1,3}\d+[A-Z]?/);if(m)take.refs=[m[0]]}if(!take.names.length)take.names=roadTo(x.off,take.refs[0]||cur);if(!take.names.length)take.names=['Siga em frente'];
+  const take={names:sp(x.tdest).slice(0,2),refs:sp(x.tref).slice(0,2),ar:Array(Math.max(1,Math.min(5,x.ln||2))).fill('s'),on:true};/* uma seta por faixa da estrada que continua (OpenStreetMap); sem esse dado, 2 */if(!take.refs.length&&cur){const m=String(cur).match(/^[A-Z]{1,3}\d+[A-Z]?/);if(m)take.refs=[m[0]]}if(!take.names.length&&!rt?.off&&!x.tno)take.names=roadTo(x.off,take.refs[0]||cur);if(!take.names.length)take.names=['Siga em frente'];
   const ex={names:[x.ref?'Saída '+x.ref:'Saída',...sp(x.dest)].slice(0,2),refs:sp(x.dref).slice(0,2),ar:[R?'sr':'sl'],on:false};return R?[take,ex]:[ex,take]}
 const L=a.direction==='left',g=a.sgn||{},ln=jvLanes(a),lab=a.sign||[];
  const sp=v=>String(v||'').split(';').map(x=>x.trim()).filter(Boolean);
@@ -2736,10 +2765,12 @@ const L=a.direction==='left',g=a.sgn||{},ln=jvLanes(a),lab=a.sign||[];
  const nums=[...new Set(lab.filter(x=>x.routeNumber).map(x=>x.routeNumber.value))],names=signOrd(a);
  /* sem dados reais de faixas não inventa o número: uma seta por ramo */
  const real=!!a.osm?.lanes,nOn=real?ln.filter(x=>x[1]).length:1,nOff=real?ln.length-nOn:1;
- const take={names:names.length?names:sp(g.takeDest),refs:nums.length?nums:sp(g.takeRef).concat(a.next?[a.next]:[]).filter((x,i,A)=>A.indexOf(x)===i),ar:Array(Math.max(1,nOn)).fill(L?'sl':'sr'),on:true};
+ const it0=names.length||g.takeDest?[]:insTo(a),itx=it0.filter(x=>!labRN.test(x)),itr=it0.filter(x=>labRN.test(x)).map(x=>x.replace(/[\s-]/g,''));const take={names:names.length?names:g.takeDest?sp(g.takeDest):itx,refs:nums.length?nums:sp(g.takeRef).concat(a.next?[a.next]:[],itr).filter((x,i,A)=>A.indexOf(x)===i),ar:Array(Math.max(1,nOn)).fill(L?'sl':'sr'),on:true};
  /* numa bifurcação o outro ramo também se afasta (para o lado contrário), não é "em frente" */
  const oth={names:sp(g.otherDest),refs:sp(g.otherRef),ar:Array(Math.max(1,Math.min(5,nOff))).fill(a.action==='keep'?(L?'sr':'sl'):'s'),on:false};
- if(!oth.names.length&&a.action==='exit')oth.names=roadTo(a.off,oth.refs[0]||cur);
+ if(!oth.names.length&&a.action==='exit'&&!rt?.off&&!a.tno)oth.names=roadTo(a.off,oth.refs[0]||cur);
+ /* o mesmo nome nos dois lados não ajuda a escolher: no outro ramo fica só o número da estrada */
+ {const k=oth.names.filter(x=>!take.names.some(y=>nmK(y)===nmK(x)));if(k.length||oth.refs.length&&oth.refs.join()!==take.refs.join())oth.names=k}
  if(!oth.names.length&&!oth.refs.length)oth.names=[a.action==='keep'?'Outra direção':'Em frente'];
  /* o número da estrada onde vai agora não é posto no ramo a seguir se não vier na placa */
  if(take.refs.length>1&&cur){const m=String(cur).match(/^[A-Z]{1,3}\d+[A-Z]?/);if(m)take.refs=take.refs.filter(x=>x!==m[0])}
@@ -4553,7 +4584,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-30T18:40:00Z';const BUILD='2026-12-30p',VER='v9.27';$('verS').textContent=VER;
+const BUILT='2026-12-30T19:02:00Z';const BUILD='2026-12-30r',VER='v9.29';$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? o mapa online responde? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
