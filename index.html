@@ -2153,7 +2153,17 @@ const pkPart=async(t,c,prog)=>{const P_=PK[t];let r;
  const d=await P_.dir(),name=P_.file(c),fh=await d.getFileHandle(name+'.part',{create:true}),w=await fh.createWritable();let got=0;
  const cnt=new TransformStream({transform(ch,ctl){got+=ch.byteLength;prog(got,tot);ctl.enqueue(ch)}});
  try{let s=r.body.pipeThrough(cnt);if(t==='rt')s=s.pipeThrough(new DecompressionStream('gzip'));await s.pipeTo(w)}catch(e){try{await d.removeEntry(name+'.part')}catch{}throw e}
- await pkCheck(t,await fh.getFile());await pkSwap(t,d,fh,name);return true};
+ await pkCheck(t,await fh.getFile());await pkSwap(t,d,fh,name);pkStampSet(t,c,tot,r.headers.get('last-modified'));return true};
+/* versão de cada ficheiro baixado (tamanho no servidor e data): o "Atualizar" só volta a baixar o que mudou */
+let pkStamp=store.get('pkStamp',{});const pkStampSet=(t,c,len,lm)=>{pkStamp[t+':'+c]={len:+len||0,lm:lm?Date.parse(lm)||0:0};store.set('pkStamp',pkStamp)};
+/* há versão nova desta parte no servidor? (só pergunta o tamanho e a data, não baixa nada) */
+const pkNewer=async(t,c)=>{const r=await fetch(PK[t].url(c),{method:'HEAD',cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'não está no servidor':'erro '+r.status);
+ const len=+r.headers.get('content-length')||0,lm=Date.parse(r.headers.get('last-modified')||'')||0,st=pkStamp[t+':'+c];
+ if(st&&len&&st.len===len)return false;
+ if(!st){/* baixado antes de a app guardar a versão: compara com o ficheiro que está no tablet */
+  const f=await (await (await PK[t].dir()).getFileHandle(PK[t].file(c))).getFile();
+  if((t!=='rt'&&len&&len===f.size)||(lm&&lm<f.lastModified)){pkStampSet(t,c,len,r.headers.get('last-modified'));return false}}
+ return true};
 const pkCheck=async(t,f)=>{const h=String.fromCharCode(...new Uint8Array(await f.slice(0,7).arrayBuffer()));if(t==='rt'?!h.startsWith('ERG'):h!=='PMTiles')throw new Error('o ficheiro veio estragado')};
 const pkSwap=async(t,d,fh,name)=>{if(t==='rt'&&rtLoaded.has(name)){try{await rtCall({op:'unload',name})}catch{}rtLoaded.delete(name)}
  if(t==='map'&&omap){omap.remove();omap=null;omOn=false;$('omap').classList.remove('on')}
@@ -2162,8 +2172,10 @@ const pkSwap=async(t,d,fh,name)=>{if(t==='rt'&&rtLoaded.has(name)){try{await rtC
 const pkAfter=async(t,name)=>{if(t==='map'){omWarm();omReady=null;omUpdate()}else if(t==='rt'){try{const f=await (await (await rtDir()).getFileHandle(name)).getFile();rtMeta[name]={...(await rtHead(f)),size:f.size};store.set('rtMeta',rtMeta)}catch{}}else{await camLoad();camReset()}};
 const pkDownload=async c=>{const nm=OM_CC[c],msg=$('pkMsg');if(pkBusy){if(pkBusy!==c&&!pkQ.includes(c)){pkQ.push(c);pkRender()}return}if(!navigator.onLine){msg.textContent='Sem rede. Ligue-se ao Wi-Fi para baixar.';return}
  pkBusy=c;pkRender();$('pkBar').hidden=false;$('pkBarI').style.width='0%';try{await navigator.storage.persist?.()}catch{}try{nav.lock=nav.lock||await navigator.wakeLock?.request('screen')}catch{}
- const H=(await pkHave())[c]||{},todo=H.map&&H.rt&&H.cam?PK_ORD:PK_ORD.filter(t=>!H[t]);let blocked=false;
- try{for(const t of todo){const ok=await pkPart(t,c,(g,tot)=>{$('pkBarI').style.width=(tot?g/tot*100:0).toFixed(1)+'%';msg.textContent=`${nm}: a baixar ${PK[t].nm.toLowerCase()}… ${pkMB(g)}${tot?' de '+pkMB(tot):''}`});if(!ok){blocked=true;break}}
+ const H=(await pkHave())[c]||{};let todo=PK_ORD.filter(t=>!H[t]),blocked=false;
+ try{if(!todo.length){msg.textContent=`${nm}: a ver se há versão nova…`;todo=[];for(const t of PK_ORD)if(await pkNewer(t,c))todo.push(t);
+   if(!todo.length){msg.textContent=`${nm} já está atualizado ✓ Não há versão nova para baixar.`;return}}
+  for(const t of todo){const ok=await pkPart(t,c,(g,tot)=>{$('pkBarI').style.width=(tot?g/tot*100:0).toFixed(1)+'%';msg.textContent=`${nm}: a baixar ${PK[t].nm.toLowerCase()}… ${pkMB(g)}${tot?' de '+pkMB(tot):''}`});if(!ok){blocked=true;break}}
   if(blocked)msg.innerHTML=`O navegador não deixou baixar direto. Baixe estes ficheiros (ficam nas Transferências):<br>${todo.map(t=>`<a href="${PK[t].url(c)}" target="_blank" rel="noopener">${esc(PK[t].nm)} de ${esc(nm)}</a>`).join(' · ')}<br>Quando acabarem, toque em “Importar ficheiros” e escolha-os todos de uma vez.`;
   else msg.textContent=`${nm} guardado ✓ Mapa, rotas e camada camião já funcionam sem rede.`}
  catch(e){msg.textContent=`Não consegui baixar ${nm}: ${e.message||e}. Tente outra vez com Wi-Fi.`}
