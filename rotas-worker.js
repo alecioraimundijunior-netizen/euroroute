@@ -123,10 +123,20 @@ function route(o){
  const pts=[o.from,...(o.vias||[]),o.to];
  const legs=[];let head=o.head;
  for(let i=0;i<pts.length-1;i++){
-  const a=snap(pts[i].lat,pts[i].lng,usable,i===0?1500:800),b=snap(pts[i+1].lat,pts[i+1].lng,usable,1500);
+  let a=snap(pts[i].lat,pts[i].lng,usable,i===0?1500:800),b=snap(pts[i+1].lat,pts[i+1].lng,usable,1500);
+  /* ponto numa rua onde o camião não consegue entrar ou de onde não consegue sair (sentidos proibidos, centro histórico fechado a pesados):
+     vê numa procura curta se liga à estrada principal mais perto; se não ligar, agarra a estrada maior mais perto */
+  const reach=(X,Y)=>X.g===Y.g&&X.e===Y.e||!!search(X,Y,{usable,cap,av,lhd,head:null,prune:false,maxPops:3e5});
+  const fix=(s,p,out)=>{if(!s)return s;const big=mc=>(g,e)=>g.cls[e]<=mc&&usable(g,e),hub=snap(p.lat,p.lng,big(3),3000);if(!hub)return s;
+   const ok=t=>out?reach(t,hub):reach(hub,t);if(ok(s))return s;for(const mc of [5,3]){const t=snap(p.lat,p.lng,big(mc),2000);if(t&&ok(t))return t}return s};
+  a=fix(a,pts[i],true);b=fix(b,pts[i+1],false);
   if(!a)throw new Error(i===0?'A partida fica fora dos mapas de rotas guardados no tablet.':'Um ponto de passagem fica fora dos mapas de rotas guardados.');
   if(!b)throw new Error(snap(pts[i+1].lat,pts[i+1].lng,()=>true,1500)?'O destino fica numa rua proibida para este camião (peso, altura, largura ou comprimento).':'O destino fica fora dos mapas de rotas guardados no tablet.');
   let r=null;for(const prune of [true,false]){r=search(a,b,{usable,cap,av,lhd,head:i===0?head:null,prune});if(r)break}
+  /* o ponto caiu num bocado de rua sem ligação para o camião (ex.: centro histórico fechado a pesados): tenta a estrada maior mais perto */
+  for(const mc of [5,3]){if(r)break;const big=(g,e)=>g.cls[e]<=mc&&usable(g,e);
+   const a2=snap(pts[i].lat,pts[i].lng,big,i===0?2000:1200)||a,b2=snap(pts[i+1].lat,pts[i+1].lng,big,2000)||b;
+   if(a2===a&&b2===b)continue;r=search(a2,b2,{usable,cap,av,lhd,head:i===0?head:null,prune:false})}
   if(!r)throw new Error('Não há rota possível sem rede para este camião entre estes pontos.');
   legs.push(r);head=null}
  return assemble(legs,o)}
@@ -165,7 +175,7 @@ function search(A,B,cfg){
  while(heap.n){const s=heap.pop(),kk=heap.topK;const gi=Math.floor(s/SH),a=s-gi*SH,g=G[gi],d=D.get(gi),k=d[a];
   if(kk-hx(g,g.head[a])>k+1e-3+k*1e-6)continue;// entrada velha (D é Float32: em rotas longas, mais de ~9 h, o arredondamento passa de 1e-3 e deitava fora entradas boas)
   if(k+hx(g,g.head[a])>=best)break;
-  if(++pops>6e6)break;
+  if(++pops>(cfg.maxPops||6e6))break;
   const n=g.head[a],ein=g.edge[a]&0x7fffffff,rin=g.edge[a]>>>31,bin=rin?(g.b0[ein]+128)&255:g.b1[ein];
   // nós seguintes (no próprio país e, se for fronteira, no vizinho)
   const nodes=[[gi,n]];if(g.portal.has(n)){const tw=g.twin.get(n);if(tw)for(const x of tw)if(gs.has(x[0]))nodes.push(x)}
@@ -291,6 +301,9 @@ function search2(q,near){const Q=norm(q);if(Q.length<2)return[];const words=Q.sp
  return res}
 
 // nome da estrada num ponto (sem rede): o troço mais próximo
+/* cidade, vila ou aldeia mais perto (para a caixa "Cidade" sem rede); as cidades contam mais longe que as aldeias */
+function city(la,lo){let best=null,bd=Infinity;for(const g of G)for(let i=0;i<g.skind.length;i++){const k=g.skind[i];if(k>2)continue;const y=g.slat[i]/1e7,x=g.slon[i]/1e7;if(Math.abs(y-la)>.15||Math.abs(x-lo)>.2)continue;
+ const d=hav(la,lo,y,x)*(k===0?.35:k===1?.7:1);if(d<bd){bd=d;best=txt(g,g.sname[i])}}return bd<6000?best:null}
 function where(la,lo){const s=snap(la,lo,()=>true,60);if(!s)return null;const g=G[s.g];return{name:txt(g,g.name[s.e]),ref:txt(g,g.ref[s.e]),lim:g.spd[s.e]||0,cc:g.cc,d:s.d}}
 
 self.onmessage=e=>{const m=e.data;let r,err;
@@ -300,6 +313,7 @@ self.onmessage=e=>{const m=e.data;let r,err;
   else if(m.op==='route'){const t=Date.now();r=route(m);r.ms=Date.now()-t}
   else if(m.op==='search')r=search2(m.q,m.near);
   else if(m.op==='where')r=where(m.lat,m.lng);
+  else if(m.op==='city')r=city(m.lat,m.lng);
   else if(m.op==='info')r=G.map(g=>({name:g.name,cc:g.cc,built:g.h.built,bbox:g.bbox}));
  }catch(x){err=x.message||String(x)}
  self.postMessage({id:m.id,r,err})};
