@@ -50,6 +50,10 @@ jobs:
             [lu]=europe/luxembourg [ch]=europe/switzerland [at]=europe/austria )
           g=${G[${{ matrix.pais }}]}; [ -z "$g" ] && { echo "País desconhecido"; exit 1; }
           curl -sfL --retry 8 --retry-delay 30 --retry-all-errors -o in.osm.pbf "https://download.geofabrik.de/$g-latest.osm.pbf"
+          # o ficheiro de Espanha do Geofabrik não traz as Canárias: junta-as
+          if [ "${{ matrix.pais }}" = es ]; then
+            curl -sfL --retry 8 --retry-delay 30 --retry-all-errors -o ic.osm.pbf https://download.geofabrik.de/africa/canary-islands-latest.osm.pbf
+            osmium merge in.osm.pbf ic.osm.pbf -o m.osm.pbf; mv m.osm.pbf in.osm.pbf; rm ic.osm.pbf; fi
           osmium tags-filter in.osm.pbf \
             w/hgv w/goods w/motor_vehicle=no w/maxheight w/maxweight w/maxweight:hgv w/maxweightrating w/maxweightrating:hgv \
             w/maxwidth w/maxlength w/maxaxleload w/maxaxleload:hgv \
@@ -57,7 +61,8 @@ jobs:
           rm in.osm.pbf; ls -la f.osm.pbf
       - name: Construir a camada
         run: |
-          java -Xmx5g -jar planetiler.jar generate-custom --schema=tools/camiao/camiao.yml --osm_path=f.osm.pbf --output="${{ matrix.pais }}.pmtiles" --force
+          BB=""; [ "${{ matrix.pais }}" = es ] && BB="--bounds=-18.5,27.4,5.1,44.2"  # com as Canárias
+          java -Xmx5g -jar planetiler.jar generate-custom --schema=tools/camiao/camiao.yml --osm_path=f.osm.pbf --output="${{ matrix.pais }}.pmtiles" --force $BB
           ls -la *.pmtiles
           echo "${{ matrix.pais }}: $(( $(stat -c %s ${{ matrix.pais }}.pmtiles) / 1000000 )) MB" >> $GITHUB_STEP_SUMMARY
       - name: Publicar
