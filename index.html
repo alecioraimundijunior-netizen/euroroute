@@ -2399,10 +2399,17 @@ const jvPlace=()=>{const jv=$('jv');if(!jv)return false;const on=jvSideOn(),app=
  if(on){if(jv.parentElement!==app)app.appendChild(jv);jv.classList.add('jvS');const sd=document.querySelector('.side').getBoundingClientRect(),z=uiZ();jv.style.width=Math.round(Math.min(2*(sd.width-8),app.getBoundingClientRect().width*.48))/z+'px';jv.style.top=6/z+'px'}
  else if(jv.classList.contains('jvS')){jv.classList.remove('jvS');jv.style.width='';$('map').parentElement.insertBefore(jv,$('alerts'))}
  return on};
+/* aba "N avisos" (avisos escondidos): fica à altura da aba da direita, mas nunca por cima da manobra, do "Logo a seguir", da velocidade ou de outra caixa do lado esquerdo: vai para o espaço livre mais perto */
+const alTabPos=again=>{try{const a=$('alTab'),W=$('map').parentElement,wr=W.getBoundingClientRect(),r=a.getBoundingClientRect();if(!r.width)return;
+ const G=8,h=r.height,zz=parseFloat(getComputedStyle(a).zoom)||1,want=(alTabPos.y??innerHeight*.42)-wr.top-h/2;
+ const ob=['#sgBar','#man','#then','#jv','#restrBox','#noOvt','#workBox','#musBox','#zoomCtl','#locBtn','#repBtn','.speed>*','.dock>*'].flatMap(q=>[...W.querySelectorAll(q)]).filter(e=>{const c=getComputedStyle(e);return c.visibility!=='hidden'&&+c.opacity>0}).map(e=>e.getBoundingClientRect()).filter(b=>b.width&&b.height&&b.left<r.right+G&&b.right>r.left).map(b=>[b.top-wr.top-G-h,b.bottom-wr.top+G]);
+ const free=y=>y>=0&&y+h<=wr.height&&!ob.some(([t,b])=>y>t+.5&&y<b-.5);
+ const y=[want,...ob.flat()].filter(free).sort((p,q)=>Math.abs(p-want)-Math.abs(q-want))[0]??want;
+ a.style.top=(y/zz).toFixed(1)+'px';if(!again){clearTimeout(alTabPos.t);alTabPos.t=setTimeout(()=>alTabPos(true),350)}}catch{}};
 const layout=()=>{const W=$('map').parentElement,wr=W.getBoundingClientRect(),z=uiZ(),sgE=$('sgBar'),sg=sgE.classList.contains('on')&&!sgE.classList.contains('mini')?sgE.getBoundingClientRect().bottom-wr.top+8:0;
  const man=$('man'),th=$('then'),jv=$('jv');man.style.top=(sg+12)/z+'px';const m=boxB(man,wr);let y=m?m.b+8:sg+12;
- th.style.top=y/z+'px';const t=boxB(th,wr);if(t)y=t.b+8;$('alerts').style.setProperty('--at',y/z+'px');$('alTab').style.setProperty('--at',y/z+'px');try{const sp=document.querySelector('.speed').getBoundingClientRect(),al=$('alerts'),ar=al.getBoundingClientRect();alRot.lim=((ar.left<sp.right&&ar.right>sp.left)?sp.top:wr.bottom)-8;alRot(false)}catch{}
- if(!jvPlace()){jv.style.top=(sg+16)/z+'px';const j=boxB(jv,wr);if(j){const hit=[m,t].some(b=>b&&b.r>j.l-6);if(hit)jv.style.top=(y+4)/z+'px'}}try{tunPos()}catch{}}
+ th.style.top=y/z+'px';const t=boxB(th,wr);if(t)y=t.b+8;$('alerts').style.setProperty('--at',y/z+'px');try{const sp=document.querySelector('.speed').getBoundingClientRect(),al=$('alerts'),ar=al.getBoundingClientRect();alRot.lim=((ar.left<sp.right&&ar.right>sp.left)?sp.top:wr.bottom)-8;alRot(false)}catch{}
+ if(!jvPlace()){jv.style.top=(sg+16)/z+'px';const j=boxB(jv,wr);if(j){const hit=[m,t].some(b=>b&&b.r>j.l-6);if(hit)jv.style.top=(y+4)/z+'px'}}alTabPos();try{tunPos()}catch{}}
 
 /* calcular, recalcular, ou comparar com o trânsito */
 const adopt=nr=>{
@@ -3762,7 +3769,7 @@ const swipeOn=(el,dir,fn)=>{let st=null;el.addEventListener('pointerdown',e=>{st
 const mapRs=()=>requestAnimationFrame(()=>{try{map?.getViewPort().resize()}catch{}try{omap?.resize()}catch{}try{fitDock()}catch{}try{roadFit()}catch{}try{layout()}catch{}});
 const alHideSet=v=>{document.body.classList.toggle('alHide',v);store.set('alHide',v);setTimeout(()=>{try{sideTabPos()}catch{}},60);try{omFollow.a&&omFollow(...omFollow.a)}catch{}if(!v)try{layout()}catch{}};
 /* aba do painel escondido: nunca por cima dos botões + / − do zoom */
-const sideTabPos=()=>{try{const t=$('sideTab'),a=$('alTab'),z=$('zoomCtl');if(!t)return;const H=innerHeight,th=t.getBoundingClientRect().height||66;let top=Math.round(H*.42);const b=z?.getBoundingClientRect();if(b&&b.height&&!(top+th<b.top-8||top>b.bottom+8)){const up=b.top-th-14;top=up>=70?up:b.bottom+14}t.style.top=top+'px';{const rb=[$('repBtn'),$('locBtn'),document.querySelector('.dock>*:last-child')].map(e=>e?.getBoundingClientRect()).find(r=>r&&r.width>20),ref=rb||(b&&b.width?b:null);if(ref){const zz=parseFloat(getComputedStyle(t).zoom)||1;t.style.boxSizing='border-box';t.style.width=Math.round(Math.max(64,Math.min(118,(innerWidth-ref.left)/zz)))+'px';t.style.alignItems='center'}}if(a){const ah=a.getBoundingClientRect().height||42;a.style.top=Math.round(top+(th-ah)/2)+'px'}}catch{}};
+const sideTabPos=()=>{try{const t=$('sideTab'),a=$('alTab'),z=$('zoomCtl');if(!t)return;const H=innerHeight,th=t.getBoundingClientRect().height||66;let top=Math.round(H*.42);const b=z?.getBoundingClientRect();if(b&&b.height&&!(top+th<b.top-8||top>b.bottom+8)){const up=b.top-th-14;top=up>=70?up:b.bottom+14}t.style.top=top+'px';{const rb=[$('repBtn'),$('locBtn'),document.querySelector('.dock>*:last-child')].map(e=>e?.getBoundingClientRect()).find(r=>r&&r.width>20),ref=rb||(b&&b.width?b:null);if(ref){const zz=parseFloat(getComputedStyle(t).zoom)||1;t.style.boxSizing='border-box';t.style.width=Math.round(Math.max(64,Math.min(118,(innerWidth-ref.left)/zz)))+'px';t.style.alignItems='center'}}alTabPos.y=top+th/2;alTabPos()}catch{}};
 addEventListener('resize',()=>setTimeout(sideTabPos,200));
 /* zoom + − nunca por baixo do botão de avisos nem da seta (janela baixa, ex.: ecrã dividido): sobe o necessário */
 const zoomFit=()=>{try{const z=$('zoomCtl');if(!z)return;z.style.top='';const b=z.getBoundingClientRect();if(!b.height)return;
@@ -4536,7 +4543,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-30T18:40:00Z';const BUILD='2026-12-30p',VER='v9.27';$('verS').textContent=VER;
+const BUILT='2026-12-30T18:59:00Z';const BUILD='2026-12-30q',VER='v9.28';$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? o mapa online responde? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
