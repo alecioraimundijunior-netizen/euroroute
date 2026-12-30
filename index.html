@@ -2069,11 +2069,22 @@ const pkHave=async()=>{const [m,r,k]=await Promise.all([omFiles(),rtFiles(),camF
  add(m,'map',/\.pmtiles$/);add(r,'rt',/\.erg$/);add(k,'cam',/\.pmtiles$/);return H};
 const pkMB=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':Math.max(1,Math.round(b/1e6))+' MB';
 let pkBusy=null;const pkQ=[];// fila: países à espera de baixar
-const pkRender=async()=>{if(!$('pkList'))return;const H=await pkHave();let est='';try{const e=await navigator.storage.estimate();est=`Espaço livre para a app: ${pkMB(Math.max(0,e.quota-e.usage))}.`}catch{}
+/* estado de cada país completo: 'ok' (sem versão nova), 'old' (há versão nova) ou 'chk' (a ver); só se mostra o que foi confirmado com rede */
+const pkUp={};const PKG='color:#16a34a',PKR='color:#dc2626';
+const pkUpCheck=async()=>{if(!navigator.onLine||pkUpCheck.busy||!$('setDlg')?.open)return;pkUpCheck.busy=1;try{const H=await pkHave();
+ for(const c of Object.keys(OM_CC)){const h=H[c]||{};if(!PK_ORD.every(t=>h[t])||pkBusy===c)continue;const u=pkUp[c];if(u&&u.st!=='chk'&&Date.now()-u.t<600000)continue;
+  pkUp[c]={st:'chk',t:Date.now()};pkRender(true);let old=false,ok=true;
+  for(const t of PK_ORD){try{if(await pkNewer(t,c)){old=true;break}}catch{ok=false;break}}
+  if(ok)pkUp[c]={st:old?'old':'ok',t:Date.now()};else delete pkUp[c];pkRender(true)}}finally{pkUpCheck.busy=0}};
+const pkRender=async noChk=>{if(!$('pkList'))return;const H=await pkHave();let est='';try{const e=await navigator.storage.estimate();est=`Espaço livre para a app: ${pkMB(Math.max(0,e.quota-e.usage))}.`}catch{}
  $('pkSum').textContent=est;
- $('pkList').innerHTML=Object.entries(OM_CC).map(([c,n])=>{const h=H[c]||{},parts=PK_ORD.filter(t=>h[t]),all=parts.length===3,tot=parts.reduce((s,t)=>s+h[t],0);
-  const st=parts.length?PK_ORD.map(t=>(h[t]?'✓ ':'✗ ')+PK[t].nm).join(' · ')+' · '+pkMB(tot):'Não guardado';
-  return`<div class="mrow"><div><b>${esc(n)}</b><br><span>${esc(st)}</span></div><div class="row" style="gap:6px;margin:0">${pkBusy===c?'<span class="hint">a baixar…</span>':pkQ.includes(c)?`<button class="btn ghost sm" type="button" data-pkq="${c}">Em espera ✕</button>`:`<button class="btn sm ${all?'ghost':''}" type="button" data-pkdl="${c}">${all?'Atualizar':parts.length?'Completar':'Baixar'}</button>`}${parts.length&&pkBusy!==c&&!pkQ.includes(c)?`<button class="btn ghost sm" type="button" data-pkdel="${c}">Apagar</button>`:''}</div></div>`}).join('');
+ $('pkList').innerHTML=Object.entries(OM_CC).map(([c,n])=>{const h=H[c]||{},parts=PK_ORD.filter(t=>h[t]),all=parts.length===3,tot=parts.reduce((s,t)=>s+h[t],0),u=all?pkUp[c]?.st:null;
+  /* cada parte com o seu sinal: ✓ verde se está no tablet, ✗ vermelho se falta */
+  const st=parts.length?PK_ORD.map(t=>h[t]?`<span style="${PKG}">✓</span> ${esc(PK[t].nm)}`:`<span style="${PKR}">✗ ${esc(PK[t].nm)}</span>`).join(' · ')+' · '+pkMB(tot):'Não guardado';
+  const up=u==='ok'?`<br><b style="${PKG}">✓ Atualizado</b>`:u==='old'?`<br><b style="${PKR}">✗ Por atualizar</b>`:u==='chk'?'<br><span class="hint">a ver se há versão nova…</span>':'';
+  const btn=pkBusy===c?'<span class="hint">a baixar…</span>':pkQ.includes(c)?`<button class="btn ghost sm" type="button" data-pkq="${c}">Em espera ✕</button>`:u==='ok'?'':`<button class="btn sm ${all&&u!=='old'?'ghost':''}" type="button" data-pkdl="${c}">${all?'Atualizar':parts.length?'Completar':'Baixar'}</button>`;
+  return`<div class="mrow"><div><b>${esc(n)}</b><br><span>${st}</span>${up}</div><div class="row" style="gap:6px;margin:0">${btn}${parts.length&&pkBusy!==c&&!pkQ.includes(c)?`<button class="btn ghost sm" type="button" data-pkdel="${c}">Apagar</button>`:''}</div></div>`}).join('');
+ if(noChk!==true)setTimeout(pkUpCheck,400);
  try{$('sOffMode').checked=offMode}catch{}};
 /* baixa uma parte para o tablet; devolve false se o navegador não deixar ler o ficheiro (bloqueio do site) */
 const pkPart=async(t,c,prog)=>{const P_=PK[t];let r;
@@ -2104,10 +2115,10 @@ const pkDownload=async c=>{const nm=OM_CC[c],msg=$('pkMsg');if(pkBusy){if(pkBusy
  pkBusy=c;pkRender();$('pkBar').hidden=false;$('pkBarI').style.width='0%';try{await navigator.storage.persist?.()}catch{}try{nav.lock=nav.lock||await navigator.wakeLock?.request('screen')}catch{}
  const H=(await pkHave())[c]||{};let todo=PK_ORD.filter(t=>!H[t]),blocked=false;
  try{if(!todo.length){msg.textContent=`${nm}: a ver se há versão nova…`;todo=[];for(const t of PK_ORD)if(await pkNewer(t,c))todo.push(t);
-   if(!todo.length){msg.textContent=`${nm} já está atualizado ✓ Não há versão nova para baixar.`;return}}
+   if(!todo.length){pkUp[c]={st:'ok',t:Date.now()};msg.textContent=`${nm} já está atualizado ✓ Não há versão nova para baixar.`;return}}
   for(const t of todo){const ok=await pkPart(t,c,(g,tot)=>{$('pkBarI').style.width=(tot?g/tot*100:0).toFixed(1)+'%';msg.textContent=`${nm}: a baixar ${PK[t].nm.toLowerCase()}… ${pkMB(g)}${tot?' de '+pkMB(tot):''}`});if(!ok){blocked=true;break}}
   if(blocked)msg.innerHTML=`O navegador não deixou baixar direto. Baixe estes ficheiros (ficam nas Transferências):<br>${todo.map(t=>`<a href="${PK[t].url(c)}" target="_blank" rel="noopener">${esc(PK[t].nm)} de ${esc(nm)}</a>`).join(' · ')}<br>Quando acabarem, toque em “Importar ficheiros” e escolha-os todos de uma vez.`;
-  else msg.textContent=`${nm} guardado ✓ Mapa, rotas e camada camião já funcionam sem rede.`}
+  else{msg.textContent=`${nm} guardado ✓ Mapa, rotas e camada camião já funcionam sem rede.`;if(PK_ORD.every(t=>H[t]||todo.includes(t)))pkUp[c]={st:'ok',t:Date.now()}}}
  catch(e){msg.textContent=`Não consegui baixar ${nm}: ${e.message||e}. Tente outra vez com Wi-Fi.`}
  finally{pkBusy=null;$('pkBar').hidden=true;pkRender();if(blocked)pkQ.length=0;const nx=pkQ.shift();if(nx){pkRender();setTimeout(()=>pkDownload(nx),300)}}};
 /* importar: aceita vários ficheiros de uma vez e descobre sozinho o país e o tipo (mapa, rotas ou camada camião) */
