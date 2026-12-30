@@ -1587,7 +1587,7 @@ const loadAmb=async()=>{if(!map)return;const z=map.getZoom(),zA=liteOn?10:9;if(!
  const b=map.getViewModel().getLookAtData().bounds?.getBoundingBox?.();if(!b)return;const C=.3,now=Date.now(),todo=[];
  for(let la=Math.floor(b.getBottom()/C);la<=Math.floor(b.getTop()/C);la++)for(let ln=Math.floor(b.getLeft()/C);ln<=Math.floor(b.getRight()/C);ln++){const k=la+':'+ln,c=ambCells.get(k);if(!c||now-c.t>1800000)todo.push([la,ln,k])}
  if(todo.length>(liteOn?6:12))todo.length=liteOn?6:12;
- await Promise.all(todo.map(async([la,ln,k])=>{ambCells.set(k,{t:now,items:[]});if(camAt((la+.5)*C,(ln+.5)*C)){try{ambCells.get(k).items=await camAmb(la*C,ln*C,(la+1)*C,(ln+1)*C)}catch{ambCells.delete(k)}return}if(!navigator.onLine){ambCells.delete(k);return}try{const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${((la+.5)*C).toFixed(4)},${((ln+.5)*C).toFixed(4)}&in=bbox:${(ln*C).toFixed(4)},${(la*C).toFixed(4)},${((ln+1)*C).toFixed(4)},${((la+1)*C).toFixed(4)}&categories=700-7600-0116,700-7900-0131,700-7900-0132,400-4300-0199&limit=100&lang=pt-PT`);
+ await Promise.all(todo.map(async([la,ln,k])=>{ambCells.set(k,{t:now,items:[]});if(await camAt((la+.5)*C,(ln+.5)*C)){try{ambCells.get(k).items=await camAmb(la*C,ln*C,(la+1)*C,(ln+1)*C)}catch{ambCells.delete(k)}return}if(!navigator.onLine){ambCells.delete(k);return}try{const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${((la+.5)*C).toFixed(4)},${((ln+.5)*C).toFixed(4)}&in=bbox:${(ln*C).toFixed(4)},${(la*C).toFixed(4)},${((ln+1)*C).toFixed(4)},${((la+1)*C).toFixed(4)}&categories=700-7600-0116,700-7900-0131,700-7900-0132,400-4300-0199&limit=100&lang=pt-PT`);
   const items=[];(d.items||[]).forEach(it=>{const ids=(it.categories||[]).map(c=>c.id),ch=(it.chains||[]).map(c=>c.name).join(' '),park=ids.some(c=>c.startsWith('700-7900-013')),sa=ids.includes('400-4300-0199'),fuel=ids.includes('700-7600-0116')||sa,svc=ids.includes('700-7900-0132');
    if(!(park||sa||(fuel&&BIGF.test(it.title+' '+ch))))return;items.push({id:it.id,nm:ptNm(it.title),pos:it.position,city:it.address?.city||'',park,fuel,sa,svc,ch,parkPos:park?it.position:null,amb:1})});ambCells.get(k).items=items}catch{ambCells.delete(k)}}));
  drawAmb();loadLayAmb()};
@@ -1689,7 +1689,7 @@ const omFiles=async()=>{const out=[];try{for await(const [n,h] of (await omDir()
 /* ===== Rotas sem rede: calculadas no próprio tablet (rotas-worker.js) com as redes de estradas OpenStreetMap
    de cada país (.erg), guardadas no tablet. Usadas quando não há rede, quando a HERE não responde, ou sempre
    com o "Modo sem rede" ligado. Sem trânsito, sem acidentes, sem pesquisa online. ===== */
-const RT_CC={pt:'Portugal',es:'Espanha',fr:'França',gb:'Reino Unido',nl:'Holanda',be:'Bélgica'};
+const RT_CC={pt:'Portugal',es:'Espanha',fr:'França',gb:'Reino Unido',nl:'Holanda',be:'Bélgica',de:'Alemanha',at:'Áustria'};
 const RT_URL=c=>`https://github.com/alecioraimundijunior-netizen/euroroute/releases/download/rotas/${c}.erg.gz`;
 const rtDir=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle('rotas',{create:true});
 const rtFiles=async()=>{const out=[];try{for await(const [n,h] of (await rtDir()).entries())if(h.kind==='file'&&n.endsWith('.erg')){const f=await h.getFile();out.push({n,size:f.size,file:f})}}catch{}return out};
@@ -1700,11 +1700,17 @@ let rtW=null,rtSeq=0;const rtCb=new Map(),rtLoaded=new Map();
 const rtCall=(m,tr)=>new Promise((ok,ko)=>{if(!rtW){rtW=new Worker('rotas-worker.js');rtW.onmessage=e=>{const c=rtCb.get(e.data.id);if(!c)return;rtCb.delete(e.data.id);e.data.err?c[1](new Error(e.data.err)):c[0](e.data.r)};
   rtW.onerror=e=>{try{erLog(new Error('Rotas sem rede: '+(e.message||'o motor parou')))}catch{}rtCb.forEach(c=>c[1](new Error('O motor de rotas sem rede parou.')));rtCb.clear();rtW=null;rtLoaded.clear()}}
  const id=++rtSeq;rtCb.set(id,[ok,ko]);rtW.postMessage({...m,id},tr||[])});
+/* caixas apertadas de cada país: as dos ficheiros incluem ferries e ilhas longe (a de França chega a Berlim, a do Reino Unido apanha a Holanda) e faziam carregar redes a mais.
+   Só se nenhuma servir (ex.: Canárias, Madeira) é que se usa a caixa do ficheiro */
+const RT_BOX={pt:[-9.6,36.9,-6.1,42.2],es:[-9.4,35.9,4.4,43.9],fr:[-5.2,41.3,9.6,51.2],gb:[-8.7,49.8,1.8,60.9],nl:[3.3,50.7,7.3,53.6],be:[2.5,49.4,6.5,51.6],de:[5.8,47.2,15.1,55.1],at:[9.5,46.3,17.2,49.1]};
 /* carrega as redes cujas caixas tocam nos pontos pedidos (com margem); descarrega as outras se forem mais de 3 */
-const rtEnsure=async pts=>{const fs=await rtFiles();if(!fs.length)return 0;const need=[];
+const rtEnsure=async pts=>{const fs=await rtFiles();if(!fs.length)return 0;const wide=[];
+ const lo=Math.min(...pts.map(p=>p.lng))-.3,hi=Math.max(...pts.map(p=>p.lng))+.3,la=Math.min(...pts.map(p=>p.lat))-.3,lb=Math.max(...pts.map(p=>p.lat))+.3,hit=b=>b[0]<hi&&b[2]>lo&&b[1]<lb&&b[3]>la;
  for(const f of fs){let m=rtMeta[f.n];if(!m||m.size!==f.size){try{m={...(await rtHead(f.file)),size:f.size};rtMeta[f.n]=m;store.set('rtMeta',rtMeta)}catch{continue}}
-  const b=m.bbox,lo=Math.min(...pts.map(p=>p.lng))-.3,hi=Math.max(...pts.map(p=>p.lng))+.3,la=Math.min(...pts.map(p=>p.lat))-.3,lb=Math.max(...pts.map(p=>p.lat))+.3;
-  if(b[0]<hi&&b[2]>lo&&b[1]<lb&&b[3]>la)need.push(f)}
+  if(hit(m.bbox))wide.push(f)}
+ const box=f=>RT_BOX[f.n.replace(/\.erg$/,'')],inB=(b,p)=>p.lng>=b[0]&&p.lng<=b[2]&&p.lat>=b[1]&&p.lat<=b[3];
+ /* um ponto fora de todas as caixas apertadas (ilhas): fica como antes, com as caixas dos ficheiros */
+ const need=pts.every(p=>wide.some(f=>{const b=box(f);return b&&inB(b,p)}))?wide.filter(f=>{const b=box(f);return!b||hit(b)}):wide;
  const want=new Set(need.map(f=>f.n));
  if(rtLoaded.size+need.filter(f=>!rtLoaded.has(f.n)).length>3)for(const n of [...rtLoaded.keys()])if(!want.has(n)){await rtCall({op:'unload',name:n});rtLoaded.delete(n)}
  for(const f of need)if(!rtLoaded.has(f.n)){toast('A preparar as rotas sem rede ('+(RT_CC[f.n.replace(/\.erg$/,'')]||f.n)+')…');const buf=await f.file.arrayBuffer();await rtCall({op:'load',name:f.n,buf},[buf]);rtLoaded.set(f.n,1)}
@@ -1763,7 +1769,11 @@ const camFiles=async()=>{const out=[];try{for await(const [n,h] of (await camDir
 let camArch=[],camKey='';const camTC=new Map();
 const camLoad=async()=>{try{const fs=await camFiles(),k=fs.map(f=>f.n+':'+f.size).join('|');if(k===camKey)return camArch;camKey=k;camTC.clear();if(!fs.length){camArch=[];return camArch}
  if(typeof pmtiles==='undefined')await loadJs2('vendor/pmtiles.js');const A=[];for(const f of fs){try{const p=new pmtiles.PMTiles(new pmtiles.FileSource(f.file)),h=await p.getHeader();A.push({p,h,n:f.n})}catch{}}camArch=A}catch{}return camArch};
-const camAt=(lat,lng)=>camArch.find(a=>lat>=a.h.minLat&&lat<=a.h.maxLat&&lng>=a.h.minLon&&lng<=a.h.maxLon);
+/* as caixas dos países sobrepõem-se (a de Espanha apanha Portugal inteiro, a da Alemanha apanha Salzburgo): lê todos os que tocam no ponto e junta */
+const camIn=(lat,lng)=>camArch.filter(a=>lat>=a.h.minLat&&lat<=a.h.maxLat&&lng>=a.h.minLon&&lng<=a.h.maxLon);
+/* há dados guardados deste sítio? Com rede confirma que o país tem mesmo alguma coisa ali (bocado de zoom 9, ~50 km); senão vai buscar à internet */
+const camAt=async(lat,lng)=>{const L=camIn(lat,lng);if(!L.length||!navigator.onLine)return!!L.length;const n=512,x=Math.floor((lng+180)/360*n),y=Math.floor((1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*n);
+ for(const a of L){const k=a.n+'/?/'+x+'/'+y;let v=camTC.get(k);if(v===undefined){try{v=!!(await a.p.getZxy(9,x,y))}catch{v=false}camTC.set(k,v)}if(v)return true}return false};
 /* leitor mínimo de mosaicos vetoriais (Mapbox Vector Tile 2.1): devolve {camada:[{t:1|2|3,p:{...},g:[[[x,y],...],...]}]} em coordenadas do mosaico (0..extent) */
 const mvtRead=buf=>{const b=new Uint8Array(buf);let i=0;
  const vint=()=>{let r=0,s=0,x;do{x=b[i++];r+=(x&127)*2**s;s+=7}while(x&128);return r};
@@ -1785,9 +1795,9 @@ const mvtLL=(z,x,y,ext,pt)=>{const n=2**z,lng=(x+pt[0]/ext)/n*360-180,yy=Math.PI
 
 /* elementos de uma camada numa caixa (s,w,n,e), no mesmo formato do Overpass: {tags, geometry:[{lat,lon}], center} */
 const camQuery=async(layer,S,W,N,E,z)=>{const n=2**z,tx=lo=>Math.floor((lo+180)/360*n),ty=la=>Math.floor((1-Math.log(Math.tan(la*Math.PI/180)+1/Math.cos(la*Math.PI/180))/Math.PI)/2*n);
- const out=[];for(let x=tx(W);x<=tx(E);x++)for(let y=ty(N);y<=ty(S);y++){const lng=(x+.5)/n*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/n)))*180/Math.PI,a=camAt(lat,lng)||camAt(Math.min(N,Math.max(S,lat)),Math.min(E,Math.max(W,lng)));if(!a)continue;
+ const out=[];for(let x=tx(W);x<=tx(E);x++)for(let y=ty(N);y<=ty(S);y++){const lng=(x+.5)/n*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/n)))*180/Math.PI,A=new Set([...camIn(lat,lng),...camIn(Math.min(N,Math.max(S,lat)),Math.min(E,Math.max(W,lng)))]);for(const a of A){
   const key=a.n+'/'+z+'/'+x+'/'+y;let L=camTC.get(key);if(!L){try{const t=await a.p.getZxy(z,x,y);L=t?mvtRead(t.data):{}}catch{L={}}camTC.set(key,L);if(camTC.size>300)camTC.delete(camTC.keys().next().value)}
-  (L[layer]||[]).forEach(f=>f.g.forEach(r=>{const g=r.map(pt=>{const q=mvtLL(z,x,y,f.ext,pt);return{lat:q[1],lon:q[0]}});if(f.t===1)g.forEach(c=>out.push({tags:f.p,center:c,geometry:[c]}));else out.push({tags:f.p,geometry:g})}))}
+  (L[layer]||[]).forEach(f=>f.g.forEach(r=>{const g=r.map(pt=>{const q=mvtLL(z,x,y,f.ext,pt);return{lat:q[1],lon:q[0]}});if(f.t===1)g.forEach(c=>out.push({tags:f.p,center:c,geometry:[c]}));else out.push({tags:f.p,geometry:g})}))}}
  return out};
 const camRender=async()=>{if(!$('camList'))return;const fs=await camFiles(),have=new Set(fs.map(f=>f.n));
  $('camList').innerHTML=fs.map(f=>`<div class="mrow"><div><b>${esc(RT_CC[f.n.replace(/\.pmtiles$/,'')]||f.n)}</b><br><span>${Math.max(1,Math.round(f.size/1e6))} MB</span></div><button class="btn ghost sm" type="button" data-camdel="${esc(f.n)}">Apagar</button></div>`).join('');
@@ -1921,7 +1931,7 @@ const omNoE=()=>{try{if(!omap)return;if(Date.now()-(omNoE.t||0)<1500){clearTimeo
    1. mapas dos países guardados no tablet;  2. com rede, os mesmos ficheiros no nosso servidor (R2);  3. com rede, OpenFreeMap (resto da Europa).
    1 e 2 são desenhados pela fonte 'protomaps'; 3 pela fonte 'omt'. As cores e as letras são iguais.
    Mapas guardados com pouco detalhe (França só vem até ao zoom 12) só se usam sem rede; com rede vem o bocado com as ruas todas. */
-const OM_REM={pt:[-9.6,36.9,-6.1,42.2],es:[-9.4,35.9,3.4,43.9],gb:[-8.7,49.8,1.8,60.9],be:[2.5,49.4,6.5,51.6],nl:[3.3,50.7,7.3,53.6]};/* países no servidor com detalhe até ao zoom 14 ou mais (retângulos de mapas.yml) */
+const OM_REM={pt:[-9.6,36.9,-6.1,42.2],es:[-9.4,35.9,3.4,43.9],gb:[-8.7,49.8,1.8,60.9],be:[2.5,49.4,6.5,51.6],nl:[3.3,50.7,7.3,53.6],de:[5.7,47.18,15.17,55.16],at:[9.39,46.28,17.29,49.1]};/* países no servidor com detalhe até ao zoom 14 ou mais (retângulos de mapas.yml; Alemanha e Áustria: contornos de tools/mapas) */
 const omMemo=new Map(),omRem={};let ofmBad=0,ofmErr=0,ofmTpl=null,remBad={},remErr={};/* falhas do servidor contadas por país: um país em falta não estraga os outros */
 const omNet=()=>navigator.onLine&&!ofmBad;
 const omWait=(p,ms)=>new Promise((r,j)=>{const t=setTimeout(()=>j(new Error('demorou demais')),ms);p.then(v=>{clearTimeout(t);r(v)},e=>{clearTimeout(t);j(e)})});
@@ -2028,7 +2038,7 @@ let zUp=0;const zIdx=(z,e)=>{const btn=e.target.closest('.H_btn,[role=button],bu
 document.addEventListener('pointerup',e=>{const z=e.target.closest?.('#zoomCtl');if(!z)return;zUp=Date.now();e.stopPropagation();zoomBtn(zIdx(z,e)===0?1:-1)},true);
 document.addEventListener('click',e=>{const z=e.target.closest('#zoomCtl');if(!z)return;if(Date.now()-zUp<700){e.stopPropagation();e.preventDefault();return}const bs=[...z.querySelectorAll('.H_btn,[role=button],button')].filter(x=>!x.contains(e.target)||true);const btn=e.target.closest('.H_btn,[role=button],button')||e.target;const all=[...z.querySelectorAll('.H_btn')];let i=all.indexOf(btn.closest('.H_btn'));if(i<0){const r=z.getBoundingClientRect();i=e.clientY<r.top+r.height/2?0:1}e.stopPropagation();e.preventDefault();zoomBtn(i===0?1:-1)},true);
 ['pointerdown','mousedown','touchstart'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target.closest?.('#zoomCtl'))e.stopPropagation()},true));
-const OM_CC={pt:'Portugal',es:'Espanha',fr:'França',gb:'Reino Unido',nl:'Holanda',be:'Bélgica'};
+const OM_CC={pt:'Portugal',es:'Espanha',fr:'França',gb:'Reino Unido',nl:'Holanda',be:'Bélgica',de:'Alemanha',at:'Áustria'};
 const omRender=async()=>{const fs=await omFiles();let est='';try{const e=await navigator.storage.estimate();est=` Espaço livre no tablet: ${(Math.max(0,e.quota-e.usage)/1e9).toFixed(1)} GB.`}catch{}
  $('omSum').textContent=(fs.length?`${fs.length} mapa${fs.length>1?'s':''} guardado${fs.length>1?'s':''}.`:'Ainda não há mapas sem rede.')+est;
  $('omList').innerHTML=fs.map((f,i)=>`<div class="mrow"><div><b>${esc(OM_CC[f.n.replace(/\.pmtiles$/,'')]||f.n.replace(/\.pmtiles$/,''))}</b><br><span>${(f.size/1e6).toFixed(0)} MB</span></div><button class="btn ghost sm" type="button" data-omdel="${esc(f.n)}">Apagar</button></div>`).join('');
@@ -2058,7 +2068,7 @@ setTimeout(async()=>{try{const g=lastGps||JSON.parse(localStorage.getItem('er.la
 addEventListener('offline',()=>{const g=nav.pos||lastGps;if(g)rtEnsure([g]).catch(()=>{})});
 const omImport=async file=>{if(!navigator.storage?.getDirectory){$('omMsg').textContent='Este navegador não deixa guardar mapas. Use o Chrome.';return}
  $('omBar').hidden=false;$('omMsg').textContent='A guardar '+file.name+'…';
- try{await navigator.storage.persist?.();let name=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/(\.pmtiles)?$/,'.pmtiles');{const m=name.match(/^(pt|es|fr|gb|nl|be)([-_. (0-9)]*)\.pmtiles$/);if(m)name=m[1]+'.pmtiles'}
+ try{await navigator.storage.persist?.();let name=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/(\.pmtiles)?$/,'.pmtiles');{const m=name.match(/^(pt|es|fr|gb|nl|be|de|at)([-_. (0-9)]*)\.pmtiles$/);if(m)name=m[1]+'.pmtiles'}
   const head=new Uint8Array(await file.slice(0,7).arrayBuffer());if(String.fromCharCode(...head)!=='PMTiles')throw new Error('Este ficheiro não é um mapa PMTiles.');
   const fh=await (await omDir()).getFileHandle(name,{create:true}),w=await fh.createWritable();const rd=file.stream().getReader();let done=0;
   for(;;){const {value,done:end}=await rd.read();if(end)break;await w.write(value);done+=value.length;$('omBarI').style.width=(done/file.size*100).toFixed(1)+'%'}
@@ -2136,7 +2146,7 @@ const pkKind=async f=>{const b=new Uint8Array(await f.slice(0,7).arrayBuffer()),
  try{if(typeof pmtiles==='undefined')await loadJs2('vendor/pmtiles.js');const m=await new pmtiles.PMTiles(new pmtiles.FileSource(f)).getMetadata();const ids=(m?.vector_layers||[]).map(x=>x.id);if(ids.includes('restr')||ids.includes('poi')&&!ids.includes('earth'))return'cam'}catch{}
  return f.size<150e6&&/cami|truck|cam/i.test(f.name)?'cam':'map'};
 const pkImport=async files=>{const msg=$('pkMsg'),out=[];$('pkBar').hidden=false;try{await navigator.storage.persist?.()}catch{}
- for(const f of files){try{const m=f.name.toLowerCase().match(/(?:^|[^a-z])(pt|es|fr|gb|nl|be)(?:[^a-z]|$)/),c=m?m[1]:null;if(!c)throw new Error('não sei de que país é (o nome deve começar por pt, es, fr, gb, nl ou be)');
+ for(const f of files){try{const fn=f.name.toLowerCase(),m=fn.match(/^(pt|es|fr|gb|nl|be|de|at)(?:[^a-z]|$)/)||fn.match(/[^a-z](pt|es|fr|gb|nl|be|at)(?:[^a-z]|$)/)||fn.match(/[^a-z](de)(?:[^a-z]|$)/),c=m?m[1]:null;/* "de" no meio do nome costuma ser a palavra ("mapa de pt"): só conta em último lugar */if(!c)throw new Error('não sei de que país é (o nome deve começar por pt, es, fr, gb, nl, be, de ou at)');
    let k=await pkKind(f);if(!k)throw new Error('não é um ficheiro da EuroRoute');const t=k==='rtgz'?'rt':k;msg.textContent=`A guardar ${f.name}…`;
    const d=await PK[t].dir(),name=PK[t].file(c),fh=await d.getFileHandle(name+'.part',{create:true}),w=await fh.createWritable();let got=0;
    const cnt=new TransformStream({transform(ch,ctl){got+=ch.byteLength;$('pkBarI').style.width=(got/f.size*100).toFixed(1)+'%';ctl.enqueue(ch)}});
@@ -2950,7 +2960,7 @@ const loadForb=async()=>{if(!map||!forbGrp)return;const om=omOn&&omap,z=om?omap.
  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const k=(cx+dx)+':'+(cy+dy);if(!forbCells.has(k))todo.push([k,cx+dx,cy+dy,Math.abs(dx)+Math.abs(dy)])}
  todo.sort((a,b)=>a[3]-b[3]);if(!todo.length)return;forbBusy=true;
  try{for(const [k,x,y] of todo.slice(0,3)){const bb=`${(y*S).toFixed(3)},${(x*S).toFixed(3)},${((y+1)*S).toFixed(3)},${((x+1)*S).toFixed(3)}`;
-  const d=camAt((y+.5)*S,(x+.5)*S)?{elements:await camQuery('restr',y*S,x*S,(y+1)*S,(x+1)*S,14)}:!navigator.onLine?null:await ovp(`[out:json][timeout:25];(way[highway][hgv~"^(no|private)$"](${bb});way[highway][goods="no"](${bb});way[highway][maxheight](${bb});way[highway][maxweight](${bb});way[highway]["maxweight:hgv"](${bb});way[highway][maxwidth](${bb});way[highway][maxlength](${bb});way[highway][maxaxleload](${bb});way[highway]["maxaxleload:hgv"](${bb});way[highway][hgv~"^(destination|delivery)$"](${bb});way[highway][maxweightrating](${bb});way[highway]["maxweightrating:hgv"](${bb}););out tags geom;`);
+  const d=await camAt((y+.5)*S,(x+.5)*S)?{elements:await camQuery('restr',y*S,x*S,(y+1)*S,(x+1)*S,14)}:!navigator.onLine?null:await ovp(`[out:json][timeout:25];(way[highway][hgv~"^(no|private)$"](${bb});way[highway][goods="no"](${bb});way[highway][maxheight](${bb});way[highway][maxweight](${bb});way[highway]["maxweight:hgv"](${bb});way[highway][maxwidth](${bb});way[highway][maxlength](${bb});way[highway][maxaxleload](${bb});way[highway]["maxaxleload:hgv"](${bb});way[highway][hgv~"^(destination|delivery)$"](${bb});way[highway][maxweightrating](${bb});way[highway]["maxweightrating:hgv"](${bb}););out tags geom;`);
   if(!d){continue}if(pk!==forbProf)break;const mls=new H.geo.MultiLineString([]);
   const ff=[];(d.elements||[]).forEach(e=>{if(!e.geometry||e.geometry.length<2||!forbBad(e.tags||{}))return;const ls=new H.geo.LineString();e.geometry.forEach(g=>ls.pushPoint({lat:g.lat,lng:g.lon}));mls.push(ls);
    ff.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:e.geometry.map(g=>[g.lon,g.lat])}});const G=e.geometry,i0=(G.length-1)>>1,g0=G[i0],g1=G[Math.min(G.length-1,i0+1)],m=G.length%2?G[i0]:{lat:(g0.lat+g1.lat)/2,lon:(g0.lon+g1.lon)/2};forbSigns(e.tags||{}).forEach((ic,j)=>ff.push({type:'Feature',properties:{ic},geometry:{type:'Point',coordinates:[m.lon+j*.00012,m.lat]}}))});forbFeat.set(k,ff);forbOm();
@@ -2967,7 +2977,7 @@ const fzLoad=async q=>{if(fzBusy||(!navigator.onLine&&!camArch.length)||!forbOn)
  if(fzLoad.pk!==pk){fzLoad.pk=pk;fzCells.clear()}const todo=[];for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const k=(cx+dx)+':'+(cy+dy);if(!fzCells.has(k))todo.push([k,cx+dx,cy+dy,Math.abs(dx)+Math.abs(dy)])}
  todo.sort((a,b)=>a[3]-b[3]);if(!todo.length)return;fzBusy=true;
  try{for(const [k,x,y] of todo.slice(0,2)){const bb=`${(y*S).toFixed(3)},${(x*S).toFixed(3)},${((y+1)*S).toFixed(3)},${((x+1)*S).toFixed(3)}`;
-  const d=camAt((y+.5)*S,(x+.5)*S)?{elements:await camQuery('restr',y*S,x*S,(y+1)*S,(x+1)*S,14)}:!navigator.onLine?null:await ovp(`[out:json][timeout:25];(way[highway][hgv~"^(no|private)$"](${bb});way[highway][goods="no"](${bb});way[highway][motor_vehicle~"^(no|private)$"](${bb});way[highway][maxheight](${bb});way[highway][maxweight](${bb});way[highway]["maxweight:hgv"](${bb});way[highway][maxwidth](${bb});way[highway][maxlength](${bb});way[highway][maxaxleload](${bb});way[highway]["maxaxleload:hgv"](${bb});way[highway][hgv~"^(destination|delivery)$"](${bb});way[highway][maxweightrating](${bb});way[highway]["maxweightrating:hgv"](${bb}););out tags geom;`);
+  const d=await camAt((y+.5)*S,(x+.5)*S)?{elements:await camQuery('restr',y*S,x*S,(y+1)*S,(x+1)*S,14)}:!navigator.onLine?null:await ovp(`[out:json][timeout:25];(way[highway][hgv~"^(no|private)$"](${bb});way[highway][goods="no"](${bb});way[highway][motor_vehicle~"^(no|private)$"](${bb});way[highway][maxheight](${bb});way[highway][maxweight](${bb});way[highway]["maxweight:hgv"](${bb});way[highway][maxwidth](${bb});way[highway][maxlength](${bb});way[highway][maxaxleload](${bb});way[highway]["maxaxleload:hgv"](${bb});way[highway][hgv~"^(destination|delivery)$"](${bb});way[highway][maxweightrating](${bb});way[highway]["maxweightrating:hgv"](${bb}););out tags geom;`);
   if(!d){fzCells.set(k,{t:Date.now(),w:[],fail:1});continue}
   fzCells.set(k,{t:Date.now(),w:(d.elements||[]).filter(e=>e.geometry?.length>1&&forbBad(e.tags||{})).map(e=>({id:e.id,t:e.tags||{},loc:forbBad(e.tags||{})==='loc',g:e.geometry.map(g=>({lat:g.lat,lng:g.lon}))}))});
   if(fzCells.size>40)fzCells.delete(fzCells.keys().next().value)}}catch{}finally{fzBusy=false}
@@ -4526,7 +4536,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-30T15:30:00Z';const BUILD='2026-12-30m',VER='v9.24';$('verS').textContent=VER;
+const BUILT='2026-12-30T17:15:00Z';const BUILD='2026-12-30n',VER='v9.25';$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? o mapa online responde? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);

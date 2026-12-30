@@ -7,7 +7,7 @@ on:
     inputs:
       paises:
         description: 'Países (códigos separados por espaço: pt es fr gb nl be de it lu ch at)'
-        default: 'pt es fr gb nl be'
+        default: 'pt es fr gb nl be de at'
   push:
     branches: ['claude/**']
     paths: ['tools/rotas/paises.txt']

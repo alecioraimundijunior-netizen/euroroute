@@ -11,6 +11,7 @@ O que já faz:
 - faixa da viagem com postos, parques de camiões e perigos (obras, acidentes, veículos na berma)
 - sem rede: mapa do tablet (Configurações → Mapas sem rede) e rotas de camião calculadas no próprio tablet com as redes de estradas OpenStreetMap de cada país (ação "Rotas sem rede" do GitHub, release `rotas`); "Modo sem rede" desliga tudo o que vai à internet
 - camada camião no tablet (Configurações → Mapas sem rede → Camada camião; ação "Camada camião" do GitHub, release `camiao`): proibições e limites para camiões, parques, áreas de serviço e postos do OpenStreetMap, usados em vez do Overpass quando existem e também sem rede
+- países sem rede: Portugal, Espanha, França, Reino Unido, Holanda, Bélgica, Alemanha e Áustria
 - rotas sem rede com as instruções na língua escolhida na app (português, inglês, espanhol, romeno, ucraniano)
 - perfis de camião guardados, modo noite, modo "Simular viagem" para testar sem conduzir
 
