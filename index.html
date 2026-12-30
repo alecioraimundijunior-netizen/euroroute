@@ -1840,7 +1840,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-camd
 setTimeout(()=>camLoad().then(a=>{if(a.length)camReset()}),3000);
 const loadJs2=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`))return res();const e=document.createElement('script');e.src=src;e.onload=res;e.onerror=()=>rej(new Error('Falta '+src));document.head.appendChild(e)});
 const VEND=['vendor/maplibre-gl.js','vendor/pmtiles.js','vendor/basemaps.js'];
-const omWarm=()=>{['vendor/maplibre-gl.css',...VEND,...['light','dark'].flatMap(t=>[t+'.json',t+'.png',t+'@2x.json',t+'@2x.png'].map(x=>'vendor/sprites/'+x)),...['Noto Sans Regular','Noto Sans Medium','Noto Sans Italic'].flatMap(f=>['0-255','256-511','512-767','768-1023','1024-1279','7680-7935','8192-8447'].map(r=>`vendor/fonts/${f}/${r}.pbf`))].forEach(u=>fetch(u).catch(()=>{}))};
+const GLYPHS=['0-255','256-511','512-767','768-1023','1024-1279','7680-7935','8192-8447'];/* os que existem em vendor/fonts */
+const omWarm=()=>{['vendor/maplibre-gl.css',...VEND,...['light','dark'].flatMap(t=>[t+'.json',t+'.png',t+'@2x.json',t+'@2x.png'].map(x=>'vendor/sprites/'+x)),...['Noto Sans Regular','Noto Sans Medium','Noto Sans Italic'].flatMap(f=>GLYPHS.map(r=>`vendor/fonts/${f}/${r}.pbf`))].forEach(u=>fetch(u).catch(()=>{}))};
 const omArchives=async()=>{const fs=await omFiles();omArch=[];for(const f of fs){try{const p=new pmtiles.PMTiles(new pmtiles.FileSource(f.file));const h=await p.getHeader();omArch.push({p,h,n:f.n})}catch{}}return omArch};
 /* escudo com o número da estrada: de dia vermelho com letra branca, à noite branco com letra escura */
 /* estrela dos pontos guardados (a letra do mapa não tem o símbolo ★, por isso é desenhada) */
@@ -1888,7 +1889,7 @@ const ESTRADA={earth:'#efece4',background:'#efece4',highway:'#2f63d6',highway_ca
 const NOITE={earth:'#101b2d',background:'#101b2d',water:'#0a2a4a',highway:'#ff8a1f',highway_casing_early:'#7a3a00',highway_casing_late:'#7a3a00',bridges_highway:'#ff8a1f',major:'#f2c94c',major_casing_early:'#5a4a10',major_casing_late:'#5a4a10',bridges_major:'#f2c94c',link:'#ffb066',bridges_link:'#ffb066',minor_a:'#2b3a52',minor_b:'#2b3a52',buildings:'#1a2840',park_a:'#12301f',park_b:'#12301f',wood_a:'#11291c',wood_b:'#11291c'};
 const omFlavor=()=>night?{...basemaps.namedFlavor('dark'),...(omFlN==='noite'?NOITE:NIGHTR)}:omFl==='estrada'?{...basemaps.namedFlavor('light'),...ESTRADA}:basemaps.namedFlavor('light');
 const omStyle=(md='pm')=>{const fl=omFlavor();const base=new URL('vendor/',location.href).href;
- return{version:8,glyphs:base+'fonts/{fontstack}/{range}.pbf',sprite:base+'sprites/'+(night?'dark':'light'),
+ return{version:8,glyphs:'erglyph://{fontstack}/{range}',sprite:base+'sprites/'+(night?'dark':'light'),
   sources:{...(md==='ofm'?{omt:{type:'vector',url:'https://tiles.openfreemap.org/planet',attribution:'OpenFreeMap © OpenMapTiles · © OpenStreetMap'}}:{protomaps:md==='pk'?{type:'vector',tiles:[`https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key=${encodeURIComponent(pmKey)}`],maxzoom:15,attribution:'Protomaps · © OpenStreetMap'}:{type:'vector',tiles:['offline://{z}/{x}/{y}'],maxzoom:omMaxZ(),attribution:'© OpenStreetMap'}}),
    erroute:{type:'geojson',data:{type:'FeatureCollection',features:[]}},erman:{type:'geojson',data:{type:'FeatureCollection',features:[]}},
    erveil:{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]]]}}},
@@ -2005,6 +2006,11 @@ const omInit=()=>omReady||(omReady=(async()=>{
   /* o país cujo retângulo contém o centro do mosaico e é o mais pequeno ganha: evita usar um mosaico cortado de um país vizinho */
   const order=omArch.filter(a=>z>=a.h.minZoom&&z<=a.h.maxZoom).sort((a,b)=>(inB(b)-inB(a))||(area(a)-area(b)));
   for(const a of order){const t=await a.p.getZxy(z,x,y).catch(()=>null);if(t&&t.data)return{data:new Uint8Array(t.data)}}return{data:new Uint8Array()}});
+ /* letras do mapa: só há no tablet as do alfabeto latino, grego e cirílico. Os nomes em árabe (Marrocos, ao fundo do mapa de Espanha) pediam um ficheiro que não existe
+    e o mosaico inteiro falhava (sem rede ficava em branco). Agora o que não existe volta vazio e o mosaico desenha-se na mesma */
+ maplibregl.addProtocol('erglyph',async params=>{const m=params.url.match(/^erglyph:\/\/([^/]+)\/(\d+-\d+)/);const none={data:new Uint8Array()};
+  if(!m||!GLYPHS.includes(m[2]))return none;const font=decodeURIComponent(m[1]).split(',')[0].trim();
+  try{const r=await fetch('vendor/fonts/'+encodeURIComponent(font)+'/'+m[2]+'.pbf');if(!r.ok||/html/.test(r.headers.get('content-type')||''))return none;return{data:new Uint8Array(await r.arrayBuffer())}}catch{return none}});
  const c=map?map.getCenter():{lat:39.6,lng:-8.4};
  const st0=await omStyleNow();omRestyle.mz=st0?.sources?.protomaps?.maxzoom;omap=new maplibregl.Map({container:'omap',style:st0,transformRequest:omTx,maxPitch:60,center:[c.lng,c.lat],zoom:Math.max(1,(map?map.getZoom():7)-1),attributionControl:{compact:true}});
  omap.on('styleimagemissing',e=>{if(e.id==='er-star'&&!omap.hasImage(e.id))try{omap.addImage(e.id,starImg(),{pixelRatio:2})}catch{}if(e.id==='er-fuel'&&!omap.hasImage(e.id))try{omap.addImage(e.id,fuelImg(),{pixelRatio:2})}catch{}if(e.id==='er-work'&&!omap.hasImage(e.id))try{omap.addImage(e.id,workImg(),{pixelRatio:2})}catch{}if(/^erw?shield-/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,shImg(e.id),{pixelRatio:2})}catch{}if(/^ic\|/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,icImg(e.id),{pixelRatio:2})}catch{}if(/^cl:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,clImg(e.id),{pixelRatio:2})}catch{}if(/^rs:/.test(e.id)&&!omap.hasImage(e.id))try{omap.addImage(e.id,forbImg(e.id),{pixelRatio:2})}catch{}});omap.on('zoomend',()=>{try{const z=omap.getZoom();if(Math.abs(z-(omPois.z??-9))>=.5){omPois.z=z;omPois()}}catch{}});omap.on('moveend',()=>{clearTimeout(omForbT);omForbT=setTimeout(()=>{try{loadForb()}catch{}},600)});omap.on('styledata',()=>{if(forbFeat.size)setTimeout(forbOm,0);setTimeout(omNoE,0)});
@@ -3659,7 +3665,8 @@ const tollTick=()=>{const t=tollNext();const dd=t?t.along-(nav.along||0):0,key=t
  if(!t)return;const d=t.along-nav.along;if(d<=1050&&d>150&&!nav.warned['toll'+Math.round(t.along)]){nav.warned['toll'+Math.round(t.along)]=1;const pr=tollShow?tollMoney(t.v,t.cu):'';say(`Portagem daqui a ${sDist(d,100)}.${pr?' Cerca de '+pr.replace(' €',' euros')+'.':''}`);try{if(alerts.t)alerts(alerts.delay||0)}catch{}}};
 const regCard=()=>{const x=regionTick.nx,d=x&&rt?x.along-(nav.along||0):0;return`<div class="card alert reg" id="regNm"><div><em>Cidade</em><strong>${esc(regionTick.n)}</strong>${x&&d>0?`<em class="nxC">A seguir: <b>${esc(x.nm)}</b> · ${esc(km(d))}</em>`:''}</div></div>`};
 /* cidade onde está (HERE, no máximo a cada 45 s e 1 km) e a próxima cidade da rota (procura à frente a 3, 6, 10, 15 e 25 km) */
-const cityOf=async q=>{const d=await api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${q.lat.toFixed(5)},${q.lng.toFixed(5)}&lang=pt-PT&limit=1`);const ad=d.items?.[0]?.address||{};return ad.city||ad.county||ad.state||''};
+/* sem rede: o nome vem das localidades dos mapas de rotas guardados no tablet */
+const cityOf=async q=>{if(!navigator.onLine){if(!(await rtHas(q))||!(await rtEnsure([q])))return'';return(await rtCall({op:'city',lat:q.lat,lng:q.lng}))||''}const d=await api(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${q.lat.toFixed(5)},${q.lng.toFixed(5)}&lang=pt-PT&limit=1`);const ad=d.items?.[0]?.address||{};return ad.city||ad.county||ad.state||''};
 const nextCity=async()=>{if(!rt||!nav.on||nextCity.busy)return;nextCity.busy=1;try{const A=nav.along;for(const dk of [3000,6000,10000,15000,25000]){const al=A+dk;if(al>rt.dist)break;const i=Math.max(0,rt.cum.findIndex(c=>c>=al)),q=rt.pts[i];if(!q)break;const c=await cityOf(q);if(c&&c!==regionTick.n){regionTick.nx={nm:c,along:al};break}}}catch{}finally{nextCity.busy=0}const el=$('regNm');if(el)el.outerHTML=regCard()};
 /* v9.11: a caixa da cidade fica sempre no ecrã, também sem rota (aí sem "A seguir") */
 const cityIdle=()=>{if(rt||!regionTick.n)return;const el=$('regNm');if(el)el.outerHTML=regCard();else $('alerts').insertAdjacentHTML('beforeend',regCard());try{layout()}catch{}};
@@ -3894,7 +3901,13 @@ const sSearch=async()=>{const q=$('sIn').value.trim(),nq=norm(q),w=nq.split(' ')
  else if(sKind==='places'){const cats={park:'700-7900-0131,700-7900-0132',fuel:'700-7600-0116',sa:'400-4300-0199',svc:'700-7900-0132'}[sCat];
   /* só os que estão à frente e do lado em que vai (os do outro lado da autoestrada não têm acesso e ficam de fora) */
   if(rt&&nav.on||rt){sItems=placeDedupe(rt.fuel.filter(x=>x.along>(nav.along||0)+200&&!x.noAcc&&!(x.side?.other&&x.side?.mw)&&(sCat==='park'?x.park:sCat==='fuel'?x.fuel:sCat==='sa'?x.sa:x.svc)).sort((a,b)=>a.along-b.along)).map(x=>({nm:x.nm,sub:'Na rota · '+[x.city,x.mine&&'★'].filter(Boolean).join(' '),pos:x.parkPos||x.pos,k:km(x.along-(nav.along||0))}))}else sItems=[];
-  if(!sItems.length){const c=herePos();const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&categories=${cats}&limit=40&lang=pt-PT`);sItems=(d.items||[]).map(x=>({nm:ptNm(x.title),sub:x.address?.label||'',pos:x.position,k:km(x.distance||0)}));
+  /* sem rede: parques, áreas de serviço e postos de pesados vêm da camada camião guardada no tablet, mais os parques da lista da UE */
+  if(!sItems.length&&!navigator.onLine){const c=herePos();await camLoad();let L=[];
+   for(const r of [.4,1]){L=camArch.length?await camAmb(c.lat-r,c.lng-r*1.4,c.lat+r,c.lng+r*1.4).catch(()=>[]):[];L=L.filter(x=>sCat==='park'||sCat==='svc'?x.park:sCat==='fuel'?x.fuel:x.sa);if(L.length>=8)break}
+   if(sCat==='park'||sCat==='svc')for(const p of await euLoad()){const q={lat:p[0],lng:p[1]};if(Math.abs(q.lat-c.lat)>1.5||hav(c,q)>150000||L.some(x=>hav(x.pos,q)<300))continue;L.push({nm:p[5]||'Parque de camiões',pos:q,fee:p[4],lug:p[3]})}
+   const kept=[];sItems=L.map(x=>({x,d:hav(c,x.pos)})).sort((a,b)=>a.d-b.d).filter(({x})=>!kept.some(y=>hav(y.pos,x.pos)<250)&&kept.push(x)).slice(0,40).map(({x,d})=>({nm:x.nm,sub:[x.lug?x.lug+' lugares':'',x.fee?'pago':'','sem rede'].filter(Boolean).join(' · '),pos:x.pos,k:km(d)}));
+   if(!sItems.length)sRender.empty=camArch.length?'Sem rede e nada encontrado perto daqui.':'Sem rede. Baixe o país em Configurações → Mapas sem rede para ter parques e postos sem internet.'}
+  else if(!sItems.length){const c=herePos();const d=await api(`https://browse.search.hereapi.com/v1/browse?at=${c.lat},${c.lng}&categories=${cats}&limit=40&lang=pt-PT`);sItems=(d.items||[]).map(x=>({nm:ptNm(x.title),sub:x.address?.label||'',pos:x.position,k:km(x.distance||0)}));
    /* sem rota: com o camião a andar, só os que ficam à frente (no sentido em que vai) */
    const hd=nav.pos?.head??lastGps?.head;if(hd!=null&&!isNaN(hd)&&(nav.lastSpd||0)>2){const fr=sItems.filter(x=>Math.abs(((bearing(c,x.pos)-hd)+540)%360-180)<80);if(fr.length)sItems=fr}}
   /* tira o destino final e os pontos de passagem já escolhidos */
@@ -4446,7 +4459,7 @@ if(kbOn)document.querySelectorAll('input,textarea').forEach(x=>{if(fits(x))x.set
  let tk=null;const open=()=>{if(document.querySelector('.mapw')?.classList.contains('lyEdit'))return;fill();if(!$('sumDlg').open)$('sumDlg').showModal();clearInterval(tk);tk=setInterval(fill,2000)};
  $('spdC').addEventListener('click',open);const sm=()=>document.querySelectorAll('#sumSel button').forEach(x=>x.classList.toggle('on',x.dataset.l===sumLay));sm();$('sumSel').onclick=e=>{const l=e.target.dataset.l;if(!l)return;window.sumLay=l;store.set('sumLay',l);sm();toast('Resumo da rota: '+e.target.textContent)};$('sumX').onclick=()=>$('sumDlg').close();$('sumDlg').addEventListener('close',()=>clearInterval(tk));
  $('sumDlg').addEventListener('click',e=>{if(e.target===$('sumDlg'))$('sumDlg').close()})}
-const BUILT='2026-12-29T20:20:00Z';const BUILD='2026-12-29c',VER='v9.11';$('verTag').textContent=VER;$('verS').textContent=VER;
+const BUILT='2026-12-30T02:10:00Z';const BUILD='2026-12-30a',VER='v9.12';$('verTag').textContent=VER;$('verS').textContent=VER;
 const chkVer=()=>fetch('index.html?chk='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]>BUILD){toast('Há uma versão nova da app'+((t.match(/VER='([^']+)'/)||[])[1]?' ('+t.match(/VER='([^']+)'/)[1]+')':'')+'. Toque aqui para atualizar.');$('toast').onclick=()=>location.reload();clearTimeout(toast.h)}}).catch(()=>{});
 /* teste do mapa: o WebGL funciona? os mosaicos da HERE/TomTom respondem? (o resultado entra no «Enviar erros»; nunca mostra as chaves) */
 const mapDiag=async()=>{const L=[];const st=c=>c===200?'ok':c===401||c===403?c+' (chave recusada)':c===429?'429 (limite de pedidos da chave esgotado)':String(c);
