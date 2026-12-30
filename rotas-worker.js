@@ -117,7 +117,8 @@ class Heap{constructor(){this.k=new Float64Array(1<<16);this.v=new Float64Array(
 const SH=2**28;// estado = rede × 2^28 + arco
 function route(o){
  const p=o.prof||{};PROF={w:+p.w||40,t:+p.t||0};LG=PH[o.lang]?o.lang:'pt';G.forEach(truckLims);const W=+p.w||40,Hh=+p.h||4,Wi=+p.wi||2.55,Ln=+p.l||16.5,heavy=W>3.5,cap=o.cap||90,av=o.avoid||{},lhd=!!o.lhd;
- const usable=(g,e)=>{const f=g.flags[e];if(heavy&&(f&F_NOHGV))return false;if(g.mw[e]&&g.mw[e]/2<W-.05)return false;if(g.mh[e]&&g.mh[e]/10<Hh-.005)return false;
+ const usable=(g,e)=>{const f=g.flags[e];if(heavy&&(f&F_NOHGV))return false;if(g.mw[e]&&g.mw[e]/2<W-.05)return false;if(g.mh[e]&&g.mh[e]/10<Hh-.005&&!(g.mh[e]<20&&g.cls[e]<=1))return false;// menos de 2 m numa via rápida é engano do mapa (IC2 em Oliveira de Azeméis tem "1 m")
+  
   if(g.mwi[e]&&g.mwi[e]/10<Wi-.005)return false;if(g.ml[e]&&g.ml[e]/10<Ln-.05)return false;if(av.ferry&&(f&F_FERRY))return false;return true};
  const usableDest=(g,e)=>usable(g,e)||!!(g.flags[e]&(F_NOHGV));// no destino deixa entrar em ruas "só pesados com destino"
  const pts=[o.from,...(o.vias||[]),o.to];
@@ -149,7 +150,7 @@ const ang=(bin,bout)=>((bout-bin+384)%256)-128;// -128..127 (direita > 0)
 function turnCost(d,lhd){const a=Math.abs(d)*1.40625;const right=lhd?d<0:d>0;if(a<25)return 0;if(a<50)return 3;if(a<130)return right?8:16;return right?35:50}
 
 function search(A,B,cfg){
- const {usable,cap,av,lhd,prune}=cfg;
+ const {usable,cap,av,lhd,prune}=cfg,cost_=cfg.cost||cost;
  const gs=new Set([A.g,B.g]);// redes em jogo: as duas pontas + as que ficam entre elas
  const lo=Math.min(A.pt[1],B.pt[1])-.5,hi=Math.max(A.pt[1],B.pt[1])+.5,la0=Math.min(A.pt[0],B.pt[0])-.5,la1=Math.max(A.pt[0],B.pt[0])+.5;
  G.forEach((g,i)=>{const b=g.bbox;if(b[0]<hi&&b[2]>lo&&b[1]<la1&&b[3]>la0)gs.add(i)});
@@ -164,13 +165,13 @@ function search(A,B,cfg){
  // arcos do troço A: procurar nos dois nós
  const arcsOfEdge=(g,e)=>{const r=[];for(const n of [g.ea[e],g.eb[e]])for(let a=g.first[n];a<g.first[n+1];a++)if((g.edge[a]&0x7fffffff)===e)r.push(a);return r};
  // custo de um arco que sai do nó n do troço e no sentido rev (fração já percorrida)
- for(const a of arcsOfEdge(ga,A.e)){const rev=ga.edge[a]>>>31,frac=rev?A.f:1-A.f,c=cost(ga,A.e,cap,av)*frac;
+ for(const a of arcsOfEdge(ga,A.e)){const rev=ga.edge[a]>>>31,frac=rev?A.f:1-A.f,c=cost_(ga,A.e,cap,av)*frac;
   let pen=0;if(cfg.head!=null&&!isNaN(cfg.head)){const eb=rev?(A.brg+180)%360:A.brg,dd=Math.abs(((eb-cfg.head)+540)%360-180);if(dd>100)pen=90}
   const k=c+pen;const d=D.get(A.g);if(k<d[a]){d[a]=k;setP(A.g,a,-2);heap.push(k+hx(ga,ga.head[a]),A.g*SH+a)}}
  const gb=G[B.g],endArcs=new Map();for(const a of arcsOfEdge(gb,B.e)){const rev=gb.edge[a]>>>31;endArcs.set(a,rev?1-B.f:B.f)}// fração do troço B até ao destino, entrando pelo início do arco
  let best=Infinity,bestS=-1,bestDirect=false;
  // mesmo troço, à frente
- if(A.g===B.g&&A.e===B.e){for(const a of arcsOfEdge(ga,A.e)){const rev=ga.edge[a]>>>31,fa=rev?1-A.f:A.f,fb=rev?1-B.f:B.f;if(fb>=fa){const c=cost(ga,A.e,cap,av)*(fb-fa);if(c<best){best=c;bestS=A.g*SH+a;bestDirect=true}}}}
+ if(A.g===B.g&&A.e===B.e){for(const a of arcsOfEdge(ga,A.e)){const rev=ga.edge[a]>>>31,fa=rev?1-A.f:A.f,fb=rev?1-B.f:B.f;if(fb>=fa){const c=cost_(ga,A.e,cap,av)*(fb-fa);if(c<best){best=c;bestS=A.g*SH+a;bestDirect=true}}}}
  let pops=0;
  while(heap.n){const s=heap.pop(),kk=heap.topK;const gi=Math.floor(s/SH),a=s-gi*SH,g=G[gi],d=D.get(gi),k=d[a];
   if(kk-hx(g,g.head[a])>k+1e-3+k*1e-6)continue;// entrada velha (D é Float32: em rotas longas, mais de ~9 h, o arredondamento passa de 1e-3 e deitava fora entradas boas)
@@ -188,7 +189,7 @@ function search(A,B,cfg){
     if(!usable(h,e))continue;
     if(prune&&h.cls[e]>=5&&!(h.flags[e]&F_ROUND)&&!near(h,h.head[b])&&!near(h,m))continue;
     const bout=rv?(h.b1[e]+128)&255:h.b0[e];let tc=deg>2||hj!==gi?turnCost(ang(bin,bout),h.lhd):0;if(hj===gi&&e===ein)tc=60;
-    const c=cost(h,e,cap,av);
+    const c=cost_(h,e,cap,av);
     if(isEnd){const t=k+tc+c*endArcs.get(b);if(t<best){best=t;bestS=hj*SH+b;bestDirect=false;if(k+tc+c<dh[b]){dh[b]=k+tc+c;setP(hj,b,s)}}}
     const nk=k+tc+c;if(nk<dh[b]){dh[b]=nk;setP(hj,b,s);heap.push(nk+hx(h,h.head[b]),hj*SH+b)}}}}
  if(bestS<0)return null;
@@ -197,6 +198,30 @@ function search(A,B,cfg){
  if(!bestDirect){let guard=0;path.push(s);for(;;){const gi=Math.floor(s/SH),a=s-gi*SH,pv=getP(gi,a);if(pv<0)break;s=pv;path.push(s);if(++guard>5e6)break}path.reverse()}
  else path.push(s);
  return{path,A,B,time:best,direct:bestDirect}}
+
+/* placas para uma rota calculada na internet (HERE ou TomTom): encontra na rede guardada as estradas por onde essa linha passa
+   e tira daí as saídas, as divisões e o que diz cada placa. L: pontos [lat,lng] de um bocado da rota. Se a linha não bater certo, devolve null */
+function match(o){
+ const L=o.pts,n=L.length,C=.004,grid=new Map(),key=(a,b)=>a*100000+b,cum=[0];
+ for(let i=1;i<n;i++){cum.push(cum[i-1]+hav(L[i-1][0],L[i-1][1],L[i][0],L[i][1]));const a0=Math.floor(Math.min(L[i-1][0],L[i][0])/C)-1,a1=Math.floor(Math.max(L[i-1][0],L[i][0])/C)+1,b0=Math.floor((Math.min(L[i-1][1],L[i][1])+200)/C)-1,b1=Math.floor((Math.max(L[i-1][1],L[i][1])+200)/C)+1;
+  if((a1-a0)*(b1-b0)>4000)return null;for(let a=a0;a<=a1;a++)for(let b=b0;b<=b1;b++){const k=key(a,b);let q=grid.get(k);if(!q)grid.set(k,q=[]);q.push(i)}}
+ const tot=cum[n-1];if(tot<500)return null;
+ const near=p=>{let b=null;for(const i of grid.get(key(Math.floor(p[0]/C),Math.floor((p[1]+200)/C)))||[]){const [d,t]=proj(p[0],p[1],L[i-1],L[i]);if(!b||d<b.d)b={d,al:cum[i-1]+t*(cum[i]-cum[i-1])}}return b};
+ // distância média do troço à linha; o que fica para lá das pontas do bocado não conta. -1: afasta-se de mais
+ const memo=new Map(),dist=(g,e)=>{const k=G.indexOf(g)*SH+e;let v=memo.get(k);if(v!==undefined)return v;const P=geom(g,e,false);let sum=0,c=0,mx=0;
+  let S=[];for(let i=0;i<P.length;i++)for(let u=0,m=i<P.length-1?Math.max(1,Math.ceil(hav(P[i][0],P[i][1],P[i+1][0],P[i+1][1])/40)):1;u<m;u++){const p=u?[P[i][0]+(P[i+1][0]-P[i][0])*u/m,P[i][1]+(P[i+1][1]-P[i][1])*u/m]:P[i];S.push(near(p)||{d:999,al:-1})}
+  // um troço comprido passa para lá das pontas do bocado: essa parte não conta
+  const ok=q=>q.d<=35&&q.al>0&&q.al<tot,tip=q=>q&&(q.al<150||q.al>tot-150);let x=S.findIndex(ok),y=S.length-1;if(x>=0){while(!ok(S[y]))y--;S=S.slice(tip(S[x])?x:0,tip(S[y])?y+1:S.length)}
+  for(const q of S){if(q.al===0||q.al===tot&&q.d<999)continue;c++;sum+=Math.min(q.d,99);if(q.d>mx)mx=q.d}
+  v=!c?0:mx>35?-1:sum/c;memo.set(k,v);return v};
+ const usable=(g,e)=>dist(g,e)>=0,cst=(g,e)=>{const d=dist(g,e);return g.len[e]/10/20*(1+(d/6)**2)};
+ const two=(g,e)=>{let r=0;for(const m of [g.ea[e],g.eb[e]])for(let a=g.first[m];a<g.first[m+1];a++)if((g.edge[a]&0x7fffffff)===e)r|=g.edge[a]>>>31?2:1;return r===3},rv=(g,e)=>{for(let a=g.first[g.ea[e]];a<g.first[g.ea[e]+1];a++)if((g.edge[a]&0x7fffffff)===e&&!(g.edge[a]>>>31))return false;return true};
+ const hd=i=>brgOf(L[i],L[i+1]),end=(i,h)=>snap(L[i][0],L[i][1],(g,e)=>{if(!usable(g,e))return false;const P=geom(g,e,false);for(let k=1;k<P.length;k++){if(proj(L[i][0],L[i][1],P[k-1],P[k])[0]>30)continue;const df=Math.abs(((brgOf(P[k-1],P[k])-h)+540)%360-180);if(df<35&&!rv(g,e)||df>145&&(two(g,e)||rv(g,e)))return true}return false},30);
+ const A=end(0,hd(0)),B=end(n-1,hd(n-2));if(!A||!B)return null;
+ LG=PH[o.lang]?o.lang:'pt';const r=search(A,B,{usable,cost:cst,cap:90,av:{},lhd:false,head:hd(0),prune:false,maxPops:4e5});if(!r)return null;
+ const m=assemble([r],{cap:90,far:o.far}),P=m.pts;let len=0;for(let i=1;i<P.length;i++)len+=hav(P[i-1][0],P[i-1][1],P[i][0],P[i][1]);if(Math.abs(len-tot)>Math.max(150,tot*.03))return null;
+ const at=x=>{const q=near(P[x.idx]);return q?q.al:-1};const cl=({idx,...x},y=x)=>y;
+ return{acts:m.acts.filter(a=>a.action==='exit'||a.action==='keep').map(a=>({...cl(a),al:at(a)})).filter(a=>a.al>=0),pass:m.pass.map(x=>({...cl(x),al:at(x)})).filter(x=>x.al>=0)}}
 
 // junta os troços num percurso com pontos, instruções e atributos
 function assemble(legs,o){
@@ -215,6 +240,7 @@ function assemble(legs,o){
  const acts=[];const nm=sg=>{const g=G[sg.g];return{name:txt(g,g.name[sg.e]),ref:nref(txt(g,g.ref[sg.e])),cls:g.cls[sg.e],fl:g.flags[sg.e],cc:g.cc}};
  const info=segs.map(nm);
  acts.push({action:'depart',idx:0,road:info[0]?road(info[0]):''});
+ const SG=signCtx(segs,info,pts,o.far),pass=[];
  for(let k=1;k<segs.length;k++){const p=segs[k-1],q=segs[k],gp=G[p.g],gq=G[q.g],ip=info[k-1],iq=info[k];
   const bin=p.rev?(gp.b0[p.e]+128)&255:gp.b1[p.e],bout=q.rev?(gq.b1[q.e]+128)&255:gq.b0[q.e],d=ang(bin,bout),deg=gq.first[(q.rev?gq.eb:gq.ea)[q.e]+1]-gq.first[(q.rev?gq.eb:gq.ea)[q.e]];
   const node=q.rev?gq.eb[q.e]:gq.ea[q.e];
@@ -231,20 +257,26 @@ function assemble(legs,o){
   const sameRoad=(ip.ref&&ip.ref===iq.ref)||(!ip.ref&&!iq.ref&&ip.name&&ip.name===iq.name);
   if((iq.fl&F_FERRY)&&!(ip.fl&F_FERRY)){acts.push({action:'continue',direction:'middle',idx,road:road(iq),instruction:ph().ferry(iq.name&&iq.name!=='Ferry'?iq.name:'')});continue}
   if(!alt&&A<100)continue;
+  const br=alt&&p.g===q.g&&!((ip.fl|iq.fl)&F_ROUND)?SG.others(k,node,p.e,q.e,bin):[];// os outros ramos neste ponto
   const hiP=ip.cls<=1&&!(ip.fl&F_LINK),hiQ=iq.cls<=1&&!(iq.fl&F_LINK);
   if(hiP&&(iq.fl&F_LINK)&&alt){const jr=gq.junc.get(node),exitNo=jr?txt(gq,jr):(/^\d{1,3}[A-Z]?$/.test(iq.ref)?iq.ref:'');
    let dst='';for(let j=k;j<Math.min(segs.length,k+6)&&!dst;j++){const sj=segs[j],gj=G[sj.g];if(!(gj.flags[sj.e]&F_LINK))break;dst=txt(gj,gj.dst[sj.e])}
-   const lab=signLab(dst);const to=tw(lab.length?lab.join(' / '):towards(iq,segs,info,k));
-   acts.push({action:'exit',direction:dir,idx,road:road(iq),next:((lab.find(x=>/^[A-Z]{1,3}[- ]?\d/.test(x))||'').match(/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?/)||[''])[0].replace(/^([A-Z]{1,3})[- ]/,'$1'),exitNo,
+   const lab=SG.order(k,dst);const to=tw(lab.length?lab.join(' / '):towards(iq,segs,info,k));
+   const thr=br.find(x=>!x.link)||br[0],eDir=thr?(thr.side==='left'?'right':'left'):dir;
+   acts.push({action:'exit',direction:eDir,idx,road:road(iq),sgn:thr?SG.sgn(lab.join(' / '),'',SG.thrTxt(k,thr),thr.ref):null,next:((lab.find(x=>/^[A-Z]{1,3}[- ]?\d/.test(x))||'').match(/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?/)||[''])[0].replace(/^([A-Z]{1,3})[- ]/,'$1'),exitNo,
     sign:lab.length?lab.map(x=>/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?$/.test(x)?{routeNumber:{value:nref(x)}}:{name:{value:x}}):null,
-    instruction:exitNo?ph().exitNo(exitNo,to):ph().exitSide(pd(dir),to)});continue}
+    instruction:exitNo?ph().exitNo(exitNo,to):ph().exitSide(pd(eDir),to)});continue}
+  // seguir em frente numa saída: placa com o lado a seguir e a saída que não é para tomar
+  if(hiP&&hiQ&&alt)for(const x of br){if(!x.link)continue;x.refs=x.refs.filter(r=>!refsMeet(r,nref(iq.ref)));/* num cruzamento de nível sem número de saída nem terra escrita não há placa que valha a pena */if(!(x.names.length||x.no||ip.cls===0&&x.refs.length))continue;if(!x.no&&SVCW.test(x.dst))continue;const t=SG.through(k,null,x.all);pass.push({idx,side:x.side,ref:x.no,dest:x.names.join(';'),dref:x.refs.join(';'),tdest:t.names.join(';'),tref:t.refs.join(';'),est:t.est||0})}
   if((ip.fl&F_LINK)&&hiQ){if(alt&&A>=12)acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:ph().keep(pd(dir),tw(road(iq)||ph().mw))});else acts.push({action:'ramp',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:ph().enter(road(iq)||ph().mw2),silentish:1});continue}
   if(!alt)continue;
   if(A<25){let fk,fs;if(!sameRoad&&(iq.ref||iq.name)&&(ip.ref!==iq.ref)&&!refsIn(ip.ref,iq.ref)&&iq.cls<=4&&lasts(segs,info,k,1000))acts.push({action:'continue',direction:'middle',idx,road:road(iq),next:iq.ref||'',instruction:ph().cont(road(iq))});
    // bifurcação na autoestrada em que os dois ramos ainda têm o mesmo número (ex.: A6 em Marateca → A2 Lisboa / A2 Algarve): avisa com a estrada seguinte
    else if(alt&&sameRoad&&hiP&&hiQ&&forkLike(gq,node,p.e,q.e,bin)&&ip.cls===0&&iq.cls===0&&(fk=forkNext(segs,info,k,ip))&&(fs=forkSide(gq,node,p.e,q.e,bin,ip.ref))){const lab=signLab(fk.dst),to=lab.length?lab.join(' / '):fk.road,fd=fs;
     acts.push({action:'keep',fork:1,direction:fd,idx,road:fk.road,next:fk.ref,sign:lab.length?lab.map(x=>/^[A-Z]{1,3}[- ]?\d{1,4}[A-Z]?$/.test(x)?{routeNumber:{value:nref(x)}}:{name:{value:x}}):[{routeNumber:{value:fk.ref}}],instruction:ph().keep(pd(fd),tw(to))})}
-   else if(alt&&A>=8&&!(sameRoad&&hiQ)&&!rejoin(segs,info,k,ip)&&forkLike(gq,node,p.e,q.e,bin))acts.push({action:'keep',direction:dir,idx,road:road(iq),next:iq.ref||'',instruction:ph().keep(pd(dir),tw(iq.ref||iq.name?road(iq):''))});continue}
+   else if(alt&&(A>=8&&!(sameRoad&&hiQ)&&!rejoin(segs,info,k,ip)||(ip.fl&F_LINK)&&SG.splits(k,br))&&forkLike(gq,node,p.e,q.e,bin)){
+    const t=SG.taken(k),lab=SG.order(k,t.dst),o1=br[0],kd=o1?(o1.side==='left'?'right':'left'):dir,to=lab.length?lab.join(' / '):(iq.ref||iq.name?road(iq):t.road);
+    acts.push({action:'keep',direction:kd,idx,road:road(iq)||t.road,next:iq.ref||'',sign:lab.length?lab.map(sgLab):null,sgn:o1?SG.sgn(lab.join(' / '),t.road,o1.dst,o1.ref):null,instruction:ph().keep(pd(kd),tw(to))})}continue}
   if(A>=160){acts.push({action:'uTurn',direction:dir,idx,road:road(iq),instruction:ph().uturn});continue}
   const sev=A<50?'light':A<130?'quite':'heavy';
   acts.push({action:'turn',direction:dir,severity:sev,idx,road:road(iq),next:iq.ref||'',instruction:ph().turn(sev,pd(dir),iq.ref||iq.name?(LG==='pt'&&iq.cls<=4&&iq.ref?' para a '+road(iq):tw(road(iq))):'')})}
@@ -253,7 +285,68 @@ function assemble(legs,o){
  for(let j=acts.length-2;j>=0;j--)if(acts[j].fork){let L=0;for(let i=acts[j].idx;i<acts[j+1].idx&&L<1000;i++)L+=hav(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]);if(L<1000)acts.splice(j,1);else delete acts[j].fork}
  // por ponto: limite, país, estrada, portagem, túnel
  const per=[];segs.forEach((s,k)=>{const g=G[s.g],e=s.e,i1=k+1<segs.length?segs[k+1].i0:pts.length-1;const L=g.len[e]/10;per.push({i0:s.i0,i1,t:cost(g,e,o.cap||90,{}),L,lim:g.spd[e]||(tyOf(g,e)&&HGVL[g.cc]?.w&&HGVL[g.cc].w[0]<999?HGVL[g.cc].w[0]:0),ty:tyOf(g,e),cc:g.cc,road:road(info[k]),toll:!!(g.flags[e]&F_TOLL),tun:!!(g.flags[e]&F_TUNNEL)})});
- return{pts,acts,per,ends}}
+ return{pts,acts,per,ends,pass}}
+const RN=/^[A-Z]{1,3}(?:-[A-Z]{1,2})?[- ]?\d{1,4}[A-Za-z]?(?:-\d{1,2})?$/,sgLab=x=>RN.test(x)?{routeNumber:{value:nref(x)}}:{name:{value:x}};
+/* placas ao longo da rota: que ramos há em cada ponto, para que lado ficam e o que diz a placa de cada um */
+function signCtx(segs,info,pts,far){
+ const cut=d=>{const L=signLab(d);return{refs:L.filter(x=>RN.test(x)).slice(0,2),names:L.filter(x=>!RN.test(x)).slice(0,2)}};
+ const outs=(g,n,not)=>{const r=[];for(let b=g.first[n];b<g.first[n+1];b++){const e=g.edge[b]&0x7fffffff;if(e!==not)r.push([e,g.edge[b]>>>31,g.head[b]])}return r};
+ // segue um ramal até encontrar a placa; se o ramal se divide sem placa antes, junta as placas dos dois lados
+ const look=(g,e,rev,n,dep,L)=>{const d=txt(g,g.dst[e]);if(d)return[d];if(!(g.flags[e]&F_LINK)){const r=nref(txt(g,g.ref[e]));return r?[r]:[]}
+  L+=g.len[e]/10;if(L>2500||dep>10)return[];const o=outs(g,n,e).filter(x=>g.cls[x[0]]<=4);if(o.length>3)return[];const r=[];for(const x of o)for(const y of look(g,x[0],x[1],x[2],dep+1,L))if(!r.includes(y))r.push(y);return r};
+ // ponto a D metros do início de um troço, seguindo pelo mais direito
+ const at=(g,e,rev,n,D)=>{let P=geom(g,e,!!rev),L=0;for(let h=0;h<80;h++){for(let i=1;i<P.length;i++){const s=hav(P[i-1][0],P[i-1][1],P[i][0],P[i][1]);if(L+s>=D){const f=(D-L)/s;return[P[i-1][0]+(P[i][0]-P[i-1][0])*f,P[i-1][1]+(P[i][1]-P[i-1][1])*f]}L+=s}
+   const bi=rev?(g.b0[e]+128)&255:g.b1[e];const o=outs(g,n,e).sort((x,y)=>Math.abs(ang(bi,x[1]?(g.b1[x[0]]+128)&255:g.b0[x[0]]))-Math.abs(ang(bi,y[1]?(g.b1[y[0]]+128)&255:g.b0[y[0]])));if(!o.length)break;[e,rev,n]=o[0];P=geom(g,e,!!rev)}return P[P.length-1]};
+ const along=(i,D)=>{let L=0;for(;i<pts.length-1;i++){const s=hav(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]);if(L+s>=D){const f=(D-L)/s;return[pts[i][0]+(pts[i+1][0]-pts[i][0])*f,pts[i][1]+(pts[i+1][1]-pts[i][1])*f]}L+=s}return pts[pts.length-1]};
+ const others=(k,node,ein,eout,bin)=>{const g=G[segs[k].g],r=[],i0=segs[k].i0,p0=pts[i0];
+  for(const [e,rev,n] of outs(g,node,ein)){if(e===eout||g.cls[e]>4)continue;const bo=rev?(g.b1[e]+128)&255:g.b0[e];if(Math.abs(ang(bin,bo))*1.40625>70)continue;
+   // o lado mede-se onde os ramos já se afastaram, não no ângulo do primeiro metro
+   let side='';for(const D of [60,120,200,320]){const x=at(g,e,rev,n,D),y=along(i0,D),df=((brgOf(p0,x)-brgOf(p0,y))+540)%360-180;if(Math.abs(df)>=2.5||D===320){side=df>0?'right':'left';break}}
+   const link=!!(g.flags[e]&F_LINK),jr=g.junc.get(node),D=look(g,e,rev,n,0,0),c=cut(D.join(' / '));
+   r.push({arc:[e,rev,n],link,side,dst:D.join(' / '),refs:c.refs,names:c.names,all:signLab(D.join(' / '),9),no:jr?txt(g,jr):'',ref:nref(txt(g,g.ref[e]))})}return r};
+ /* a placa diz para onde se vai: a da estrada, até 1,5 km à frente; senão os destinos da última placa que se seguiu para esta estrada, mas só os que ainda ficam para a frente */
+ const known=segs.map((s,j)=>{const g=G[s.g];return txt(g,g.dst[s.e])});
+ const refs=i=>nref(i.ref||'').split(/\s*[\/;]\s*/).filter(Boolean);
+ // a estrada tal como a placa a diz a partir do ponto k (st: já não é a rota que continua nela, é o outro ramo [troço, sentido, nó])
+ /* nunca diz "em frente para X" quando X está escrito na própria saída (Saragoça, saída 311B: em frente é Barcelona) */
+ const through=(k,st,not)=>{const N=new Set((not||[]).map(plKey)),clean=L=>L.filter(x=>!N.has(plKey(x)));const iw=st?info[k-1]:info[k],R=refs(iw).slice(0,2),g=G[segs[k].g],here=pts[segs[k].i0];let L=0;
+  if(st){const d=txt(g,g.dst[st[0]]),c=cut(d);if(c.names.length)return{refs:R.length?R:c.refs,names:c.names}}
+  else for(let j=k;j<segs.length&&L<1500&&!(info[j].fl&F_LINK);j++){if(known[j]){const c=signLab(known[j],9),nm=byWay(clean(c.filter(x=>!RN.test(x))),cumS[k]).slice(0,2);if(nm.length)return{refs:R.length?R:c.filter(x=>RN.test(x)).slice(0,2),names:nm}}L+=G[segs[j].g].len[segs[j].e]/10}
+  const later=st?at(g,st[0],st[1],st[2],6000):along(segs[k].i0,6000);
+  for(let j=k-1,n=0;j>=0&&n<3;j--){if(info[j].ref&&!(info[j].fl&F_LINK)&&!refsMeet(nref(info[j].ref),nref(iw.ref)))break;if(!known[j])continue;n++;const nm=byWay(clean(signLab(known[j],9)).filter(x=>!RN.test(x)&&ahead(x,here,later)),st?null:cumS[k]).slice(0,2);if(nm.length)return{refs:R,names:nm}}
+  if(st)return{refs:R,names:[]};
+  /* nenhuma placa desta estrada o diz: a próxima cidade ou vila por onde a rota passa, e uma cidade já lida nas placas de trás que ainda fica no caminho */
+  const lv=leave(k),T=onWay().filter(t=>!N.has(plKey(t.nm))&&(t.d<lv||t.said<cumS[k])),d0=cumS[k],nx=T.filter(t=>t.d>d0+4000&&t.b<(t.kd?1800:4000)),c=nx.find(t=>!t.kd&&t.d<d0+60000)||nx.find(t=>t.d<d0+60000)||T.find(t=>!t.kd&&t.d>d0+4000&&t.d<d0+150000);
+  const nm=c?[c.nm]:[];const f=T.find(t=>t.d>d0+4000&&!t.kd&&t.said<d0&&t.nm!==c?.nm&&t.d<d0+200000);if(f)nm.unshift(f.nm);return{refs:R,names:nm,est:nm.length?1:0}};
+ // até onde a rota segue nesta estrada: uma terra a que só se chega por outra estrada não vem nas placas desta
+ const leave=k=>{const r0=nref(info[k].ref||'');if(!r0)return Infinity;let st=-1,lk=0;for(let j=k;j<segs.length;j++){const i=info[j];if(refsMeet(nref(i.ref||''),r0)){st=-1;lk=0;continue}if(st<0)st=cumS[j];if(i.fl&F_LINK)lk=1;/* sem ramo de saída é a mesma estrada que muda de número (fronteira) */if(lk&&cumS[j+1]-st>3000)return st+3000}return Infinity};
+ const cumS=[0];for(let j=0;j<segs.length;j++)cumS.push(cumS[j]+G[segs[j].g].len[segs[j].e]/10);
+ // cidades e vilas por onde a rota passa (uma vez por rota) e onde é que uma placa seguida já as disse
+ const byWay=(L,d0)=>{if(d0==null||L.length<2)return L;const S=new Set(onWay().filter(t=>t.d>d0).map(t=>plKey(t.nm)));return[...L.filter(x=>S.has(plKey(x))),...L.filter(x=>!S.has(plKey(x)))]};
+ let way=null;const onWay=()=>{if(way)return way;const M=new Map();let next=0;const big=[];for(const g of G)for(let i=0;i<g.skind.length;i++)if(g.skind[i]<=1)big.push([g.slat[i]/1e7,g.slon[i]/1e7,g.skind[i],g,g.sname[i]]);
+  const grid=new Map();for(const x of big){const q=Math.floor(x[0]*10)+','+Math.floor(x[1]*10);let L=grid.get(q);if(!L)grid.set(q,L=[]);L.push(x)}
+  const Q=[];for(let j=0;j<segs.length;j++)if(cumS[j]>=next){next=cumS[j]+1000;Q.push([pts[segs[j].i0],cumS[j]])}(far||[]).forEach((p,i)=>Q.push([p,cumS[segs.length]+1000*(i+1)]));
+  for(const [p,dj] of Q){const a=Math.floor(p[0]*10),b=Math.floor(p[1]*10);
+   for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++)for(const x of grid.get((a+u)+','+(b+v))||[]){const d=hav(x[0],x[1],p[0],p[1]);if(d>(x[2]?2500:9000))continue;const m=M.get(x);if(!m||d<m.b)M.set(x,{b:d,d:dj,kd:x[2],nm:txt(x[3],x[4]),said:Infinity})}}
+  way=[...M.values()].sort((a,b)=>a.d-b.d);const by=new Map(way.map(t=>[plKey(t.nm),t]));known.forEach((d,j)=>{if(d)for(const x of signLab(d,9)){const t=by.get(plKey(x));if(t&&cumS[j]<t.said)t.said=cumS[j]}});return way};
+ // o ramo que a rota segue: placa e estrada onde vai dar
+ const taken=k=>{let dst='',rd='';for(let j=k,L=0;j<segs.length&&L<2500;j++){if(!dst)dst=known[j];if(!(info[j].fl&F_LINK)){rd=road(info[j]);break}L+=G[segs[j].g].len[segs[j].e]/10}return{dst,road:rd}};
+ const sgn=(td,tr,od,or)=>{const t=cut(td),o=cut(od);return{dl:null,drl:null,takeDest:t.names.join(';'),takeRef:t.refs.join(';')||tr||'',otherDest:o.names.join(';'),otherRef:o.refs.join(';')||nref(or||'').replace(/\s*\/\s*/g,';')}};
+ const thrTxt=(k,x)=>{if(x.link||x.dst&&x.names.length)return x.dst;const t=through(k,x.arc);return[...t.refs,...t.names].join(' / ')};
+ /* placa com destinos para os dois lados ("A4 / Vila Real / Paredes / Valongo / Matosinhos"): primeiro os que ficam no caminho da rota */
+ const order=(k,dst)=>{const L=signLab(dst,9),nm=L.filter(x=>!RN.test(x)),rf=L.filter(x=>RN.test(x));if(nm.length>1){const i=segs[k].i0,ok=new Set([9000,20000].flatMap(D=>nm.filter(x=>ahead(x,pts[i],along(i,D)))));if(ok.size)nm.sort((a,b)=>ok.has(b)-ok.has(a))}
+  // e primeiro as estradas por onde a rota vai passar já a seguir
+  if(rf.length>1){const nx=new Set();for(let j=k,D=0;j<segs.length&&D<4000;j++){refs(info[j]).forEach(x=>{if(!(info[j].fl&F_LINK))nx.add(x)});D+=G[segs[j].g].len[segs[j].e]/10}rf.sort((a,b)=>nx.has(b)-nx.has(a))}
+  return[...rf.slice(0,3),...nm.slice(0,3)]};
+ // o ramal divide-se e as placas dos dois lados são diferentes?
+ const splits=(k,br)=>{const t=taken(k),a=signLab(t.dst).join('/');return br.some(x=>{const b=signLab(x.dst).join('/');return b&&(a||t.road)&&b!==(a||t.road)})};
+ return{others,through,taken,sgn,thrTxt,order,splits}}
+/* a terra fica para a frente? (daqui a 6 km estamos mais perto dela) */
+const plKey=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\(.*?\)/g,'').trim();
+function place(name,p){const q=plKey(name);let b=null;for(const g of G){if(!g.plc){g.plc=new Map();for(let i=0;i<g.skind.length;i++)if(g.skind[i]<=2){const k=plKey(txt(g,g.sname[i]));let L=g.plc.get(k);if(!L)g.plc.set(k,L=[]);L.push(i)}}
+  for(const i of g.plc.get(q)||[]){const la=g.slat[i]/1e7,lo=g.slon[i]/1e7,d=hav(la,lo,p[0],p[1]),sc=d*[.15,.5,1][g.skind[i]];if(!b||sc<b.sc)b={sc,d,la,lo}}}return b}
+const SVCW=/área de servi|area de servi|área de descanso|area de descanso|gasolinera|bomba de gasolina|^aire d/i;
+function ahead(name,p,p2){if(/^(norte?|sul|sur|sud|south|north|este?|east|west|oeste|ouest|nord|ost|west|centro?|centre)$/i.test(name.trim()))return false;const b=place(name,p);return!!b&&b.d>3000&&hav(b.la,b.lo,p2[0],p2[1])<b.d-1500}
 const nref=r=>r.replace(/\b([A-Z]{1,3})[ -](\d{1,4}[A-Z]?)\b/g,'$1$2');
 function road(i){const ref=nref(i.ref||'');return ref&&i.name&&i.cls>=3?i.name+' ('+ref+')':ref||i.name||''}
 function rejoin(segs,info,k,ip){if(!ip.ref&&!ip.name)return false;let L=0;for(let j=k;j<segs.length;j++){const i=info[j];if(j>k&&((ip.ref&&i.ref===ip.ref)||(!ip.ref&&i.name===ip.name)))return true;L+=G[segs[j].g].len[segs[j].e]/10;if(L>800)return false}return false}
@@ -263,9 +356,10 @@ function towards(iq,segs,info,k){for(let j=k;j<Math.min(segs.length,k+12);j++){c
 // a estrada nova tem todos os números da anterior? ("A6" → "A6 / IP7": é a mesma estrada, não avisa)
 function refsIn(a,b){if(!a||!b)return false;const B=b.split(/\s*[\/;]\s*/);return a.split(/\s*[\/;]\s*/).every(x=>B.includes(x))}
 // textos de uma placa (destination:ref + destination): separa números juntos ("E90 A5" → E90, A5) e o número do texto ("M40 todas direcciones" → M40, todas direcciones), tira repetidos e põe as estradas europeias (E..) no fim
-function signLab(dst){if(!dst)return[];const out=[];for(let x of nref(dst).split(/\s*[\/|]\s*/)){x=x.replace(/[\u200b-\u200d\ufeff]/g,'').trim();if(!x)continue;
+const TYPO=[[/Azen[ée]is/g,'Azeméis'],[/OLiveira/g,'Oliveira'],[/Ermedsinde/g,'Ermesinde'],[/\(freixo\)/g,'(Freixo)']];// nomes mal escritos no OpenStreetMap
+function signLab(dst,mx=4){if(!dst)return[];const out=[];for(const [a,b] of TYPO)dst=dst.replace(a,b);dst=dst.replace(/\b(E-?\d{1,3}):(?=[A-Z]{1,2}-?\d)/g,'$1 / ');/* nome partido em duas linhas na placa ("Vilafranca / del Penedès"); horários ("de 0 a 24") não são destinos */dst=dst.replace(/\s*\/\s*de \d+ a \d+h?\b/g,'').replace(/([a-zà-ÿ])\s*\/\s*(?=(?:del|dels|de la|de l'|de)\s?[A-ZÀ-Ý])/g,'$1 ');for(let x of nref(dst).split(/\s*[\/|]\s*/)){x=x.replace(/[\u200b-\u200d\ufeff]/g,'').trim();if(!x)continue;
   const w=x.split(/\s+/);(w.length>1&&w.every(y=>/^[A-Z]{1,3}\d{1,4}[A-Z]?$/.test(y))?w:/^[A-Z]{1,3}\d{1,4}[A-Z]?\s+\D/.test(x)?[w[0],w.slice(1).join(' ')]:[x]).forEach(y=>{if(!out.includes(y))out.push(y)})}
- return[...out.filter(y=>!/^E\d{1,3}$/.test(y)),...out.filter(y=>/^E\d{1,3}$/.test(y))].slice(0,4)}
+ return[...out.filter(y=>!/^E\d{1,3}$/.test(y)),...out.filter(y=>/^E\d{1,3}$/.test(y))].slice(0,mx)}
 // os números de estrada têm algum em comum? ("A6 / IP7" e "A6")
 function refsMeet(a,b){if(!a||!b)return false;const A=a.split(/\s*[\/;]\s*/);return b.split(/\s*[\/;]\s*/).some(x=>A.includes(x))}
 // depois de uma bifurcação em que a rota fica com o mesmo número: a autoestrada seguinte da rota, se mudar logo (até 1,5 km) e passando por um ramal (a autoestrada acaba ali; numa fronteira o número muda sem ramal), e o destino escrito nos ramais pelo caminho
@@ -313,6 +407,8 @@ self.onmessage=e=>{const m=e.data;let r,err;
   else if(m.op==='route'){const t=Date.now();r=route(m);r.ms=Date.now()-t}
   else if(m.op==='search')r=search2(m.q,m.near);
   else if(m.op==='where')r=where(m.lat,m.lng);
+  else if(m.op==='signs')r=match(m);
+  else if(m.op==='ahead')r=(m.names||[]).filter(x=>ahead(x,m.p,m.p2));
   else if(m.op==='city')r=city(m.lat,m.lng);
   else if(m.op==='info')r=G.map(g=>({name:g.name,cc:g.cc,built:g.h.built,bbox:g.bbox}));
  }catch(x){err=x.message||String(x)}
