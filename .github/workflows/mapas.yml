@@ -1,6 +1,6 @@
 # Mapas sem rede: recorta países do mapa OpenStreetMap do Protomaps (build diário) e publica-os
-# como ficheiros .pmtiles na release "mapas" (e dali para o Cloudflare R2). A Alemanha passa dos 2 GB que o GitHub deixa
-# por ficheiro: vai direta para o R2, com o detalhe todo. Países com contorno em tools/mapas/ são recortados pela fronteira (+10 km),
+# como ficheiros .pmtiles na release "mapas" (e dali para o Cloudflare R2). A Alemanha e a França passam dos 2 GB que o GitHub deixa
+# por ficheiro: vão diretas para o R2, com o detalhe todo. Países com contorno em tools/mapas/ são recortados pela fronteira (+10 km),
 # não por um retângulo: o ficheiro fica bem mais pequeno. No tablet: baixar o ficheiro e Configurações → Mapas sem rede → Importar.
 name: Mapas sem rede
 on:
@@ -54,7 +54,9 @@ jobs:
             s=$(stat -c %s "$p.pmtiles"); echo "$p z$z: $((s/1000000)) MB" | tee -a $GITHUB_STEP_SUMMARY
             if [ $s -lt 1990000000 ]; then gh release upload mapas "$p.pmtiles" --clobber -R "$GITHUB_REPOSITORY"
             else [ -n "$ACC" ] || { echo "$p tem mais de 2 GB e faltam os segredos do R2"; exit 1; }
-              aws s3 cp "$p.pmtiles" "s3://euroroute/mapas/$p.pmtiles" --endpoint-url "https://$ACC.r2.cloudflarestorage.com" --only-show-errors --content-type application/octet-stream; fi
+              aws s3 cp "$p.pmtiles" "s3://euroroute/mapas/$p.pmtiles" --endpoint-url "https://$ACC.r2.cloudflarestorage.com" --only-show-errors --content-type application/octet-stream
+              # tira da release a versão antiga (mais pequena): senão a cópia para o R2 punha-a por cima desta
+              gh release delete-asset mapas "$p.pmtiles" -y -R "$GITHUB_REPOSITORY" 2>/dev/null || true; fi
             rm "$p.pmtiles"
           done
           echo "Build $DIA" >> $GITHUB_STEP_SUMMARY
